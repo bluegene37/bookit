@@ -8,21 +8,19 @@ import 'package:bookit/core/widgets/neumorphic_container.dart';
 
 void main() {
   group('BookItLogo Widget & Painter Tests', () {
-    testWidgets('renders BookItLogo with Neumorphic badge by default at specified size', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: NeumorphicTheme.lightTheme,
-          home: const Scaffold(
-            body: Center(
-              child: BookItLogo(size: 72),
-            ),
+    testWidgets(
+      'renders BookItLogo with Neumorphic badge by default at specified size',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: NeumorphicTheme.lightTheme,
+            home: const Scaffold(body: Center(child: BookItLogo(size: 72))),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(BookItLogo), findsOneWidget);
-      expect(find.byType(NeumorphicContainer), findsOneWidget);
-      /*
+        expect(find.byType(BookItLogo), findsOneWidget);
+        expect(find.byType(NeumorphicContainer), findsOneWidget);
+        /*
       // Gene - Nov, 08, 2026: Generic find.byType(CustomPaint) matched both container decoration and BookItLogoPainter
       expect(
         find.descendant(
@@ -32,53 +30,54 @@ void main() {
         findsOneWidget,
       );
       */
-      // Gene - Nov, 08, 2026: Specifically assert that CustomPaint with BookItLogoPainter is rendered inside BookItLogo
-      expect(
-        find.descendant(
-          of: find.byType(BookItLogo),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is CustomPaint && widget.painter is BookItLogoPainter,
-          ),
-        ),
-        findsOneWidget,
-      );
-
-      final containerSize = tester.getSize(find.byType(BookItLogo));
-      expect(containerSize.width, 72);
-      expect(containerSize.height, 72);
-    });
-
-    testWidgets('renders standalone mark without NeumorphicContainer when showBadge is false', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: NeumorphicTheme.darkTheme,
-          home: const Scaffold(
-            body: Center(
-              child: BookItLogo(size: 48, showBadge: false),
+        // Gene - Nov, 08, 2026: Specifically assert that CustomPaint with BookItLogoPainter is rendered inside BookItLogo
+        expect(
+          find.descendant(
+            of: find.byType(BookItLogo),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is CustomPaint && widget.painter is BookItLogoPainter,
             ),
           ),
-        ),
-      );
+          findsOneWidget,
+        );
 
-      expect(find.byType(BookItLogo), findsOneWidget);
-      expect(find.byType(NeumorphicContainer), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byType(BookItLogo),
-          matching: find.byType(CustomPaint),
-        ),
-        findsOneWidget,
-      );
-    });
+        final containerSize = tester.getSize(find.byType(BookItLogo));
+        expect(containerSize.width, 72);
+        expect(containerSize.height, 72);
+      },
+    );
+
+    testWidgets(
+      'renders standalone mark without NeumorphicContainer when showBadge is false',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: NeumorphicTheme.darkTheme,
+            home: const Scaffold(
+              body: Center(child: BookItLogo(size: 48, showBadge: false)),
+            ),
+          ),
+        );
+
+        expect(find.byType(BookItLogo), findsOneWidget);
+        expect(find.byType(NeumorphicContainer), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(BookItLogo),
+            matching: find.byType(CustomPaint),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('renders wordmark when showWordmark is true', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: NeumorphicTheme.lightTheme,
           home: const Scaffold(
-            body: Center(
-              child: BookItLogo(size: 44, showWordmark: true),
-            ),
+            body: Center(child: BookItLogo(size: 44, showWordmark: true)),
           ),
         ),
       );

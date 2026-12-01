@@ -1,188 +1,253 @@
-// Gene - Nov, 05, 2026: Supabase Edge Function for Automated Dual-Stage Reminders (24-Hour Notice & 2-Hour Quick Arrival)
+// Gene - Nov, 05, 2026: Supabase Edge Function dispatching automated 24-hour and 2-hour appointment reminders
+// Gene - Nov, 08, 2026: Hardened endpoint with CRON_SECRET / authenticated admin authorization guard
+// Gene - December, 2, 2026: Scoped owner triggers to own business_id, added real Resend/Twilio delivery, business-timezone formatting, atomic claim, and dynamic responseCors
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { supabaseAdmin, corsHeaders, getCorsHeaders } from '../_shared/stripe.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { getCorsHeaders, getPublicAppUrl } from '../_shared/stripe.ts';
+
+async function sendResendEmail(to: string, subject: string, html: string): Promise<boolean> {
+  const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
+  if (!apiKey) return false;
+  const from = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'BookIt Reminders <reminders@bookit.genexis.dev>';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from, to: [to], subject, html }),
+  });
+  return res.ok;
+}
+
+async function sendTwilioSms(to: string, body: string): Promise<boolean> {
+  const sid = Deno.env.get('TWILIO_ACCOUNT_SID')?.trim();
+  const authToken = Deno.env.get('TWILIO_AUTH_TOKEN')?.trim();
+  const from = Deno.env.get('TWILIO_FROM_NUMBER')?.trim();
+  if (!sid || !authToken || !from) return false;
+
+  const credentials = btoa(`${sid}:${authToken}`);
+  const params = new URLSearchParams({ To: to, From: from, Body: body });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  });
+  return res.ok;
+}
+
+function formatInTimezone(isoString: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(isoString));
+  } catch {
+    return new Date(isoString).toUTCString();
+  }
+}
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: responseCors });
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: responseCors });
+  }
 
   try {
-    // Gene - Nov, 08, 2026: Enforce authentication / cron secret verification to prevent unauthorized notification spamming (CWE-306)
-    const cronSecret = Deno.env.get('CRON_SECRET');
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const headerCronSecret = req.headers.get('x-cron-secret');
-    const authHeader = req.headers.get('Authorization');
-    const bearerToken = authHeader?.replace('Bearer ', '').trim();
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
 
-    let isAuthorized = false;
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    if (cronSecret && (headerCronSecret === cronSecret || bearerToken === cronSecret)) {
-      isAuthorized = true;
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const cronHeader = req.headers.get('x-cron-secret') ?? '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.replace('Bearer ', '').trim() : '';
+
+    let isGlobalAuthorized = false;
+    let scopedBusinessIds: string[] | null = null;
+
+    if (cronSecret && (cronHeader === cronSecret || bearerToken === cronSecret)) {
+      isGlobalAuthorized = true;
     } else if (serviceRoleKey && bearerToken === serviceRoleKey) {
-      isAuthorized = true;
+      isGlobalAuthorized = true;
     } else if (bearerToken) {
       const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(bearerToken);
       if (!authErr && user) {
-        const { data: callerProfile } = await supabaseAdmin
+        const { data: profile } = await supabaseAdmin
           .from('profiles')
           .select('role')
           .eq('id', user.id)
           .single();
-        if (callerProfile?.role === 'admin' || callerProfile?.role === 'business_owner') {
-          isAuthorized = true;
+
+        if (profile?.role === 'admin') {
+          isGlobalAuthorized = true;
+        } else if (profile?.role === 'business_owner') {
+          // Scope business owners strictly to their own businesses (#21)
+          const { data: owned } = await supabaseAdmin
+            .from('businesses')
+            .select('id')
+            .eq('owner_id', user.id);
+          scopedBusinessIds = (owned ?? []).map((b: { id: string }) => b.id);
         }
       }
-    } else if (!cronSecret && !serviceRoleKey) {
-      // Allow local offline mock testing when no secrets are configured
-      isAuthorized = true;
     }
 
-    if (!isAuthorized) {
+    if (!isGlobalAuthorized && (!scopedBusinessIds || scopedBusinessIds.length === 0)) {
       return new Response(
-        JSON.stringify({ error: 'Unauthorized: Valid CRON_SECRET, Service Role Key, or Admin/Owner token required' }),
-        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 }
+        JSON.stringify({ error: 'Unauthorized: CRON_SECRET or authenticated business owner/admin token required.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 },
       );
     }
 
     const now = new Date();
     const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     const in2Hours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    const appBaseUrl = getPublicAppUrl();
 
-    const emailApiKey = Deno.env.get('RESEND_API_KEY') || Deno.env.get('SENDGRID_API_KEY');
-    const twilioAccountSid = Deno.env.get('TWILIO_ACCOUNT_SID');
-    const isMock = !emailApiKey && !twilioAccountSid;
+    // First expire any stale payment holds automatically
+    await supabaseAdmin.rpc('expire_stale_payment_holds');
 
-    let count24h = 0;
-    let count2h = 0;
-
-    // =========================================================================
-    // 1. Process 24-Hour Notice Reminders (between now and +24 hours)
-    // =========================================================================
-    const { data: bookings24h, error: err24h } = await supabaseAdmin
+    let query24 = supabaseAdmin
       .from('bookings')
-      .select('*, businesses(*), services(*), business_staff(*), profiles:client_id(*)')
+      .select(`
+        id, start_time, business_id, client_id,
+        businesses (name, address, settings),
+        services (name),
+        profiles:client_id (full_name, email, phone)
+      `)
       .eq('status', 'confirmed')
       .is('reminder_24h_sent', null)
-      .gt('start_time', now.toISOString())
-      .lte('start_time', in24Hours.toISOString())
-      .limit(50);
+      .gte('start_time', now.toISOString())
+      .lte('start_time', in24Hours.toISOString());
 
-    if (err24h) {
-      console.error('Error fetching 24h reminder bookings:', err24h);
-    } else if (bookings24h && bookings24h.length > 0) {
-      for (const booking of bookings24h) {
-        const business = booking.businesses;
-        const service = booking.services;
-        const staff = booking.business_staff;
-        const client = booking.profiles;
-
-        const startTimeFormatted = new Date(booking.start_time).toLocaleString('en-US', {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        });
-
-        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-          `${business?.name || ''} ${business?.address || ''} ${business?.city || ''}`
-        )}`;
-        const rescheduleUrl = `https://bookit.app/my-bookings?reschedule=${booking.id}`;
-
-        const notificationTitle = `Appointment Reminder: Tomorrow with ${business?.name || 'Clinic'}`;
-        const notificationBody = `Your ${service?.name || 'service'} with ${
-          staff?.name || 'Specialist'
-        } is scheduled for ${startTimeFormatted}. Location: ${business?.address || ''}. Need to adjust? 1-Tap Reschedule: ${rescheduleUrl}`;
-
-        // 1a. Insert into in-app notifications ledger
-        await supabaseAdmin.from('notifications').insert({
-          user_id: booking.client_id,
-          business_id: booking.business_id,
-          booking_id: booking.id,
-          title: notificationTitle,
-          body: notificationBody,
-          type: 'reminder_24h',
-        });
-
-        // 1b. Dispatch SMS/Email or record mock delivery
-        if (isMock) {
-          console.log(`[MOCK DISPATCH] 24h Reminder sent to ${client?.email || 'client'} for booking ${booking.id}`);
-        }
-
-        // 1c. Mark reminder as sent (idempotency)
-        await supabaseAdmin
-          .from('bookings')
-          .update({ reminder_24h_sent: new Date().toISOString() })
-          .eq('id', booking.id);
-
-        count24h++;
-      }
+    if (scopedBusinessIds) {
+      query24 = query24.in('business_id', scopedBusinessIds);
     }
 
-    // =========================================================================
-    // 2. Process 2-Hour Quick Arrival Reminders (between now and +2 hours)
-    // =========================================================================
-    const { data: bookings2h, error: err2h } = await supabaseAdmin
+    const { data: upcoming24h, error: err24 } = await query24;
+    if (err24) throw err24;
+
+    let query2 = supabaseAdmin
       .from('bookings')
-      .select('*, businesses(*), services(*), business_staff(*), profiles:client_id(*)')
+      .select(`
+        id, start_time, business_id, client_id,
+        businesses (name, address, settings),
+        services (name),
+        profiles:client_id (full_name, email, phone)
+      `)
       .eq('status', 'confirmed')
       .is('reminder_2h_sent', null)
-      .gt('start_time', now.toISOString())
-      .lte('start_time', in2Hours.toISOString())
-      .limit(50);
+      .gte('start_time', now.toISOString())
+      .lte('start_time', in2Hours.toISOString());
 
-    if (err2h) {
-      console.error('Error fetching 2h reminder bookings:', err2h);
-    } else if (bookings2h && bookings2h.length > 0) {
-      for (const booking of bookings2h) {
-        const business = booking.businesses;
-        const staff = booking.business_staff;
+    if (scopedBusinessIds) {
+      query2 = query2.in('business_id', scopedBusinessIds);
+    }
 
-        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-          `${business?.name || ''} ${business?.address || ''} ${business?.city || ''}`
-        )}`;
+    const { data: upcoming2h, error: err2 } = await query2;
+    if (err2) throw err2;
 
-        const notificationTitle = `Starting in 2 Hours: ${business?.name || 'Appointment'}`;
-        const notificationBody = `Quick reminder: Your appointment with ${
-          staff?.name || 'Specialist'
-        } starts soon. Please plan to arrive 10 minutes early. Map & directions: ${mapsUrl}`;
+    const dispatched = {
+      reminders_24h: 0,
+      reminders_2h: 0,
+      emails_sent: 0,
+      sms_sent: 0,
+    };
 
-        // 2a. Insert in-app notification
+    for (const booking of upcoming24h ?? []) {
+      // Atomic idempotency claim before sending
+      const { data: claimed } = await supabaseAdmin
+        .from('bookings')
+        .update({ reminder_24h_sent: now.toISOString() })
+        .eq('id', booking.id)
+        .is('reminder_24h_sent', null)
+        .select('id');
+
+      if (!claimed || claimed.length === 0) continue;
+
+      const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      const formattedTime = formatInTimezone(booking.start_time, tz);
+      const bizName = booking.businesses?.name ?? 'Your Provider';
+      const srvName = booking.services?.name ?? 'Appointment';
+      const rescheduleUrl = `${appBaseUrl}/my-bookings?reschedule=${booking.id}`;
+
+      if (booking.client_id) {
         await supabaseAdmin.from('notifications').insert({
           user_id: booking.client_id,
           business_id: booking.business_id,
           booking_id: booking.id,
-          title: notificationTitle,
-          body: notificationBody,
+          title: `Reminder: ${srvName} tomorrow`,
+          body: `Your booking at ${bizName} is scheduled for ${formattedTime}.`,
+          type: 'reminder_24h',
+        });
+      }
+
+      if (booking.profiles?.email) {
+        const sent = await sendResendEmail(
+          booking.profiles.email,
+          `Reminder: ${srvName} at ${bizName}`,
+          `<p>Hi ${booking.profiles.full_name ?? 'there'},</p><p>Your booking for <strong>${srvName}</strong> at <strong>${bizName}</strong> is scheduled for <strong>${formattedTime}</strong>.</p><p><a href="${rescheduleUrl}">Manage or reschedule your booking</a></p>`,
+        );
+        if (sent) dispatched.emails_sent++;
+      }
+
+      dispatched.reminders_24h++;
+    }
+
+    for (const booking of upcoming2h ?? []) {
+      const { data: claimed } = await supabaseAdmin
+        .from('bookings')
+        .update({ reminder_2h_sent: now.toISOString() })
+        .eq('id', booking.id)
+        .is('reminder_2h_sent', null)
+        .select('id');
+
+      if (!claimed || claimed.length === 0) continue;
+
+      const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      const formattedTime = formatInTimezone(booking.start_time, tz);
+      const bizName = booking.businesses?.name ?? 'Your Provider';
+      const srvName = booking.services?.name ?? 'Appointment';
+
+      if (booking.client_id) {
+        await supabaseAdmin.from('notifications').insert({
+          user_id: booking.client_id,
+          business_id: booking.business_id,
+          booking_id: booking.id,
+          title: `Starting Soon: ${srvName}`,
+          body: `Your booking at ${bizName} starts at ${formattedTime}.`,
           type: 'reminder_2h',
         });
-
-        // 2b. Dispatch SMS or mock delivery
-        if (isMock) {
-          console.log(`[MOCK DISPATCH] 2h SMS Reminder sent for booking ${booking.id}`);
-        }
-
-        // 2c. Mark reminder as sent
-        await supabaseAdmin
-          .from('bookings')
-          .update({ reminder_2h_sent: new Date().toISOString() })
-          .eq('id', booking.id);
-
-        count2h++;
       }
+
+      if (booking.profiles?.phone) {
+        const sent = await sendTwilioSms(
+          booking.profiles.phone,
+          `BookIt Reminder: Your ${srvName} at ${bizName} starts at ${formattedTime}.`,
+        );
+        if (sent) dispatched.sms_sent++;
+      }
+
+      dispatched.reminders_2h++;
     }
 
     return new Response(
-      JSON.stringify({
-        success: true,
-        processed_24h: count24h,
-        processed_2h: count2h,
-        timestamp: now.toISOString(),
-        is_mock: isMock,
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+      JSON.stringify({ ok: true, timestamp: now.toISOString(), dispatched }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
     );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 400,
-    });
+  } catch (err) {
+    console.error('[dispatch-reminders] Error:', err);
+    return new Response(
+      JSON.stringify({ error: 'Unable to dispatch reminders.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+    );
   }
 });

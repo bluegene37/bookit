@@ -1,6 +1,9 @@
 // Gene - Nov, 05, 2026: Universal Calendar Sync Service generating RFC 5545 .ics files and Google/Outlook web deep links
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../models/booking.dart';
 import '../models/business.dart';
 import '../models/service_item.dart';
@@ -29,41 +32,75 @@ class CalendarSyncService {
     return '$y$m$d';
   }
 
+  // Gene - December, 2, 2026: Sanitize newlines/carriage returns for RFC 5545 single-line ICS property safety
+  static String _sanitizeIcsText(String value) {
+    return value
+        .replaceAll('\r\n', '\\n')
+        .replaceAll('\n', '\\n')
+        .replaceAll('\r', '');
+  }
+
   /// Generates a standard RFC 5545 iCalendar (.ics) string with alarm reminders
   static String generateIcsContent({
     required Booking booking,
     Business? business,
     ServiceItem? service,
     BusinessStaff? staff,
+    String? publicBaseUrl,
   }) {
-    final businessName = business?.name ?? booking.businessName ?? 'Clinic / Practice';
-    final serviceName = service?.name ?? booking.serviceName ?? 'Appointment';
-    final staffName = staff?.name ?? booking.staffName ?? 'Specialist';
-    final address = business?.address != null
-        ? '${business!.address}, ${business.city}'
-        : 'Confirmed Location';
+    final businessName = _sanitizeIcsText(
+      business?.name ?? booking.businessName ?? 'BookIt Business',
+    );
+    final serviceName = _sanitizeIcsText(
+      service?.name ?? booking.serviceName ?? 'Appointment',
+    );
+    final staffName = _sanitizeIcsText(
+      staff?.name ?? booking.staffName ?? 'Specialist',
+    );
+    final address = _sanitizeIcsText(
+      business?.address != null
+          ? '${business!.address}${business.city != null && business.city!.isNotEmpty ? ', ${business.city}' : ''}'
+          : 'Confirmed Location',
+    );
+    final baseUrl = (publicBaseUrl != null && publicBaseUrl.trim().isNotEmpty)
+        ? publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')
+        : 'https://bookit.app';
+    final uidHost = Uri.tryParse(baseUrl)?.host.isNotEmpty == true
+        ? Uri.parse(baseUrl).host
+        : 'bookit.app';
 
     final nowUtc = formatIsoUtcCompact(DateTime.now());
-    final isSlotBased = (booking.isSlotBased || booking.bookingModel == 'slot_based') &&
+    final isSlotBased =
+        (booking.isSlotBased || booking.bookingModel == 'slot_based') &&
         booking.startTime != null &&
         booking.endTime != null;
 
     final startStr = isSlotBased
         ? 'DTSTART:${formatIsoUtcCompact(booking.startTime!)}'
         : (booking.dateFrom != null
-            ? 'DTSTART;VALUE=DATE:${formatDateCompact(booking.dateFrom!)}'
-            : 'DTSTART:$nowUtc');
+              ? 'DTSTART;VALUE=DATE:${formatDateCompact(booking.dateFrom!)}'
+              : 'DTSTART:$nowUtc');
+
+    // Gene - December, 2, 2026: RFC 5545 DATE-only DTEND is exclusive; single-day events must end on dateFrom + 1 day
+    final DateTime? effectiveDateEnd =
+        booking.dateTo != null &&
+            (booking.dateFrom == null ||
+                booking.dateTo!.isAfter(booking.dateFrom!))
+        ? booking.dateTo
+        : booking.dateFrom?.add(const Duration(days: 1));
 
     final endStr = isSlotBased
         ? 'DTEND:${formatIsoUtcCompact(booking.endTime!)}'
-        : (booking.dateTo != null
-            ? 'DTEND;VALUE=DATE:${formatDateCompact(booking.dateTo!)}'
-            : 'DTEND:$nowUtc');
+        : (effectiveDateEnd != null
+              ? 'DTEND;VALUE=DATE:${formatDateCompact(effectiveDateEnd)}'
+              : 'DTEND:$nowUtc');
 
-    final description = 'Reservation with $staffName at $businessName.\\n'
+    final safeNotes = _sanitizeIcsText(booking.clientNotes ?? 'None');
+    final description =
+        'Reservation with $staffName at $businessName.\\n'
         'Booking Ref: #${booking.formattedId}\\n'
-        'Client Notes: ${booking.clientNotes ?? "None"}\\n'
-        '1-Tap Reschedule: https://bookit.app/my-bookings?reschedule=${booking.id}';
+        'Client Notes: $safeNotes\\n'
+        '1-Tap Reschedule: $baseUrl/my-bookings?reschedule=${booking.id}';
 
     return [
       'BEGIN:VCALENDAR',
@@ -72,7 +109,7 @@ class CalendarSyncService {
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
-      'UID:${booking.id}@bookit.app',
+      'UID:${booking.id}@$uidHost',
       'DTSTAMP:$nowUtc',
       startStr,
       endStr,
@@ -97,24 +134,27 @@ class CalendarSyncService {
     ServiceItem? service,
     BusinessStaff? staff,
   }) {
-    final businessName = business?.name ?? booking.businessName ?? 'Clinic / Practice';
+    final businessName =
+        business?.name ?? booking.businessName ?? 'Clinic / Practice';
     final serviceName = service?.name ?? booking.serviceName ?? 'Appointment';
     final staffName = staff?.name ?? booking.staffName ?? 'Specialist';
     final address = business?.address != null
         ? '${business!.address}, ${business.city}'
         : 'Confirmed Practice Address';
 
-    final isSlotBased = (booking.isSlotBased || booking.bookingModel == 'slot_based') &&
+    final isSlotBased =
+        (booking.isSlotBased || booking.bookingModel == 'slot_based') &&
         booking.startTime != null &&
         booking.endTime != null;
 
     final dateRange = isSlotBased
         ? '${formatIsoUtcCompact(booking.startTime!)}/${formatIsoUtcCompact(booking.endTime!)}'
         : (booking.dateFrom != null && booking.dateTo != null
-            ? '${formatDateCompact(booking.dateFrom!)}/${formatDateCompact(booking.dateTo!)}'
-            : '${formatIsoUtcCompact(DateTime.now())}/${formatIsoUtcCompact(DateTime.now().add(const Duration(hours: 1)))}');
+              ? '${formatDateCompact(booking.dateFrom!)}/${formatDateCompact(booking.dateTo!)}'
+              : '${formatIsoUtcCompact(DateTime.now())}/${formatIsoUtcCompact(DateTime.now().add(const Duration(hours: 1)))}');
 
-    final details = 'Appointment with $staffName at $businessName.\n'
+    final details =
+        'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
 
@@ -134,17 +174,24 @@ class CalendarSyncService {
     ServiceItem? service,
     BusinessStaff? staff,
   }) {
-    final businessName = business?.name ?? booking.businessName ?? 'Clinic / Practice';
+    final businessName =
+        business?.name ?? booking.businessName ?? 'Clinic / Practice';
     final serviceName = service?.name ?? booking.serviceName ?? 'Appointment';
     final staffName = staff?.name ?? booking.staffName ?? 'Specialist';
     final address = business?.address != null
         ? '${business!.address}, ${business.city}'
         : 'Confirmed Practice Address';
 
-    final startIso = (booking.startTime ?? booking.dateFrom ?? DateTime.now()).toIso8601String();
-    final endIso = (booking.endTime ?? booking.dateTo ?? DateTime.now().add(const Duration(hours: 1))).toIso8601String();
+    final startIso = (booking.startTime ?? booking.dateFrom ?? DateTime.now())
+        .toIso8601String();
+    final endIso =
+        (booking.endTime ??
+                booking.dateTo ??
+                DateTime.now().add(const Duration(hours: 1)))
+            .toIso8601String();
 
-    final body = 'Appointment with $staffName at $businessName.\n'
+    final body =
+        'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
 
@@ -203,10 +250,19 @@ class CalendarSyncService {
       staff: staff,
     );
 
+    /*
     final dataUri = Uri.dataFromString(
       icsContent,
       mimeType: 'text/calendar',
       encoding: Uri.encodeFull(icsContent).contains('%') ? null : null,
+    );
+    */
+    // Gene - December, 2, 2026: Always encode .ics as UTF-8 so currency symbols (e.g., ₱) and Unicode names never corrupt
+    final dataUri = Uri.dataFromString(
+      icsContent,
+      mimeType: 'text/calendar',
+      encoding: utf8,
+      parameters: const {'charset': 'utf-8'},
     );
 
     try {

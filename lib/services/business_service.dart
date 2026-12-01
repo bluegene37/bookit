@@ -4,6 +4,7 @@
 // Gene - Nov, 22, 2026: Removed unused flutter/foundation import
 // import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/business.dart';
 import '../models/business_staff.dart';
 import '../models/service_item.dart';
@@ -166,16 +167,20 @@ class BusinessService {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        var queryBuilder = client.from('businesses').select().eq('is_active', true);
+        var queryBuilder = client
+            .from('businesses')
+            .select()
+            .eq('is_active', true);
         if (category != null && category != 'All') {
           queryBuilder = queryBuilder.ilike('category', '%$category%');
         }
         if (query != null && query.trim().isNotEmpty) {
+          // Gene - December, 2, 2026: Strip PostgREST filter operators (., *, %, ,, (, )) to prevent .or() filter injection
           final safeQ = query
               .trim()
-              .replaceAll(',', ' ')
-              .replaceAll('(', ' ')
-              .replaceAll(')', ' ');
+              .replaceAll(RegExp(r'[,().*%\\]'), ' ')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
           queryBuilder = queryBuilder.or(
             'name.ilike.%$safeQ%,description.ilike.%$safeQ%,category.ilike.%$safeQ%,city.ilike.%$safeQ%',
           );
@@ -184,7 +189,9 @@ class BusinessService {
         if (page != null && pageSize != null && page >= 0 && pageSize > 0) {
           final from = page * pageSize;
           final to = from + pageSize - 1;
-          data = await queryBuilder.order('rating_avg', ascending: false).range(from, to);
+          data = await queryBuilder
+              .order('rating_avg', ascending: false)
+              .range(from, to);
         } else {
           data = await queryBuilder.order('rating_avg', ascending: false);
         }
@@ -203,7 +210,8 @@ class BusinessService {
     final filteredMock = SupabaseService.mockBusinesses.where((b) {
       final matchesCategory = category == null || _matchesCategory(b, category);
       final q = query?.trim().toLowerCase() ?? '';
-      final matchesQuery = q.isEmpty ||
+      final matchesQuery =
+          q.isEmpty ||
           b.name.toLowerCase().contains(q) ||
           (b.description?.toLowerCase().contains(q) ?? false) ||
           b.category.toLowerCase().contains(q) ||
@@ -222,13 +230,31 @@ class BusinessService {
     return filteredMock;
   }
 
-  // Gene - Nov 07, 2026: Paginated discovery query returning PaginatedResult<Business> metadata (items, hasMore, totalCount)
+  // Gene - December, 2, 2026: Use true server-side .range() pagination when live Supabase is connected instead of downloading full table
   Future<PaginatedResult<Business>> getBusinessesPaginated({
     String? category,
     String? query,
     required int page,
     int pageSize = 20,
   }) async {
+    final client = SupabaseService.client;
+    if (client != null && page >= 0 && pageSize > 0) {
+      final pagePlusOne = await getBusinesses(
+        category: category,
+        query: query,
+        page: page,
+        pageSize: pageSize + 1,
+      );
+      final hasMore = pagePlusOne.length > pageSize;
+      final items = hasMore ? pagePlusOne.sublist(0, pageSize) : pagePlusOne;
+      return PaginatedResult<Business>(
+        items: items,
+        page: page,
+        pageSize: pageSize,
+        totalCount: (page * pageSize) + items.length + (hasMore ? 1 : 0),
+        hasMore: hasMore,
+      );
+    }
     final fullMatching = await getBusinesses(category: category, query: query);
     return PaginatedResult.fromFullList(
       fullList: fullMatching,
@@ -250,24 +276,60 @@ class BusinessService {
         (t) => t.id == b.templateId,
         orElse: () => SupabaseService.mockTemplates.first,
       );
-      if (tpl.slug.contains(catLower) || tpl.name.toLowerCase().contains(catLower)) return true;
+      if (tpl.slug.contains(catLower) ||
+          tpl.name.toLowerCase().contains(catLower))
+        return true;
       final parentCat = SupabaseService.mockCategories.firstWhere(
         (c) => c.id == tpl.categoryId,
         orElse: () => SupabaseService.mockCategories.first,
       );
-      if (parentCat.name.toLowerCase() == catLower || parentCat.slug.contains(catLower)) return true;
+      if (parentCat.name.toLowerCase() == catLower ||
+          parentCat.slug.contains(catLower))
+        return true;
     }
 
     // Semantic sweet spot aliases
-    if (catLower.contains('health') && (bCat.contains('dental') || bCat.contains('medical') || bCat.contains('clinic'))) return true;
-    if (catLower.contains('wellness') && (bCat.contains('recovery') || bCat.contains('stay') || bCat.contains('therapy') || bCat.contains('wellness'))) return true;
-    if (catLower.contains('beauty') && (bCat.contains('salon') || bCat.contains('barber') || bCat.contains('spa') || bCat.contains('esthetics'))) return true;
-    if (catLower.contains('fitness') && (bCat.contains('train') || bCat.contains('gym') || bCat.contains('fitness'))) return true;
-    if (catLower.contains('consult') && (bCat.contains('legal') || bCat.contains('tax') || bCat.contains('advis'))) return true;
-    if (catLower.contains('studio') && (bCat.contains('photo') || bCat.contains('podcast') || bCat.contains('space') || bCat.contains('rent'))) return true;
+    if (catLower.contains('health') &&
+        (bCat.contains('dental') ||
+            bCat.contains('medical') ||
+            bCat.contains('clinic')))
+      return true;
+    if (catLower.contains('wellness') &&
+        (bCat.contains('recovery') ||
+            bCat.contains('stay') ||
+            bCat.contains('therapy') ||
+            bCat.contains('wellness')))
+      return true;
+    if (catLower.contains('beauty') &&
+        (bCat.contains('salon') ||
+            bCat.contains('barber') ||
+            bCat.contains('spa') ||
+            bCat.contains('esthetics')))
+      return true;
+    if (catLower.contains('fitness') &&
+        (bCat.contains('train') ||
+            bCat.contains('gym') ||
+            bCat.contains('fitness')))
+      return true;
+    if (catLower.contains('consult') &&
+        (bCat.contains('legal') ||
+            bCat.contains('tax') ||
+            bCat.contains('advis')))
+      return true;
+    if (catLower.contains('studio') &&
+        (bCat.contains('photo') ||
+            bCat.contains('podcast') ||
+            bCat.contains('space') ||
+            bCat.contains('rent')))
+      return true;
     // Gene - Nov, 15, 2026: Added semantic category matching for Automotive, Car Wash, and Detailing businesses
-    if ((catLower.contains('auto') || catLower.contains('car') || catLower.contains('wash')) &&
-        (bCat.contains('car') || bCat.contains('wash') || bCat.contains('auto') || bCat.contains('detail'))) {
+    if ((catLower.contains('auto') ||
+            catLower.contains('car') ||
+            catLower.contains('wash')) &&
+        (bCat.contains('car') ||
+            bCat.contains('wash') ||
+            bCat.contains('auto') ||
+            bCat.contains('detail'))) {
       return true;
     }
 
@@ -315,7 +377,11 @@ class BusinessService {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        final data = await client.from('businesses').select().eq('id', id).maybeSingle();
+        final data = await client
+            .from('businesses')
+            .select()
+            .eq('id', id)
+            .maybeSingle();
         return data != null ? Business.fromJson(data) : null;
       } catch (e, st) {
         AppErrorLogger.report(
@@ -401,7 +467,9 @@ class BusinessService {
             .select()
             .eq('business_id', businessId)
             .eq('is_active', true);
-        return (data as List).map((json) => ServiceItem.fromJson(json)).toList();
+        return (data as List)
+            .map((json) => ServiceItem.fromJson(json))
+            .toList();
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BusinessService',
@@ -425,7 +493,9 @@ class BusinessService {
             .from('services')
             .select()
             .eq('business_id', businessId);
-        return (data as List).map((json) => ServiceItem.fromJson(json)).toList();
+        return (data as List)
+            .map((json) => ServiceItem.fromJson(json))
+            .toList();
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BusinessService',
@@ -507,7 +577,9 @@ class BusinessService {
             .select()
             .eq('business_id', businessId)
             .eq('is_active', true);
-        return (data as List).map((json) => BusinessStaff.fromJson(json)).toList();
+        return (data as List)
+            .map((json) => BusinessStaff.fromJson(json))
+            .toList();
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BusinessService',
@@ -531,7 +603,9 @@ class BusinessService {
             .from('business_staff')
             .select()
             .eq('business_id', businessId);
-        return (data as List).map((json) => BusinessStaff.fromJson(json)).toList();
+        return (data as List)
+            .map((json) => BusinessStaff.fromJson(json))
+            .toList();
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BusinessService',
@@ -702,7 +776,10 @@ class BusinessService {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        var query = client.from('business_templates').select().eq('is_active', true);
+        var query = client
+            .from('business_templates')
+            .select()
+            .eq('is_active', true);
         if (categoryId != null && categoryId != 'All') {
           query = query.eq('category_id', categoryId);
         }
@@ -934,6 +1011,23 @@ class BusinessService {
     final client = SupabaseService.client;
     if (client != null) {
       try {
+        // Gene - December, 2, 2026: Prefer atomic create_business_with_starter_pack RPC to prevent orphaned businesses on partial failure
+        try {
+          final rpcRes = await client.rpc(
+            'create_business_with_starter_pack',
+            params: {
+              'p_business': business.toJson(),
+              'p_services': services.map((s) => s.toJson()).toList(),
+              'p_staff': staff.map((st) => st.toJson()).toList(),
+            },
+          );
+          if (rpcRes is Map<String, dynamic>) {
+            return Business.fromJson(rpcRes);
+          }
+        } catch (_) {
+          // Fallback if RPC migration has not yet been applied
+        }
+
         final bizData = await client
             .from('businesses')
             .insert(business.toJson())
@@ -963,7 +1057,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockBusinesses.indexWhere((b) => b.id == business.id);
+    final existingIdx = SupabaseService.mockBusinesses.indexWhere(
+      (b) => b.id == business.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockBusinesses[existingIdx] = business;
     } else {
@@ -1004,7 +1100,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockBusinesses.indexWhere((b) => b.id == business.id);
+    final existingIdx = SupabaseService.mockBusinesses.indexWhere(
+      (b) => b.id == business.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockBusinesses[existingIdx] = business;
     } else {
@@ -1035,7 +1133,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockStaff.indexWhere((st) => st.id == staff.id);
+    final existingIdx = SupabaseService.mockStaff.indexWhere(
+      (st) => st.id == staff.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockStaff[existingIdx] = staff;
     } else {
@@ -1065,7 +1165,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockStaff.indexWhere((st) => st.id == staff.id);
+    final existingIdx = SupabaseService.mockStaff.indexWhere(
+      (st) => st.id == staff.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockStaff[existingIdx] = staff;
     } else {
@@ -1095,7 +1197,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockServices.indexWhere((s) => s.id == service.id);
+    final existingIdx = SupabaseService.mockServices.indexWhere(
+      (s) => s.id == service.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockServices[existingIdx] = service;
     } else {
@@ -1126,7 +1230,9 @@ class BusinessService {
       }
     }
 
-    final existingIdx = SupabaseService.mockServices.indexWhere((s) => s.id == service.id);
+    final existingIdx = SupabaseService.mockServices.indexWhere(
+      (s) => s.id == service.id,
+    );
     if (existingIdx != -1) {
       SupabaseService.mockServices[existingIdx] = service;
     } else {
@@ -1273,45 +1379,29 @@ class BusinessService {
     SupabaseService.mockReviews.insert(0, review);
 
     // Dynamic rating recalculation on targeted business
-    final bizIndex = SupabaseService.mockBusinesses.indexWhere((b) => b.id == review.businessId);
+    final bizIndex = SupabaseService.mockBusinesses.indexWhere(
+      (b) => b.id == review.businessId,
+    );
     if (bizIndex != -1) {
       final biz = SupabaseService.mockBusinesses[bizIndex];
       final currentTotal = biz.ratingAvg * biz.ratingCount;
       final newCount = biz.ratingCount + 1;
-      final newAvg = double.parse(((currentTotal + review.rating) / newCount).toStringAsFixed(2));
-      SupabaseService.mockBusinesses[bizIndex] = Business(
-        id: biz.id,
-        ownerId: biz.ownerId,
-        name: biz.name,
-        slug: biz.slug,
-        category: biz.category,
-        bookingModel: biz.bookingModel,
-        description: biz.description,
-        address: biz.address,
-        city: biz.city,
-        latitude: biz.latitude,
-        longitude: biz.longitude,
-        contactPhone: biz.contactPhone,
-        contactEmail: biz.contactEmail,
-        bannerUrl: biz.bannerUrl,
-        logoUrl: biz.logoUrl,
-        settings: biz.settings,
+      final newAvg = double.parse(
+        ((currentTotal + review.rating) / newCount).toStringAsFixed(2),
+      );
+      // Gene - December, 2, 2026: Use copyWith so fulfillmentMode, serviceArea, and workingHours are never lost on offline review updates
+      SupabaseService.mockBusinesses[bizIndex] = biz.copyWith(
         ratingAvg: newAvg,
         ratingCount: newCount,
-        isActive: biz.isActive,
-        stripeAccountId: biz.stripeAccountId,
-        stripeChargesEnabled: biz.stripeChargesEnabled,
-        platformFeePercent: biz.platformFeePercent,
-        platformFeeFixed: biz.platformFeeFixed,
-        templateId: biz.templateId,
-        uiConfig: biz.uiConfig,
       );
     }
     return true;
   }
 }
 
-final businessServiceProvider = Provider<BusinessService>((ref) => BusinessService());
+final businessServiceProvider = Provider<BusinessService>(
+  (ref) => BusinessService(),
+);
 
 final selectedCategoryProvider = StateProvider<String>((ref) => 'All');
 final searchQueryProvider = StateProvider<String>((ref) => '');
@@ -1323,54 +1413,82 @@ final businessListProvider = FutureProvider<List<Business>>((ref) async {
   return service.getBusinesses(category: category, query: query);
 });
 
-final businessDetailProvider = FutureProvider.family<Business?, String>((ref, id) async {
+// Gene - December, 2, 2026: Dedicated unfiltered admin business list provider so Client Discovery search/category filters never hide an owner's workspace (#27)
+final adminBusinessListProvider = FutureProvider<List<Business>>((ref) async {
+  final category = ref.watch(selectedCategoryProvider);
+  final query = ref.watch(searchQueryProvider);
+  if (category == 'All' && query.trim().isEmpty) {
+    return ref.watch(businessListProvider.future);
+  }
+  final service = ref.watch(businessServiceProvider);
+  return service.getBusinesses();
+});
+
+final businessDetailProvider = FutureProvider.family<Business?, String>((
+  ref,
+  id,
+) async {
   final service = ref.watch(businessServiceProvider);
   return service.getBusinessById(id);
 });
 
-final businessServicesProvider = FutureProvider.family<List<ServiceItem>, String>((ref, businessId) async {
-  final service = ref.watch(businessServiceProvider);
-  return service.getServices(businessId);
-});
+final businessServicesProvider =
+    FutureProvider.family<List<ServiceItem>, String>((ref, businessId) async {
+      final service = ref.watch(businessServiceProvider);
+      return service.getServices(businessId);
+    });
 
-final businessStaffProvider = FutureProvider.family<List<BusinessStaff>, String>((ref, businessId) async {
-  final service = ref.watch(businessServiceProvider);
-  return service.getStaff(businessId);
-});
+final businessStaffProvider =
+    FutureProvider.family<List<BusinessStaff>, String>((ref, businessId) async {
+      final service = ref.watch(businessServiceProvider);
+      return service.getStaff(businessId);
+    });
 
 // Gene - Nov 07, 2026: Added admin-specific providers returning both active and archived/inactive services and staff
-final adminBusinessServicesProvider = FutureProvider.family<List<ServiceItem>, String>((ref, businessId) async {
-  final service = ref.watch(businessServiceProvider);
-  return service.getAdminServices(businessId);
-});
+final adminBusinessServicesProvider =
+    FutureProvider.family<List<ServiceItem>, String>((ref, businessId) async {
+      final service = ref.watch(businessServiceProvider);
+      return service.getAdminServices(businessId);
+    });
 
-final adminBusinessStaffProvider = FutureProvider.family<List<BusinessStaff>, String>((ref, businessId) async {
-  final service = ref.watch(businessServiceProvider);
-  return service.getAdminStaff(businessId);
-});
+final adminBusinessStaffProvider =
+    FutureProvider.family<List<BusinessStaff>, String>((ref, businessId) async {
+      final service = ref.watch(businessServiceProvider);
+      return service.getAdminStaff(businessId);
+    });
 
 // Gene - Nov, 04, 2026: Providers for categories and templates
-final businessCategoriesProvider = FutureProvider<List<BusinessCategory>>((ref) async {
+final businessCategoriesProvider = FutureProvider<List<BusinessCategory>>((
+  ref,
+) async {
   final service = ref.watch(businessServiceProvider);
   return service.getCategories();
 });
 
-final selectedTemplateCategoryIdProvider = StateProvider<String?>((ref) => null);
+final selectedTemplateCategoryIdProvider = StateProvider<String?>(
+  (ref) => null,
+);
 
-final businessTemplatesProvider = FutureProvider<List<BusinessTemplate>>((ref) async {
+final businessTemplatesProvider = FutureProvider<List<BusinessTemplate>>((
+  ref,
+) async {
   final service = ref.watch(businessServiceProvider);
   final catId = ref.watch(selectedTemplateCategoryIdProvider);
   return service.getTemplates(categoryId: catId);
 });
 
 // Gene - Nov, 04, 2026: Provider for business customer reviews
-final businessReviewsProvider = FutureProvider.family<List<Review>, String>((ref, businessId) async {
+final businessReviewsProvider = FutureProvider.family<List<Review>, String>((
+  ref,
+  businessId,
+) async {
   final service = ref.watch(businessServiceProvider);
   return service.getReviews(businessId);
 });
 
 // Gene - Nov, 22, 2026: Staff RBAC provider returning business IDs where user holds an active staff record
-final staffAssignedBusinessIdsProvider = FutureProvider.family<List<String>, String>((ref, userId) async {
-  final service = ref.watch(businessServiceProvider);
-  return service.getStaffAssignedBusinessIds(userId);
-});
+final staffAssignedBusinessIdsProvider =
+    FutureProvider.family<List<String>, String>((ref, userId) async {
+      final service = ref.watch(businessServiceProvider);
+      return service.getStaffAssignedBusinessIds(userId);
+    });

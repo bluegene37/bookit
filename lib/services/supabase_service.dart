@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../core/constants/supabase_config.dart';
 import '../models/business.dart';
 import '../models/business_staff.dart';
@@ -40,21 +41,31 @@ class SupabaseService {
         );
         debugPrint('Supabase successfully initialized');
       } catch (e) {
-        debugPrint('Supabase initialization failed, falling back to local mock data: $e');
+        debugPrint(
+          'Supabase initialization failed, falling back to local mock data: $e',
+        );
       }
     } else {
-      debugPrint('Supabase keys not yet configured. Running in Local Mock Demo Mode.');
+      debugPrint(
+        'Supabase keys not yet configured. Running in Local Mock Demo Mode.',
+      );
     }
   }
 
   // Gene - Nov, 05, 2026: Connected centralized DemoData datasets across all 6 business sweet spots with reset capability
-  static final List<Business> mockBusinesses = List.from(DemoData.freshBusinesses);
+  static final List<Business> mockBusinesses = List.from(
+    DemoData.freshBusinesses,
+  );
   static final List<BusinessStaff> mockStaff = List.from(DemoData.freshStaff);
-  static final List<ServiceItem> mockServices = List.from(DemoData.freshServices);
+  static final List<ServiceItem> mockServices = List.from(
+    DemoData.freshServices,
+  );
   static final List<Booking> mockBookings = List.from(DemoData.freshBookings);
   static UserProfile mockCurrentUser = DemoData.demoAdmin;
   static final List<Payment> mockPayments = List.from(DemoData.freshPayments);
-  static final List<NotificationItem> mockNotifications = List.from(DemoData.freshNotifications);
+  static final List<NotificationItem> mockNotifications = List.from(
+    DemoData.freshNotifications,
+  );
   static final List<Review> mockReviews = List.from(DemoData.freshReviews);
 
   // Gene - Nov, 05, 2026: Reset all in-memory mock datasets to clean fresh seed state
@@ -315,7 +326,8 @@ class SupabaseService {
       id: 'c0000003-0000-0000-0000-000000000003',
       name: 'Beauty & Personal Care',
       slug: 'beauty-personal-care',
-      description: 'Hair salons, barbershops, esthetics, medical spas, and nail care.',
+      description:
+          'Hair salons, barbershops, esthetics, medical spas, and nail care.',
       icon: 'content_cut_rounded',
       displayOrder: 3,
     ),
@@ -449,7 +461,8 @@ class SupabaseService {
             'label': 'Insurance Provider Name, Policy ID & Group Number',
             'type': 'text',
             'required': false,
-            'placeholder': 'e.g. Delta Dental Premier, Member ID: W1234567, Group: 98765',
+            'placeholder':
+                'e.g. Delta Dental Premier, Member ID: W1234567, Group: 98765',
           },
           {
             'id': 'medical_premed_conditions',
@@ -460,7 +473,7 @@ class SupabaseService {
               'No - None',
               'Yes - Artificial Heart Valve (Requires Amoxicillin / Clindamycin Pre-med)',
               'Yes - Total Joint Replacement within past 2 years',
-              'Yes - History of Infective Endocarditis'
+              'Yes - History of Infective Endocarditis',
             ],
           },
           {
@@ -480,7 +493,7 @@ class SupabaseService {
               '2 - Mild nervousness',
               '3 - Moderate anxiety (prefer detailed explanations before each step)',
               '4 - High anxiety (request numbing gel / stress ball)',
-              '5 - Severe phobia (interested in Nitrous Oxide laughing gas sedation)'
+              '5 - Severe phobia (interested in Nitrous Oxide laughing gas sedation)',
             ],
           },
           {
@@ -493,15 +506,73 @@ class SupabaseService {
         ],
       },
       starterServices: const [
-        {'name': 'Comprehensive Exam & Digital 3D X-Rays', 'description': 'Full intraoral exam, digital bitewings, gum charting, and oral cancer check.', 'duration_minutes': 60, 'price': 180.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Adult Dental Prophylaxis (Cleaning & Polish)', 'description': 'Ultrasonic calculus removal, stain elimination, and fluoride enamel polish.', 'duration_minutes': 45, 'price': 110.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Periodontal Deep Scaling & Root Planing', 'description': 'Deep subgingival cleaning per quadrant to halt periodontal bone loss.', 'duration_minutes': 60, 'price': 275.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Pediatric Exam, Cleaning & Cavity Sealants', 'description': 'Gentle youth prophylaxis, fluoride treatment, and preventative molar sealants.', 'duration_minutes': 45, 'price': 125.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Tooth-Colored Composite Resin Filling', 'description': 'Seamless aesthetic restoration matching natural enamel shade.', 'duration_minutes': 45, 'price': 190.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Same-Day CEREC Digital Porcelain Crown', 'description': 'Precision 3D CAD/CAM milled ceramic crown crafted in a single appointment.', 'duration_minutes': 90, 'price': 1250.00, 'payment_policy': 'deposit_required', 'deposit_amount': 200.00},
-        {'name': 'In-Office Philips Zoom! Teeth Whitening', 'description': 'Professional light-activated whitening lifting enamel up to 8 shades in 75 min.', 'duration_minutes': 75, 'price': 450.00, 'payment_policy': 'deposit_required', 'deposit_amount': 100.00},
-        {'name': 'Invisalign Clear Aligner iTero 3D Scan & Consult', 'description': 'High-definition digital impression with immediate real-time smile simulation.', 'duration_minutes': 30, 'price': 0.00, 'payment_policy': 'free_consultation'},
-        {'name': 'Custom Nightguard for Bruxism & Jaw Grinding', 'description': 'Custom lab-fabricated protective appliance preventing TMJ wear and dental erosion.', 'duration_minutes': 30, 'price': 420.00, 'payment_policy': 'deposit_required', 'deposit_amount': 100.00},
+        {
+          'name': 'Comprehensive Exam & Digital 3D X-Rays',
+          'description': 'Full intraoral exam, digital bitewings, gum charting, and oral cancer check.',
+          'duration_minutes': 60,
+          'price': 180.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Adult Dental Prophylaxis (Cleaning & Polish)',
+          'description': 'Ultrasonic calculus removal, stain elimination, and fluoride enamel polish.',
+          'duration_minutes': 45,
+          'price': 110.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Periodontal Deep Scaling & Root Planing',
+          'description': 'Deep subgingival cleaning per quadrant to halt periodontal bone loss.',
+          'duration_minutes': 60,
+          'price': 275.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Pediatric Exam, Cleaning & Cavity Sealants',
+          'description': 'Gentle youth prophylaxis, fluoride treatment, and preventative molar sealants.',
+          'duration_minutes': 45,
+          'price': 125.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Tooth-Colored Composite Resin Filling',
+          'description':
+              'Seamless aesthetic restoration matching natural enamel shade.',
+          'duration_minutes': 45,
+          'price': 190.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Same-Day CEREC Digital Porcelain Crown',
+          'description': 'Precision 3D CAD/CAM milled ceramic crown crafted in a single appointment.',
+          'duration_minutes': 90,
+          'price': 1250.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 200.00,
+        },
+        {
+          'name': 'In-Office Philips Zoom! Teeth Whitening',
+          'description': 'Professional light-activated whitening lifting enamel up to 8 shades in 75 min.',
+          'duration_minutes': 75,
+          'price': 450.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 100.00,
+        },
+        {
+          'name': 'Invisalign Clear Aligner iTero 3D Scan & Consult',
+          'description': 'High-definition digital impression with immediate real-time smile simulation.',
+          'duration_minutes': 30,
+          'price': 0.00,
+          'payment_policy': 'free_consultation',
+        },
+        {
+          'name': 'Custom Nightguard for Bruxism & Jaw Grinding',
+          'description': 'Custom lab-fabricated protective appliance preventing TMJ wear and dental erosion.',
+          'duration_minutes': 30,
+          'price': 420.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 100.00,
+        },
       ],
       starterStaffRoles: const [
         'Dr. Arthur Brooks, DDS (Lead Restorative & Implant Dentist)',
@@ -601,56 +672,113 @@ class SupabaseService {
               'Type III - Sometimes mild burn, gradually tans',
               'Type IV - Rarely burns, tans with ease',
               'Type V - Very rarely burns, tans very easily',
-              'Type VI - Never burns, deeply pigmented'
-            ]
+              'Type VI - Never burns, deeply pigmented',
+            ],
           },
           {
             'id': 'accutane_history',
-            'label': 'Used oral Isotretinoin (Accutane) within the past 6 months?',
+            'label':
+                'Used oral Isotretinoin (Accutane) within the past 6 months?',
             'type': 'boolean',
             'required': true,
             'blocking_condition': true,
-            'blocking_message': 'Laser, RF microneedling, and chemical peels cannot be administered within 6 months of Accutane therapy due to scarring risks.'
+            'blocking_message': 'Laser, RF microneedling, and chemical peels cannot be administered within 6 months of Accutane therapy due to scarring risks.',
           },
           {
             'id': 'blood_thinners_nsaids',
             'label': 'Currently taking blood thinners, Aspirin, Ibuprofen, or high-dose Fish Oil?',
             'type': 'boolean',
             'required': true,
-            'helper_text': 'May increase injection-site bruising.'
+            'helper_text': 'May increase injection-site bruising.',
           },
           {
             'id': 'pregnancy_lactation',
-            'label': 'Currently pregnant, planning pregnancy, or breastfeeding?',
+            'label':
+                'Currently pregnant, planning pregnancy, or breastfeeding?',
             'type': 'boolean',
             'required': true,
             'blocking_condition': true,
-            'blocking_message': 'Cosmetic injectables and laser treatments are contraindicated during pregnancy and breastfeeding.'
+            'blocking_message': 'Cosmetic injectables and laser treatments are contraindicated during pregnancy and breastfeeding.',
           },
           {
             'id': 'hsv_cold_sores',
             'label': 'History of oral facial cold sores (HSV-1)?',
             'type': 'boolean',
             'required': false,
-            'helper_text': 'If having lip filler or perioral laser, prophylactic antiviral medication is recommended.'
+            'helper_text': 'If having lip filler or perioral laser, prophylactic antiviral medication is recommended.',
           },
           {
             'id': 'clinical_photo_consent',
             'label': 'I consent to pre- and post-treatment photographic documentation for my clinical record',
             'type': 'boolean',
-            'required': true
-          }
+            'required': true,
+          },
         ],
       },
       starterServices: const [
-        {'name': 'Botox / Dysport Wrinkle Relaxer', 'description': 'Precision neuromodulator injections for forehead lines, crow\'s feet, and frown lines.', 'duration_minutes': 30, 'price': 320.00, 'payment_policy': 'deposit_required', 'deposit_amount': 96.00},
-        {'name': 'Juvederm / Restylane Dermal Filler', 'description': 'Hyaluronic acid contouring for midface volume, cheekbones, and jawline definition.', 'duration_minutes': 45, 'price': 650.00, 'payment_policy': 'deposit_required', 'deposit_amount': 195.00},
-        {'name': 'Lip Augmentation & Volumizing', 'description': 'Bespoke lip shaping, hydration enhancement, and natural vermilion border definition.', 'duration_minutes': 45, 'price': 550.00, 'payment_policy': 'deposit_required', 'deposit_amount': 165.00},
-        {'name': 'Candela GentleMax Pro Laser Hair (Full Legs)', 'description': 'Medical-grade dual-wavelength alexandrite/Nd:YAG permanent hair reduction.', 'duration_minutes': 45, 'price': 280.00, 'payment_policy': 'deposit_required', 'deposit_amount': 84.00},
-        {'name': 'PicoWay Pigmentation & Melasma Removal', 'description': 'Picosecond acoustic laser targeting sun damage, age spots, and stubborn melasma.', 'duration_minutes': 45, 'price': 400.00, 'payment_policy': 'deposit_required', 'deposit_amount': 120.00},
-        {'name': 'Morpheus8 RF Microneedling (Face & Neck)', 'description': 'Fractional radiofrequency subdermal adipose remodeling for skin tightening.', 'duration_minutes': 75, 'price': 950.00, 'payment_policy': 'deposit_required', 'deposit_amount': 285.00},
-        {'name': 'Deluxe Medical Hydrafacial with Booster', 'description': 'Vortex-fusion deep pore cleansing, exfoliation, painless extraction, and antioxidant infusion.', 'duration_minutes': 60, 'price': 275.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'TCA Jessner Medium Skin Rejuvenation Peel', 'description': 'Clinical chemical exfoliation targeting cellular turnover, hyperpigmentation, and texture.', 'duration_minutes': 45, 'price': 220.00, 'payment_policy': 'deposit_required', 'deposit_amount': 66.00},
+        {
+          'name': 'Botox / Dysport Wrinkle Relaxer',
+          'description': 'Precision neuromodulator injections for forehead lines, crow\'s feet, and frown lines.',
+          'duration_minutes': 30,
+          'price': 320.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 96.00,
+        },
+        {
+          'name': 'Juvederm / Restylane Dermal Filler',
+          'description': 'Hyaluronic acid contouring for midface volume, cheekbones, and jawline definition.',
+          'duration_minutes': 45,
+          'price': 650.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 195.00,
+        },
+        {
+          'name': 'Lip Augmentation & Volumizing',
+          'description': 'Bespoke lip shaping, hydration enhancement, and natural vermilion border definition.',
+          'duration_minutes': 45,
+          'price': 550.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 165.00,
+        },
+        {
+          'name': 'Candela GentleMax Pro Laser Hair (Full Legs)',
+          'description': 'Medical-grade dual-wavelength alexandrite/Nd:YAG permanent hair reduction.',
+          'duration_minutes': 45,
+          'price': 280.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 84.00,
+        },
+        {
+          'name': 'PicoWay Pigmentation & Melasma Removal',
+          'description': 'Picosecond acoustic laser targeting sun damage, age spots, and stubborn melasma.',
+          'duration_minutes': 45,
+          'price': 400.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 120.00,
+        },
+        {
+          'name': 'Morpheus8 RF Microneedling (Face & Neck)',
+          'description': 'Fractional radiofrequency subdermal adipose remodeling for skin tightening.',
+          'duration_minutes': 75,
+          'price': 950.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 285.00,
+        },
+        {
+          'name': 'Deluxe Medical Hydrafacial with Booster',
+          'description': 'Vortex-fusion deep pore cleansing, exfoliation, painless extraction, and antioxidant infusion.',
+          'duration_minutes': 60,
+          'price': 275.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'TCA Jessner Medium Skin Rejuvenation Peel',
+          'description': 'Clinical chemical exfoliation targeting cellular turnover, hyperpigmentation, and texture.',
+          'duration_minutes': 45,
+          'price': 220.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 66.00,
+        },
       ],
       starterStaffRoles: const [
         'Dr. Alexander Vance, MD (Board-Certified Dermatologist)',
@@ -681,17 +809,59 @@ class SupabaseService {
         'service_label': 'Recovery Tier',
         'show_staff_selection': false,
         'intake_fields': [
-          {'id': 'surgery_type', 'label': 'Surgical procedure type & hospital', 'type': 'text', 'placeholder': 'e.g. Orthopedic knee replacement at UCSF', 'required': true},
-          {'id': 'surgery_date', 'label': 'Surgery discharge date', 'type': 'text', 'placeholder': 'MM/DD/YYYY', 'required': true},
-          {'id': 'mobility_level', 'label': 'Assistance needed (Wheelchair, Walker, Bedbound)', 'type': 'text', 'placeholder': 'Describe mobility needs', 'required': true},
-          {'id': 'dietary_restrictions', 'label': 'Nutritional restrictions / allergies', 'type': 'text', 'placeholder': 'e.g. Low sodium, Diabetic, Gluten-free', 'required': false},
+          {
+            'id': 'surgery_type',
+            'label': 'Surgical procedure type & hospital',
+            'type': 'text',
+            'placeholder': 'e.g. Orthopedic knee replacement at UCSF',
+            'required': true,
+          },
+          {
+            'id': 'surgery_date',
+            'label': 'Surgery discharge date',
+            'type': 'text',
+            'placeholder': 'MM/DD/YYYY',
+            'required': true,
+          },
+          {
+            'id': 'mobility_level',
+            'label': 'Assistance needed (Wheelchair, Walker, Bedbound)',
+            'type': 'text',
+            'placeholder': 'Describe mobility needs',
+            'required': true,
+          },
+          {
+            'id': 'dietary_restrictions',
+            'label': 'Nutritional restrictions / allergies',
+            'type': 'text',
+            'placeholder': 'e.g. Low sodium, Diabetic, Gluten-free',
+            'required': false,
+          },
         ],
       },
       starterServices: const [
-        {'name': 'Private Clinical Recovery Suite (Per Night)', 'description': 'Private suite with 24/7 dedicated RN monitoring, physical therapy access, and chef-curated meals.', 'duration_minutes': 1440, 'price': 450.00, 'payment_policy': 'deposit_required', 'deposit_amount': 100.00},
-        {'name': 'Executive Care Suite & Companion Bed (Per Night)', 'description': 'Expanded double suite accommodating patient and accompanying family member.', 'duration_minutes': 1440, 'price': 650.00, 'payment_policy': 'deposit_required', 'deposit_amount': 150.00},
+        {
+          'name': 'Private Clinical Recovery Suite (Per Night)',
+          'description': 'Private suite with 24/7 dedicated RN monitoring, physical therapy access, and chef-curated meals.',
+          'duration_minutes': 1440,
+          'price': 450.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 100.00,
+        },
+        {
+          'name': 'Executive Care Suite & Companion Bed (Per Night)',
+          'description': 'Expanded double suite accommodating patient and accompanying family member.',
+          'duration_minutes': 1440,
+          'price': 650.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 150.00,
+        },
       ],
-      starterStaffRoles: const ['Lead Registered Nurse (RN)', 'Physical Therapist', 'Nutritional Coordinator'],
+      starterStaffRoles: const [
+        'Lead Registered Nurse (RN)',
+        'Physical Therapist',
+        'Nutritional Coordinator',
+      ],
       displayOrder: 3,
     ),
     BusinessTemplate(
@@ -723,17 +893,58 @@ class SupabaseService {
         'service_label': 'Session Type',
         'show_staff_selection': true,
         'intake_fields': [
-          {'id': 'preferred_format', 'label': 'Session Format', 'type': 'text', 'placeholder': 'In-Person or Secure Video Call', 'required': true},
-          {'id': 'prior_therapy', 'label': 'Have you worked with a counselor before?', 'type': 'boolean', 'required': false},
-          {'id': 'primary_goals', 'label': 'What are your primary goals for therapy?', 'type': 'textarea', 'placeholder': 'Anxiety management, life transition, relationship...', 'required': true},
+          {
+            'id': 'preferred_format',
+            'label': 'Session Format',
+            'type': 'text',
+            'placeholder': 'In-Person or Secure Video Call',
+            'required': true,
+          },
+          {
+            'id': 'prior_therapy',
+            'label': 'Have you worked with a counselor before?',
+            'type': 'boolean',
+            'required': false,
+          },
+          {
+            'id': 'primary_goals',
+            'label': 'What are your primary goals for therapy?',
+            'type': 'textarea',
+            'placeholder':
+                'Anxiety management, life transition, relationship...',
+            'required': true,
+          },
         ],
       },
       starterServices: const [
-        {'name': 'Individual Psychotherapy Session (50 min)', 'description': 'Confidential one-on-one evidence-based therapy session.', 'duration_minutes': 50, 'price': 160.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Couples & Family Counseling (75 min)', 'description': 'Systemic counseling focusing on communication and relationship dynamics.', 'duration_minutes': 75, 'price': 230.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Initial Consultation & Intake Assessment (60 min)', 'description': 'Diagnostic evaluation and personalized treatment roadmap design.', 'duration_minutes': 60, 'price': 190.00, 'payment_policy': 'full_upfront'},
+        {
+          'name': 'Individual Psychotherapy Session (50 min)',
+          'description':
+              'Confidential one-on-one evidence-based therapy session.',
+          'duration_minutes': 50,
+          'price': 160.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Couples & Family Counseling (75 min)',
+          'description': 'Systemic counseling focusing on communication and relationship dynamics.',
+          'duration_minutes': 75,
+          'price': 230.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Initial Consultation & Intake Assessment (60 min)',
+          'description': 'Diagnostic evaluation and personalized treatment roadmap design.',
+          'duration_minutes': 60,
+          'price': 190.00,
+          'payment_policy': 'full_upfront',
+        },
       ],
-      starterStaffRoles: const ['Licensed Clinical Psychologist (PsyD)', 'Licensed Marriage & Family Therapist (LMFT)', 'Clinical Social Worker (LCSW)'],
+      starterStaffRoles: const [
+        'Licensed Clinical Psychologist (PsyD)',
+        'Licensed Marriage & Family Therapist (LMFT)',
+        'Clinical Social Worker (LCSW)',
+      ],
       displayOrder: 4,
     ),
     /*
@@ -905,7 +1116,7 @@ class SupabaseService {
               'At-Home Drugstore Box Dye / Black Color',
               'Henna or Vegetable Dyes',
               'Keratin Treatment / Brazilian Blowout',
-              'Chemical Perm or Relaxer'
+              'Chemical Perm or Relaxer',
             ],
           },
           {
@@ -918,7 +1129,7 @@ class SupabaseService {
               'Bob / Chin Length',
               'Shoulder Length',
               'Mid-Back Length',
-              'Waist Length or Longer (Requires extra time)'
+              'Waist Length or Longer (Requires extra time)',
             ],
           },
           {
@@ -938,14 +1149,67 @@ class SupabaseService {
         ],
       },
       starterServices: const [
-        {'name': 'Lived-In Signature Balayage & Glaze', 'description': 'Hand-painted multidimensional blonde with custom gloss tone and signature blowout.', 'duration_minutes': 180, 'price': 320.00, 'payment_policy': 'deposit_required', 'deposit_amount': 75.00},
-        {'name': 'Full Platinum Foil Bleach Retouch', 'description': 'Precision micro-slice on-scalp lightening with bond-building toner.', 'duration_minutes': 150, 'price': 260.00, 'payment_policy': 'deposit_required', 'deposit_amount': 75.00},
-        {'name': 'All-Over Single Process & Gloss', 'description': 'Lustrous root-to-end rich color enrichment, shampoo basin wash, and sleek style.', 'duration_minutes': 105, 'price': 165.00, 'payment_policy': 'deposit_required', 'deposit_amount': 50.00},
-        {'name': 'Master Stylist Precision Cut & Blowout', 'description': 'Bespoke structural shear architecture, wash, and voluminous round-brush finish.', 'duration_minutes': 60, 'price': 110.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Signature Bouncy Blowout & Iron Wave', 'description': 'Clarifying scalp wash, tension blowout, and long-lasting thermal barrel waves.', 'duration_minutes': 45, 'price': 65.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Brazilian Keratin Smoothing Complex', 'description': 'Formaldehyde-free intensive amino smoothing eliminating 95% of frizz for 12 weeks.', 'duration_minutes': 150, 'price': 350.00, 'payment_policy': 'deposit_required', 'deposit_amount': 100.00},
-        {'name': 'Full Set Russian Volume Lash Extensions', 'description': 'Handmade lightweight 3D-6D volume fans delivering full, dark, fluffy lash drama.', 'duration_minutes': 120, 'price': 220.00, 'payment_policy': 'deposit_required', 'deposit_amount': 50.00},
-        {'name': 'Brow Lamination, Sculpt & Hybrid Dye', 'description': 'Fluffy brushed-up brow setting with custom pigmented dye and thread clean-up.', 'duration_minutes': 45, 'price': 85.00, 'payment_policy': 'pay_at_venue'},
+        {
+          'name': 'Lived-In Signature Balayage & Glaze',
+          'description': 'Hand-painted multidimensional blonde with custom gloss tone and signature blowout.',
+          'duration_minutes': 180,
+          'price': 320.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 75.00,
+        },
+        {
+          'name': 'Full Platinum Foil Bleach Retouch',
+          'description': 'Precision micro-slice on-scalp lightening with bond-building toner.',
+          'duration_minutes': 150,
+          'price': 260.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 75.00,
+        },
+        {
+          'name': 'All-Over Single Process & Gloss',
+          'description': 'Lustrous root-to-end rich color enrichment, shampoo basin wash, and sleek style.',
+          'duration_minutes': 105,
+          'price': 165.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 50.00,
+        },
+        {
+          'name': 'Master Stylist Precision Cut & Blowout',
+          'description': 'Bespoke structural shear architecture, wash, and voluminous round-brush finish.',
+          'duration_minutes': 60,
+          'price': 110.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Signature Bouncy Blowout & Iron Wave',
+          'description': 'Clarifying scalp wash, tension blowout, and long-lasting thermal barrel waves.',
+          'duration_minutes': 45,
+          'price': 65.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Brazilian Keratin Smoothing Complex',
+          'description': 'Formaldehyde-free intensive amino smoothing eliminating 95% of frizz for 12 weeks.',
+          'duration_minutes': 150,
+          'price': 350.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 100.00,
+        },
+        {
+          'name': 'Full Set Russian Volume Lash Extensions',
+          'description': 'Handmade lightweight 3D-6D volume fans delivering full, dark, fluffy lash drama.',
+          'duration_minutes': 120,
+          'price': 220.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 50.00,
+        },
+        {
+          'name': 'Brow Lamination, Sculpt & Hybrid Dye',
+          'description': 'Fluffy brushed-up brow setting with custom pigmented dye and thread clean-up.',
+          'duration_minutes': 45,
+          'price': 85.00,
+          'payment_policy': 'pay_at_venue',
+        },
       ],
       starterStaffRoles: const [
         'Julian Voss (Creative Director & Master Balayage Specialist)',
@@ -998,7 +1262,7 @@ class SupabaseService {
               'Light - Gentle flowing relaxation',
               'Medium - Balanced stress relief and tension release',
               'Firm - Deep muscle focus without sharp pain',
-              'Deep Tissue - Intense trigger point focus and myofascial release'
+              'Deep Tissue - Intense trigger point focus and myofascial release',
             ],
           },
           {
@@ -1015,7 +1279,7 @@ class SupabaseService {
               'Feet & Reflexology',
               'Scalp & Temples',
               'Avoid Glutes',
-              'Avoid Feet'
+              'Avoid Feet',
             ],
           },
           {
@@ -1034,7 +1298,7 @@ class SupabaseService {
               'No',
               'Yes - 1st Trimester (Under 12 weeks: contraindicated)',
               'Yes - 2nd Trimester (13-27 weeks)',
-              'Yes - 3rd Trimester (28+ weeks)'
+              'Yes - 3rd Trimester (28+ weeks)',
             ],
           },
           {
@@ -1046,21 +1310,77 @@ class SupabaseService {
               'Gentle Ocean Waves & Rainfall',
               'Tibetan Singing Bowls & Meditation',
               'Soft Acoustic Piano & Cello',
-              'Complete Silence'
+              'Complete Silence',
             ],
           },
         ],
       },
       starterServices: const [
-        {'name': 'Deep Tissue Neuromuscular Massage (60 min)', 'description': 'Targeted myofascial release relieving chronic tension and muscle knots.', 'duration_minutes': 60, 'price': 130.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Deep Tissue Neuromuscular Massage (90 min)', 'description': 'Extended full-body therapeutic release with trigger-point therapy.', 'duration_minutes': 90, 'price': 185.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Swedish Aromatherapy Serenity Ritual (60 min)', 'description': 'Long flowing effleurage strokes with warm organic botanical essential oils.', 'duration_minutes': 60, 'price': 115.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Swedish Aromatherapy Serenity Ritual (90 min)', 'description': 'Complete head-to-toe relaxation with customized aromatherapy blend.', 'duration_minutes': 90, 'price': 165.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Basalt Heated Stone Full Body Therapy (75 min)', 'description': 'Smooth volcanic river stones gliding deep heat into tired muscular tissues.', 'duration_minutes': 75, 'price': 170.00, 'payment_policy': 'deposit_required', 'deposit_amount': 42.50},
-        {'name': 'Prenatal Gentle Nurturing Massage (60 min)', 'description': 'Safe side-lying pregnancy comfort relieving pelvic tension and swollen legs.', 'duration_minutes': 60, 'price': 135.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Private Infrared Sauna & Cold Plunge Circuit (45 min)', 'description': 'Private thermal sanctuary: full-spectrum infrared sauna and cold plunge bath.', 'duration_minutes': 45, 'price': 65.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Turkish Herbal Eucalyptus Steam Ritual (45 min)', 'description': 'Aromatherapeutic warm eucalyptus steam room with private cooling shower.', 'duration_minutes': 45, 'price': 75.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Presidential Romance Duet Couples Massage (75 min)', 'description': 'Side-by-side couples massage in our luxury fireplace suite with champagne.', 'duration_minutes': 75, 'price': 320.00, 'payment_policy': 'deposit_required', 'deposit_amount': 160.00},
+        {
+          'name': 'Deep Tissue Neuromuscular Massage (60 min)',
+          'description': 'Targeted myofascial release relieving chronic tension and muscle knots.',
+          'duration_minutes': 60,
+          'price': 130.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Deep Tissue Neuromuscular Massage (90 min)',
+          'description': 'Extended full-body therapeutic release with trigger-point therapy.',
+          'duration_minutes': 90,
+          'price': 185.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Swedish Aromatherapy Serenity Ritual (60 min)',
+          'description': 'Long flowing effleurage strokes with warm organic botanical essential oils.',
+          'duration_minutes': 60,
+          'price': 115.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Swedish Aromatherapy Serenity Ritual (90 min)',
+          'description': 'Complete head-to-toe relaxation with customized aromatherapy blend.',
+          'duration_minutes': 90,
+          'price': 165.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Basalt Heated Stone Full Body Therapy (75 min)',
+          'description': 'Smooth volcanic river stones gliding deep heat into tired muscular tissues.',
+          'duration_minutes': 75,
+          'price': 170.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 42.50,
+        },
+        {
+          'name': 'Prenatal Gentle Nurturing Massage (60 min)',
+          'description': 'Safe side-lying pregnancy comfort relieving pelvic tension and swollen legs.',
+          'duration_minutes': 60,
+          'price': 135.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Private Infrared Sauna & Cold Plunge Circuit (45 min)',
+          'description': 'Private thermal sanctuary: full-spectrum infrared sauna and cold plunge bath.',
+          'duration_minutes': 45,
+          'price': 65.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Turkish Herbal Eucalyptus Steam Ritual (45 min)',
+          'description': 'Aromatherapeutic warm eucalyptus steam room with private cooling shower.',
+          'duration_minutes': 45,
+          'price': 75.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Presidential Romance Duet Couples Massage (75 min)',
+          'description': 'Side-by-side couples massage in our luxury fireplace suite with champagne.',
+          'duration_minutes': 75,
+          'price': 320.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 160.00,
+        },
       ],
       starterStaffRoles: const [
         'Maya Lin, LMT (Master Deep Tissue & Heated Stone Specialist)',
@@ -1112,7 +1432,7 @@ class SupabaseService {
               'First Timer (Never been on a Reformer before)',
               'Beginner (1 - 5 classes completed)',
               'Intermediate (Regular practitioner)',
-              'Advanced / Instructor'
+              'Advanced / Instructor',
             ],
           },
           {
@@ -1128,7 +1448,7 @@ class SupabaseService {
               'Shoulder / Rotator Cuff',
               'Carpal Tunnel / Wrist Sensitivity',
               'Diastasis Recti / Postpartum',
-              'Currently Pregnant'
+              'Currently Pregnant',
             ],
           },
           {
@@ -1155,13 +1475,55 @@ class SupabaseService {
         ],
       },
       starterServices: const [
-        {'name': 'Signature Reformer Flow (All Levels)', 'description': 'Full-body core integration, spinal articulation, and muscle endurance on Allegro 2 reformer.', 'duration_minutes': 50, 'price': 36.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Athletic Jumpboard Cardio HIIT Reformer', 'description': 'High-energy low-impact plyometric jumping intervals boosting cardiovascular stamina.', 'duration_minutes': 50, 'price': 38.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Restorative Stretch & Release Reformer', 'description': 'Deep supported stretching using reformer spring assistance to release tight hips and hamstrings.', 'duration_minutes': 50, 'price': 36.00, 'payment_policy': 'full_upfront'},
-        {'name': '95° Infrared Candlelight Vinyasa Yoga', 'description': 'Therapeutic infrared heat promoting detoxifying sweat and deeper muscle flexibility.', 'duration_minutes': 60, 'price': 28.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Yin Yoga & Sound Bowl Meditation', 'description': 'Long-held passive poses stimulating connective fascia paired with Tibetan singing bowls.', 'duration_minutes': 75, 'price': 32.00, 'payment_policy': 'full_upfront'},
-        {'name': '1-on-1 Private Reformer & Movement Analysis', 'description': 'Personalized kinetic biomechanics screen and tailored reformer workout.', 'duration_minutes': 55, 'price': 115.00, 'payment_policy': 'full_upfront'},
-        {'name': 'Duet Private Reformer (2 Persons)', 'description': 'Semi-private training for two clients with dedicated master instructor coaching.', 'duration_minutes': 55, 'price': 160.00, 'payment_policy': 'full_upfront'},
+        {
+          'name': 'Signature Reformer Flow (All Levels)',
+          'description': 'Full-body core integration, spinal articulation, and muscle endurance on Allegro 2 reformer.',
+          'duration_minutes': 50,
+          'price': 36.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Athletic Jumpboard Cardio HIIT Reformer',
+          'description': 'High-energy low-impact plyometric jumping intervals boosting cardiovascular stamina.',
+          'duration_minutes': 50,
+          'price': 38.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Restorative Stretch & Release Reformer',
+          'description': 'Deep supported stretching using reformer spring assistance to release tight hips and hamstrings.',
+          'duration_minutes': 50,
+          'price': 36.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': '95° Infrared Candlelight Vinyasa Yoga',
+          'description': 'Therapeutic infrared heat promoting detoxifying sweat and deeper muscle flexibility.',
+          'duration_minutes': 60,
+          'price': 28.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Yin Yoga & Sound Bowl Meditation',
+          'description': 'Long-held passive poses stimulating connective fascia paired with Tibetan singing bowls.',
+          'duration_minutes': 75,
+          'price': 32.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': '1-on-1 Private Reformer & Movement Analysis',
+          'description': 'Personalized kinetic biomechanics screen and tailored reformer workout.',
+          'duration_minutes': 55,
+          'price': 115.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'Duet Private Reformer (2 Persons)',
+          'description': 'Semi-private training for two clients with dedicated master instructor coaching.',
+          'duration_minutes': 55,
+          'price': 160.00,
+          'payment_policy': 'full_upfront',
+        },
       ],
       starterStaffRoles: const [
         'Maya Sterling (Lead Comprehensive Pilates Master Trainer)',
@@ -1199,16 +1561,50 @@ class SupabaseService {
         'service_label': 'Advisory Engagement',
         'show_staff_selection': true,
         'intake_fields': [
-          {'id': 'legal_matter', 'label': 'Matter Type (Contract, Corporate, IP, Estate, Tax)', 'type': 'text', 'placeholder': 'e.g. Commercial Contract Review', 'required': true},
-          {'id': 'opposing_party', 'label': 'Adverse / Opposing Party Name (for Conflict Check)', 'type': 'text', 'placeholder': 'Party or company name', 'required': true},
-          {'id': 'brief_summary', 'label': 'Brief overview of question or matter', 'type': 'textarea', 'placeholder': 'Summarize key issues...', 'required': true},
+          {
+            'id': 'legal_matter',
+            'label': 'Matter Type (Contract, Corporate, IP, Estate, Tax)',
+            'type': 'text',
+            'placeholder': 'e.g. Commercial Contract Review',
+            'required': true,
+          },
+          {
+            'id': 'opposing_party',
+            'label': 'Adverse / Opposing Party Name (for Conflict Check)',
+            'type': 'text',
+            'placeholder': 'Party or company name',
+            'required': true,
+          },
+          {
+            'id': 'brief_summary',
+            'label': 'Brief overview of question or matter',
+            'type': 'textarea',
+            'placeholder': 'Summarize key issues...',
+            'required': true,
+          },
         ],
       },
       starterServices: const [
-        {'name': 'Initial Legal Strategy Consultation (60 min)', 'description': 'Structured legal risk analysis, issue spotting, and engagement roadmap.', 'duration_minutes': 60, 'price': 350.00, 'payment_policy': 'full_upfront'},
-        {'name': 'CPA Tax Planning & Entity Structure Review', 'description': 'Tax mitigation optimization for business owners and high earners.', 'duration_minutes': 60, 'price': 275.00, 'payment_policy': 'full_upfront'},
+        {
+          'name': 'Initial Legal Strategy Consultation (60 min)',
+          'description': 'Structured legal risk analysis, issue spotting, and engagement roadmap.',
+          'duration_minutes': 60,
+          'price': 350.00,
+          'payment_policy': 'full_upfront',
+        },
+        {
+          'name': 'CPA Tax Planning & Entity Structure Review',
+          'description': 'Tax mitigation optimization for business owners and high earners.',
+          'duration_minutes': 60,
+          'price': 275.00,
+          'payment_policy': 'full_upfront',
+        },
       ],
-      starterStaffRoles: const ['Managing Partner / Attorney', 'Senior Tax CPA', 'Corporate Counsel'],
+      starterStaffRoles: const [
+        'Managing Partner / Attorney',
+        'Senior Tax CPA',
+        'Corporate Counsel',
+      ],
       displayOrder: 8,
     ),
     BusinessTemplate(
@@ -1240,16 +1636,53 @@ class SupabaseService {
         'service_label': 'Space Rental',
         'show_staff_selection': true,
         'intake_fields': [
-          {'id': 'crew_size', 'label': 'Estimated Crew / Cast Size', 'type': 'text', 'placeholder': 'e.g. 5 people', 'required': true},
-          {'id': 'equipment_needs', 'label': 'Special equipment requested (Strobes, Microphones, C-Stands)', 'type': 'text', 'placeholder': 'e.g. 4x Shure SM7B, Aputure 600d', 'required': false},
-          {'id': 'production_type', 'label': 'Production Type (Fashion, Interview, Commercial)', 'type': 'text', 'placeholder': 'e.g. Video podcast recording', 'required': true},
+          {
+            'id': 'crew_size',
+            'label': 'Estimated Crew / Cast Size',
+            'type': 'text',
+            'placeholder': 'e.g. 5 people',
+            'required': true,
+          },
+          {
+            'id': 'equipment_needs',
+            'label':
+                'Special equipment requested (Strobes, Microphones, C-Stands)',
+            'type': 'text',
+            'placeholder': 'e.g. 4x Shure SM7B, Aputure 600d',
+            'required': false,
+          },
+          {
+            'id': 'production_type',
+            'label': 'Production Type (Fashion, Interview, Commercial)',
+            'type': 'text',
+            'placeholder': 'e.g. Video podcast recording',
+            'required': true,
+          },
         ],
       },
       starterServices: const [
-        {'name': 'Soundproof 4-Mic Podcast Suite (Per Hour)', 'description': 'Equipped with Shure SM7B mics, Rodecaster Pro II, Blackmagic 4K cameras, and studio headphones.', 'duration_minutes': 60, 'price': 95.00, 'payment_policy': 'deposit_required', 'deposit_amount': 30.00},
-        {'name': 'White Cyclorama Photo & Video Bay (Per Hour)', 'description': 'Corner infinity cove cyclorama with pre-rigged RGB ceiling grid and 200A power distribution.', 'duration_minutes': 60, 'price': 140.00, 'payment_policy': 'deposit_required', 'deposit_amount': 50.00},
+        {
+          'name': 'Soundproof 4-Mic Podcast Suite (Per Hour)',
+          'description': 'Equipped with Shure SM7B mics, Rodecaster Pro II, Blackmagic 4K cameras, and studio headphones.',
+          'duration_minutes': 60,
+          'price': 95.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 30.00,
+        },
+        {
+          'name': 'White Cyclorama Photo & Video Bay (Per Hour)',
+          'description': 'Corner infinity cove cyclorama with pre-rigged RGB ceiling grid and 200A power distribution.',
+          'duration_minutes': 60,
+          'price': 140.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 50.00,
+        },
       ],
-      starterStaffRoles: const ['Studio A (Cyclorama Cove)', 'Studio B (Podcast Suite)', 'Sound Stage C'],
+      starterStaffRoles: const [
+        'Studio A (Cyclorama Cove)',
+        'Studio B (Podcast Suite)',
+        'Sound Stage C',
+      ],
       displayOrder: 9,
     ),
     // Gene - Nov 06, 2026: Added Auto Detailing & Car Wash template preset
@@ -1294,7 +1727,7 @@ class SupabaseService {
               'Sedan / Hatchback',
               'Mid-Size SUV / Crossover',
               'Full-Size SUV / Pickup Truck',
-              'Minivan / Commercial Van'
+              'Minivan / Commercial Van',
             ],
           },
           {
@@ -1323,7 +1756,8 @@ class SupabaseService {
             'label': 'Vehicle has existing ceramic coating, matte paint, or protective vinyl wrap?',
             'type': 'boolean',
             'required': false,
-            'helper_text': 'Ensures pH-neutral foam wash and contact-free drying towels.',
+            'helper_text':
+                'Ensures pH-neutral foam wash and contact-free drying towels.',
           },
           {
             'id': 'special_requests',
@@ -1335,13 +1769,59 @@ class SupabaseService {
         ],
       },
       starterServices: const [
-        {'name': 'Signature Hand Wash & Wheel Decon', 'description': 'Touchless pre-foam, 2-bucket hand wash, iron wheel decontamination, and tire dressing.', 'duration_minutes': 45, 'price': 55.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Executive Interior Steam & Leather Care', 'description': 'Deep dry steam extraction, vents sanitized, leather conditioned, and carpet shampoo.', 'duration_minutes': 90, 'price': 165.00, 'payment_policy': 'deposit_required', 'deposit_amount': 40.00},
-        {'name': 'Complete Diamond Detail (In & Out)', 'description': 'Full exterior clay bar decontamination, 1-month sealant, and intensive interior steam sanitize.', 'duration_minutes': 150, 'price': 280.00, 'payment_policy': 'deposit_required', 'deposit_amount': 70.00},
-        {'name': '1-Step Paint Correction & Machine Polish', 'description': 'Swirl mark and light scratch elimination restoring gloss and optical depth.', 'duration_minutes': 180, 'price': 380.00, 'payment_policy': 'deposit_required', 'deposit_amount': 95.00},
-        {'name': '3-Year Pro Ceramic Coating Package', 'description': 'Full paint decontamination, multi-stage prep, and 9H SiO2 ceramic liquid glass application.', 'duration_minutes': 240, 'price': 850.00, 'payment_policy': 'deposit_required', 'deposit_amount': 200.00},
-        {'name': 'Engine Bay Steam Clean & Dressing', 'description': 'Safe low-moisture steam degreasing of plastics and hoses with satin UV protectant.', 'duration_minutes': 45, 'price': 75.00, 'payment_policy': 'pay_at_venue'},
-        {'name': 'Headlight Restoration & UV Sealant', 'description': 'Wet-sanding yellowed foggy polycarbonate headlights with clear ceramic cure.', 'duration_minutes': 45, 'price': 90.00, 'payment_policy': 'pay_at_venue'},
+        {
+          'name': 'Signature Hand Wash & Wheel Decon',
+          'description': 'Touchless pre-foam, 2-bucket hand wash, iron wheel decontamination, and tire dressing.',
+          'duration_minutes': 45,
+          'price': 55.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Executive Interior Steam & Leather Care',
+          'description': 'Deep dry steam extraction, vents sanitized, leather conditioned, and carpet shampoo.',
+          'duration_minutes': 90,
+          'price': 165.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 40.00,
+        },
+        {
+          'name': 'Complete Diamond Detail (In & Out)',
+          'description': 'Full exterior clay bar decontamination, 1-month sealant, and intensive interior steam sanitize.',
+          'duration_minutes': 150,
+          'price': 280.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 70.00,
+        },
+        {
+          'name': '1-Step Paint Correction & Machine Polish',
+          'description': 'Swirl mark and light scratch elimination restoring gloss and optical depth.',
+          'duration_minutes': 180,
+          'price': 380.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 95.00,
+        },
+        {
+          'name': '3-Year Pro Ceramic Coating Package',
+          'description': 'Full paint decontamination, multi-stage prep, and 9H SiO2 ceramic liquid glass application.',
+          'duration_minutes': 240,
+          'price': 850.00,
+          'payment_policy': 'deposit_required',
+          'deposit_amount': 200.00,
+        },
+        {
+          'name': 'Engine Bay Steam Clean & Dressing',
+          'description': 'Safe low-moisture steam degreasing of plastics and hoses with satin UV protectant.',
+          'duration_minutes': 45,
+          'price': 75.00,
+          'payment_policy': 'pay_at_venue',
+        },
+        {
+          'name': 'Headlight Restoration & UV Sealant',
+          'description': 'Wet-sanding yellowed foggy polycarbonate headlights with clear ceramic cure.',
+          'duration_minutes': 45,
+          'price': 90.00,
+          'payment_policy': 'pay_at_venue',
+        },
       ],
       starterStaffRoles: const [
         'Bay 1: Master Certified Detailer & Paint Corrector',
@@ -1422,8 +1902,7 @@ class SupabaseService {
             'type': 'boolean',
             'required': true,
             'blocking_condition': true,
-            'blocking_message':
-                'Vehicles over 7 ft clearance or carrying loose roof/bed cargo cannot enter standard wash bays safely. Please remove loose cargo or contact the wash bay crew for oversize hand-wash clearance.',
+            'blocking_message': 'Vehicles over 7 ft clearance or carrying loose roof/bed cargo cannot enter standard wash bays safely. Please remove loose cargo or contact the wash bay crew for oversize hand-wash clearance.',
             'helper_text': 'Toggle ON only if over 7 ft height or carrying loose exterior items.',
           },
           {
@@ -1438,8 +1917,7 @@ class SupabaseService {
             'label': 'Pre-Wash Valuables & Exterior Inspection Check',
             'type': 'signature',
             'required': true,
-            'disclaimer':
-                'I confirm personal valuables have been secured or removed from the cabin/console and power windows/sunroof are fully closed prior to wash bay entry.',
+            'disclaimer': 'I confirm personal valuables have been secured or removed from the cabin/console and power windows/sunroof are fully closed prior to wash bay entry.',
           },
         ],
       },
@@ -1527,7 +2005,17 @@ class SupabaseService {
         'advance_booking_days': 14,
         'min_notice_hours': 2,
         'service_area': {
-          'covered_cities': ['Makati', 'Taguig', 'BGC', 'Pasig', 'Mandaluyong', 'Manila', 'Quezon City', 'Paranaque', 'Alabang'],
+          'covered_cities': [
+            'Makati',
+            'Taguig',
+            'BGC',
+            'Pasig',
+            'Mandaluyong',
+            'Manila',
+            'Quezon City',
+            'Paranaque',
+            'Alabang',
+          ],
           'free_radius_km': 3.0,
           'max_radius_km': 18.0,
           'base_travel_fee': 0.0,
@@ -1554,7 +2042,13 @@ class SupabaseService {
         'venue_label': 'Service Hub',
         'booking_label': 'Home Wash Booking',
         'crm_flag_label': 'Vehicle & Condo Access Flags',
-        'crm_flag_presets': ['Condo Basement Waterless Only', 'Gate Pass Required', 'Ceramic Coated', 'Matte / PPF Wrap', 'Heavy Pet Hair'],
+        'crm_flag_presets': [
+          'Condo Basement Waterless Only',
+          'Gate Pass Required',
+          'Ceramic Coated',
+          'Matte / PPF Wrap',
+          'Heavy Pet Hair',
+        ],
         'show_staff_selection': true,
         'require_inspection_photos': true,
         'intake_fields': [
@@ -1618,8 +2112,7 @@ class SupabaseService {
             'label': 'Pre-Wash Valuables & 360° Photo Inspection Waiver',
             'type': 'signature',
             'required': true,
-            'disclaimer':
-                'I confirm all cash, gadgets, and valuables have been removed from the vehicle cabin. I agree that the crew will record 360° pre-wash and post-wash photos for mutual damage protection.',
+            'disclaimer': 'I confirm all cash, gadgets, and valuables have been removed from the vehicle cabin. I agree that the crew will record 360° pre-wash and post-wash photos for mutual damage protection.',
           },
         ],
       },
@@ -1699,7 +2192,17 @@ class SupabaseService {
         'advance_booking_days': 30,
         'min_notice_hours': 2,
         'service_area': {
-          'covered_cities': ['Makati', 'Taguig', 'BGC', 'Pasig', 'Mandaluyong', 'Manila', 'Quezon City', 'Paranaque', 'Alabang'],
+          'covered_cities': [
+            'Makati',
+            'Taguig',
+            'BGC',
+            'Pasig',
+            'Mandaluyong',
+            'Manila',
+            'Quezon City',
+            'Paranaque',
+            'Alabang',
+          ],
           'free_radius_km': 3.0,
           'max_radius_km': 18.0,
           'base_travel_fee': 0.0,
@@ -1726,7 +2229,13 @@ class SupabaseService {
         'venue_label': 'Wellness Dispatch',
         'booking_label': 'Home Massage',
         'crm_flag_label': 'Wellness, Safety & Allergy Flags',
-        'crm_flag_presets': ['Female Therapist Preferred', 'Verified Client ID On File', 'Nut / VCO Sensitivity', 'Light Pressure Only', 'Prenatal Cleared'],
+        'crm_flag_presets': [
+          'Female Therapist Preferred',
+          'Verified Client ID On File',
+          'Nut / VCO Sensitivity',
+          'Light Pressure Only',
+          'Prenatal Cleared',
+        ],
         'show_staff_selection': true,
         'show_gender_filter': true,
         'require_safety_checkin': true,
@@ -1736,7 +2245,11 @@ class SupabaseService {
             'label': 'Preferred Therapist Gender',
             'type': 'select',
             'required': true,
-            'options': ['Any Verified Therapist', 'Female Therapist Only', 'Male Therapist Only'],
+            'options': [
+              'Any Verified Therapist',
+              'Female Therapist Only',
+              'Male Therapist Only',
+            ],
           },
           {
             'id': 'home_setup_equipment',
@@ -1782,16 +2295,14 @@ class SupabaseService {
             'type': 'boolean',
             'required': true,
             'blocking_condition': true,
-            'blocking_message':
-                'For your safety and our therapist\'s health, massage therapy cannot proceed during fever, active infections, or acute trauma. Please rest and reschedule once cleared.',
+            'blocking_message': 'For your safety and our therapist\'s health, massage therapy cannot proceed during fever, active infections, or acute trauma. Please rest and reschedule once cleared.',
           },
           {
             'id': 'strictly_therapeutic_safety_waiver',
             'label': 'Strictly Therapeutic & Two-Way Safety Policy Agreement',
             'type': 'signature',
             'required': true,
-            'disclaimer':
-                'I confirm this booking is strictly for licensed therapeutic wellness massage. Harassment, solicitation, or unsafe conduct is zero-tolerance and triggers immediate session termination, safety dispatch alert, and permanent ban.',
+            'disclaimer': 'I confirm this booking is strictly for licensed therapeutic wellness massage. Harassment, solicitation, or unsafe conduct is zero-tolerance and triggers immediate session termination, safety dispatch alert, and permanent ban.',
           },
         ],
       },

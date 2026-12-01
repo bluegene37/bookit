@@ -1,9 +1,11 @@
 // Gene - Nov, 03, 2026: Enhanced Authentication service with SignUp, SignIn, PasswordReset, Demo accounts, and Supabase Auth integration
 // Gene - Nov, 22, 2026: Added dart:async, supabase_flutter alias, and SupabaseConfig imports for live session hydration & shared demo guard
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supa;
+
 import '../core/constants/supabase_config.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter and AppErrorLogger imports for friendly auth error notifications
 import '../core/utils/app_error_formatter.dart';
@@ -112,7 +114,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   // Gene - Nov, 22, 2026: Delegate demo guard to SupabaseConfig, never auto-login mock user when live Supabase is connected, and hydrate active Supabase session
   @visibleForTesting
-  static bool get debugSimulateReleaseMode => SupabaseConfig.debugSimulateReleaseMode;
+  static bool get debugSimulateReleaseMode =>
+      SupabaseConfig.debugSimulateReleaseMode;
   @visibleForTesting
   static set debugSimulateReleaseMode(bool value) =>
       SupabaseConfig.debugSimulateReleaseMode = value;
@@ -124,11 +127,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
   StreamSubscription<supa.AuthState>? _authSub;
 
   AuthNotifier()
-      : super(AuthState(
+    : super(
+        AuthState(
           user: (SupabaseService.client == null && isDemoModeEnabled)
               ? SupabaseService.mockCurrentUser
               : null,
-        )) {
+        ),
+      ) {
     _initSupabaseSession();
   }
 
@@ -178,7 +183,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return UserProfile(
       id: authUser.id,
       email: authUser.email ?? '',
-      fullName: (authUser.userMetadata?['full_name'] as String?) ??
+      fullName:
+          (authUser.userMetadata?['full_name'] as String?) ??
           (authUser.email?.split('@').first ?? 'BookIt User'),
       role: (authUser.userMetadata?['role'] as String?) ?? 'client',
       phone: authUser.userMetadata?['phone'] as String?,
@@ -214,13 +220,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final normalizedEmail = email.trim();
       final lowerEmail = normalizedEmail.toLowerCase();
       if (!_emailRegex.hasMatch(normalizedEmail)) {
-        state = state.copyWith(isLoading: false, error: 'Please enter a valid email address.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Please enter a valid email address.',
+        );
         return false;
       }
 
       final client = SupabaseService.client;
       if (client != null) {
-        final res = await client.auth.signInWithPassword(email: normalizedEmail, password: password);
+        final res = await client.auth.signInWithPassword(
+          email: normalizedEmail,
+          password: password,
+        );
         if (res.user != null) {
           // Gene - Nov, 22, 2026: Use safe profile loader with metadata fallback instead of brittle .single()
           // final profileData = await client.from('profiles').select().eq('id', res.user!.id).single();
@@ -268,12 +280,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
 
       if (password.length < 6) {
-        state = state.copyWith(isLoading: false, error: 'Password must be at least 6 characters.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Password must be at least 6 characters.',
+        );
         return false;
       }
 
       if (!isDemoModeEnabled) {
-        state = state.copyWith(isLoading: false, error: 'Authentication service unavailable. Please check your credentials.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Authentication service unavailable. Please check your credentials.',
+        );
         return false;
       }
 
@@ -281,8 +299,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final displayName = localPart.isEmpty
           ? 'Valued User'
           : (localPart.length == 1
-              ? localPart.toUpperCase()
-              : '${localPart[0].toUpperCase()}${localPart.substring(1)}');
+                ? localPart.toUpperCase()
+                : '${localPart[0].toUpperCase()}${localPart.substring(1)}');
 
       state = AuthState(
         user: UserProfile(
@@ -294,14 +312,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ),
       );
       return true;
-    /*
+      /*
     // Gene - Nov, 03, 2026: Raw exception string leaked HTTP status codes & AuthApiException text to LoginScreen
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
       return false;
     }
     */
-    // Gene - Nov, 22, 2026: Log raw auth error internally and surface user-friendly login error message
+      // Gene - Nov, 22, 2026: Log raw auth error internally and surface user-friendly login error message
     } catch (e, st) {
       AppErrorLogger.report(
         service: 'AuthNotifier',
@@ -331,15 +349,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final normalizedEmail = email.trim();
       final trimmedName = fullName.trim();
       if (trimmedName.isEmpty) {
-        state = state.copyWith(isLoading: false, error: 'Please enter your full name.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Please enter your full name.',
+        );
         return false;
       }
       if (!_emailRegex.hasMatch(normalizedEmail)) {
-        state = state.copyWith(isLoading: false, error: 'Please enter a valid email address.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Please enter a valid email address.',
+        );
         return false;
       }
       if (password.length < 6) {
-        state = state.copyWith(isLoading: false, error: 'Password must be at least 6 characters.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Password must be at least 6 characters.',
+        );
         return false;
       }
 
@@ -374,11 +401,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           email: normalizedEmail,
           password: password,
           emailRedirectTo: SupabaseConfig.emailConfirmationRedirectUrl,
-          data: {
-            'full_name': trimmedName,
-            'role': role,
-            'phone': phone,
-          },
+          data: {'full_name': trimmedName, 'role': role, 'phone': phone},
         );
         if (res.user != null) {
           if (res.session == null) {
@@ -399,7 +422,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
             phone: phone,
             createdAt: DateTime.now(),
           );
-          state = AuthState(user: newProfile, successMessage: 'Account created successfully!');
+          state = AuthState(
+            user: newProfile,
+            successMessage: 'Account created successfully!',
+          );
           return true;
         }
         // Gene - Nov, 22, 2026: Return explicit user-friendly failure when live Supabase signUp yields null user instead of falling through to local mock
@@ -411,7 +437,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
 
       if (!isDemoModeEnabled) {
-        state = state.copyWith(isLoading: false, error: 'Registration service unavailable.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Registration service unavailable.',
+        );
         return false;
       }
 
@@ -424,12 +453,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         phone: phone,
         createdAt: DateTime.now(),
       );
-      state = AuthState(user: mockProfile, successMessage: 'Account created successfully!');
+      state = AuthState(
+        user: mockProfile,
+        successMessage: 'Account created successfully!',
+      );
       return true;
-    // Gene - Nov, 03, 2026: Previous Sign Up catch block replaced by dev-mode fallback
-    // } catch (e) { state = state.copyWith(isLoading: false, error: e.toString()); return false; }
+      // Gene - Nov, 03, 2026: Previous Sign Up catch block replaced by dev-mode fallback
+      // } catch (e) { state = state.copyWith(isLoading: false, error: e.toString()); return false; }
 
-    /*
+      /*
     // Gene - Nov, 05, 2026: Provide seamless mock profile fallback in !kReleaseMode when Supabase auth is offline or rate-limited
     } catch (e) {
       if (isDemoModeEnabled) {
@@ -449,7 +481,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       return false;
     }
     */
-    // Gene - Nov, 22, 2026: Surface formatted signup errors when live Supabase client is active; keep local fallback only when offline in demo mode
+      // Gene - Nov, 22, 2026: Surface formatted signup errors when live Supabase client is active; keep local fallback only when offline in demo mode
     } catch (e, st) {
       AppErrorLogger.report(
         service: 'AuthNotifier',
@@ -458,7 +490,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         stackTrace: st,
       );
       if (SupabaseService.client == null && isDemoModeEnabled) {
-        debugPrint('Offline signUp fallback ($e); establishing authenticated local persona in dev mode.');
+        debugPrint(
+          'Offline signUp fallback ($e); establishing authenticated local persona in dev mode.',
+        );
         final mockProfile = UserProfile(
           id: 'new-user-${email.trim().toLowerCase().hashCode.abs()}',
           email: email.trim(),
@@ -467,7 +501,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
           phone: phone,
           createdAt: DateTime.now(),
         );
-        state = AuthState(user: mockProfile, successMessage: 'Account created successfully!');
+        state = AuthState(
+          user: mockProfile,
+          successMessage: 'Account created successfully!',
+        );
         return true;
       }
       state = state.copyWith(
@@ -485,7 +522,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // Gene - Nov, 14, 2026: Enforce valid email format on password reset requests
       final normalizedEmail = email.trim();
       if (!_emailRegex.hasMatch(normalizedEmail)) {
-        state = state.copyWith(isLoading: false, error: 'Please enter a valid email address.');
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Please enter a valid email address.',
+        );
         return false;
       }
       final client = SupabaseService.client;
@@ -505,14 +545,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
         successMessage: 'Password reset link sent to $normalizedEmail',
       );
       return true;
-    /*
+      /*
     // Gene - Nov, 03, 2026: Raw exception string leaked status codes on password reset failure
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
       return false;
     }
     */
-    // Gene - Nov, 22, 2026: Log raw password reset error internally and surface user-friendly message
+      // Gene - Nov, 22, 2026: Log raw password reset error internally and surface user-friendly message
     } catch (e, st) {
       AppErrorLogger.report(
         service: 'AuthNotifier',
@@ -522,7 +562,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       state = state.copyWith(
         isLoading: false,
-        error: AppErrorFormatter.format(e, context: AppErrorContext.passwordReset),
+        error: AppErrorFormatter.format(
+          e,
+          context: AppErrorContext.passwordReset,
+        ),
       );
       return false;
     }
@@ -603,7 +646,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       state = state.copyWith(
         isLoading: false,
-        error: AppErrorFormatter.format(e, context: AppErrorContext.passwordReset),
+        error: AppErrorFormatter.format(
+          e,
+          context: AppErrorContext.passwordReset,
+        ),
       );
       return false;
     }
@@ -689,7 +735,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   void resetDemoData() {
     if (!isDemoModeEnabled) return;
     SupabaseService.resetToDefaultData();
-    state = AuthState(user: DemoData.demoAdmin, successMessage: 'Demo data reset to default successfully!');
+    state = AuthState(
+      user: DemoData.demoAdmin,
+      successMessage: 'Demo data reset to default successfully!',
+    );
   }
 
   void toggleRole() {
@@ -709,9 +758,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  /*
   void signOut() {
     SupabaseService.client?.auth.signOut();
     state = const AuthState(user: null);
+  }
+  */
+  // Gene - December, 2, 2026: Reload active Supabase session user after PKCE callback exchange
+  Future<void> refreshCurrentUser() async {
+    final client = SupabaseService.client;
+    final supaUser = client?.auth.currentUser;
+    if (client == null || supaUser == null) return;
+    try {
+      final profile = await client
+          .from('profiles')
+          .select()
+          .eq('id', supaUser.id)
+          .maybeSingle();
+      if (profile != null) {
+        state = AuthState(user: UserProfile.fromJson(profile));
+      }
+    } catch (_) {}
+  }
+
+  // Gene - December, 2, 2026: Await Supabase session revocation on signOut so auth-watched providers clear cleanly
+  Future<void> signOut() async {
+    state = const AuthState(user: null);
+    try {
+      await SupabaseService.client?.auth.signOut();
+    } catch (_) {}
   }
 }
 

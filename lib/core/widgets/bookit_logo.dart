@@ -1,5 +1,6 @@
 // Gene - Nov, 08, 2026: Minimalist Geometric 'B' + Checkmark vector logo widget and CustomPainter for BookIt
 import 'package:flutter/material.dart';
+
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
@@ -22,8 +23,12 @@ class BookItLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final accent = isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent;
+    final primary = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.cyanLight
+        : NeumorphicColors.cyanAccent;
 
     final markSize = showBadge ? size * 0.62 : size;
 
@@ -154,11 +159,14 @@ class BookItLogoPainter extends CustomPainter {
       ..strokeWidth = 10.5 * scale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [primaryColor, accentColor],
-      ).createShader(Rect.fromLTWH(20 * scale, 16 * scale, 50 * scale, 68 * scale));
+      ..shader =
+          LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [primaryColor, accentColor],
+          ).createShader(
+            Rect.fromLTWH(20 * scale, 16 * scale, 50 * scale, 68 * scale),
+          );
 
     /*
     // Gene - Nov, 08, 2026: Initial B + Checkmark path where bottom base (48,78) overlapped check vertex (56,72)
@@ -298,11 +306,14 @@ class BookItLogoPainter extends CustomPainter {
       ..strokeWidth = 10.5 * scale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..shader = LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [primaryColor, accentColor],
-      ).createShader(Rect.fromLTWH(44 * scale, 42 * scale, 38 * scale, 34 * scale));
+      ..shader =
+          LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: [primaryColor, accentColor],
+          ).createShader(
+            Rect.fromLTWH(44 * scale, 42 * scale, 38 * scale, 34 * scale),
+          );
 
     canvas.drawPath(checkPath, checkPaint);
 
@@ -311,11 +322,7 @@ class BookItLogoPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..color = accentColor;
 
-    canvas.drawCircle(
-      Offset(76 * scale, 22 * scale),
-      5.5 * scale,
-      dotPaint,
-    );
+    canvas.drawCircle(Offset(76 * scale, 22 * scale), 5.5 * scale, dotPaint);
   }
 
   @override

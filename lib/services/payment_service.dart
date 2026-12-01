@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../core/constants/supabase_config.dart';
 // Gene - Nov, 22, 2026: Added PlatformConfig, Business, AppErrorLogger, and businessService imports for dynamic currency/fees & strict live error reporting
 import '../core/utils/app_error_logger.dart';
@@ -55,11 +56,16 @@ final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((r
 */
 
 // Gene - Nov, 22, 2026: Isolate live Supabase payment streams from local mock fixtures
-final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((ref, businessId) async* {
+final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((
+  ref,
+  businessId,
+) async* {
   final isLive = SupabaseConfig.isConfigured && SupabaseService.client != null;
   final mockList = isLive
       ? const <Payment>[]
-      : SupabaseService.mockPayments.where((p) => p.businessId == businessId).toList();
+      : SupabaseService.mockPayments
+            .where((p) => p.businessId == businessId)
+            .toList();
   if (!isLive) {
     yield mockList;
     return;
@@ -87,11 +93,12 @@ final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((r
 
   if (client.auth.currentSession != null) {
     try {
-      await for (final rows in client
-          .from('payments')
-          .stream(primaryKey: ['id'])
-          .eq('business_id', businessId)
-          .order('created_at', ascending: false)) {
+      await for (final rows
+          in client
+              .from('payments')
+              .stream(primaryKey: ['id'])
+              .eq('business_id', businessId)
+              .order('created_at', ascending: false)) {
         yield rows.map((r) => Payment.fromJson(r)).toList();
       }
     } catch (_) {
@@ -271,25 +278,32 @@ class PaymentService {
     }
 
     try {
+      // Gene - December, 2, 2026: Align Edge Function payload keys (success_url, payment_reference, payment_sender) and handle checkout_url + direct_transfer responses cleanly
       final res = await _client.functions.invoke(
         'create-checkout-session',
         body: {
           'booking_id': bookingId,
+          'success_url': returnUrl,
           'return_url': returnUrl,
           'cancel_url': cancelUrl,
           'payment_method': paymentMethod,
-          'reference_number': ?referenceNumber,
-          'sender_account': ?senderAccount,
+          if (referenceNumber != null) 'payment_reference': referenceNumber,
+          if (referenceNumber != null) 'reference_number': referenceNumber,
+          if (senderAccount != null) 'payment_sender': senderAccount,
+          if (senderAccount != null) 'sender_account': senderAccount,
         },
       );
 
-      final data = res.data as Map<String, dynamic>;
-      final url = data['url'] as String?;
+      final data = Map<String, dynamic>.from(res.data as Map);
+      final url = (data['checkout_url'] ?? data['url']) as String?;
       final isMock = data['is_mock'] as bool? ?? false;
+      final isDirectTransfer = data['direct_transfer'] as bool? ?? false;
 
       if (isMock) {
         if (!SupabaseConfig.isDemoModeEnabled) {
-          throw StateError('Stripe checkout returned mock session in production mode.');
+          throw StateError(
+            'Stripe checkout returned mock session in production mode.',
+          );
         }
         await simulateMockPaymentSuccess(
           bookingId,
@@ -301,8 +315,26 @@ class PaymentService {
         return;
       }
 
-      if (url != null && await canLaunchUrl(Uri.parse(url))) {
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (isDirectTransfer) {
+        onSuccess(false);
+        return;
+      }
+
+      if (url == null || url.isEmpty) {
+        throw StateError(
+          'Payment checkout URL was not returned by the server.',
+        );
+      }
+
+      final uri = Uri.parse(url);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        throw StateError(
+          'Unable to open the secure payment page. Please allow popups and try again.',
+        );
       }
     } catch (e, st) {
       AppErrorLogger.report(
@@ -561,16 +593,16 @@ class PaymentService {
     final Business? business = SupabaseService.mockBusinesses
         .cast<Business?>()
         .firstWhere((b) => b?.id == businessId, orElse: () => null);
-    final String currencyCode = booking?.currency ?? business?.currency ?? 'USD';
+    final String currencyCode =
+        booking?.currency ?? business?.currency ?? 'USD';
     final double feePercent = business?.platformFeePercent ?? 2.50;
     final double feeFixed = business?.platformFeeFixed ?? 0.30;
 
     double paidAmount = amount ?? totalPrice;
     if (amount == null && booking?.serviceId != null) {
-      final service = SupabaseService.mockServices.cast<ServiceItem?>().firstWhere(
-        (s) => s?.id == booking!.serviceId,
-        orElse: () => null,
-      );
+      final service = SupabaseService.mockServices
+          .cast<ServiceItem?>()
+          .firstWhere((s) => s?.id == booking!.serviceId, orElse: () => null);
       if (service != null) {
         paidAmount = service.calculateDepositAmount(totalOverride: totalPrice);
       }
@@ -589,42 +621,55 @@ class PaymentService {
         (business?.requiresManualPaymentVerification ?? false) &&
         paymentMethod != 'stripe_card' &&
         paidAmount > 0;
-    final String bookingStatus = needsManualVerification ? 'pending' : 'confirmed';
+    final String bookingStatus = needsManualVerification
+        ? 'pending'
+        : 'confirmed';
     final String paymentStatus = needsManualVerification
         ? 'pending_verification'
         : (paidAmount <= 0
-            ? 'unpaid'
-            : (remainingDue == 0 ? 'paid_in_full' : 'deposit_paid'));
-    final double recordedAmountPaid = needsManualVerification ? 0.0 : paidAmount;
-    final double recordedAmountDue = needsManualVerification ? totalPrice : remainingDue;
-    final String ledgerStatus = needsManualVerification ? 'pending' : 'succeeded';
+              ? 'unpaid'
+              : (remainingDue == 0 ? 'paid_in_full' : 'deposit_paid'));
+    final double recordedAmountPaid = needsManualVerification
+        ? 0.0
+        : paidAmount;
+    final double recordedAmountDue = needsManualVerification
+        ? totalPrice
+        : remainingDue;
+    final String ledgerStatus = needsManualVerification
+        ? 'pending'
+        : 'succeeded';
 
-    final effectiveRef = (referenceNumber != null && referenceNumber.trim().isNotEmpty)
+    final effectiveRef =
+        (referenceNumber != null && referenceNumber.trim().isNotEmpty)
         ? referenceNumber.trim()
         : (SupabaseConfig.isDemoModeEnabled
-            ? (paymentMethod == 'gcash'
-                ? 'GC-${DateTime.now().millisecondsSinceEpoch}'
-                : (paymentMethod == 'maya'
-                    ? 'MY-${DateTime.now().millisecondsSinceEpoch}'
-                    : (paymentMethod == 'bank_transfer'
-                        ? 'BNK-${DateTime.now().millisecondsSinceEpoch}'
-                        : null)))
-            : null);
+              ? (paymentMethod == 'gcash'
+                    ? 'GC-${DateTime.now().millisecondsSinceEpoch}'
+                    : (paymentMethod == 'maya'
+                          ? 'MY-${DateTime.now().millisecondsSinceEpoch}'
+                          : (paymentMethod == 'bank_transfer'
+                                ? 'BNK-${DateTime.now().millisecondsSinceEpoch}'
+                                : null)))
+              : null);
 
     if (_ref != null) {
-      await _ref.read(bookingsProvider.notifier).updateBookingPayment(
-        bookingId: bookingId,
-        paymentStatus: paymentStatus,
-        amountPaid: recordedAmountPaid,
-        amountDue: recordedAmountDue,
-        bookingStatus: bookingStatus,
-        paymentMethod: paymentMethod,
-        paymentReference: effectiveRef,
-        paymentSender: senderAccount,
-      );
+      await _ref
+          .read(bookingsProvider.notifier)
+          .updateBookingPayment(
+            bookingId: bookingId,
+            paymentStatus: paymentStatus,
+            amountPaid: recordedAmountPaid,
+            amountDue: recordedAmountDue,
+            bookingStatus: bookingStatus,
+            paymentMethod: paymentMethod,
+            paymentReference: effectiveRef,
+            paymentSender: senderAccount,
+          );
     }
 
-    final mockBookingIdx = SupabaseService.mockBookings.indexWhere((b) => b.id == bookingId);
+    final mockBookingIdx = SupabaseService.mockBookings.indexWhere(
+      (b) => b.id == bookingId,
+    );
     if (mockBookingIdx != -1) {
       final b = SupabaseService.mockBookings[mockBookingIdx];
       SupabaseService.mockBookings[mockBookingIdx] = b.copyWith(
@@ -648,8 +693,12 @@ class PaymentService {
       bookingId: bookingId,
       businessId: businessId,
       clientId: clientId,
-      stripeSessionId: isDirectTransfer ? null : 'cs_mock_${DateTime.now().millisecondsSinceEpoch}',
-      stripePaymentIntentId: isDirectTransfer ? null : 'pi_mock_${DateTime.now().millisecondsSinceEpoch}',
+      stripeSessionId: isDirectTransfer
+          ? null
+          : 'cs_mock_${DateTime.now().millisecondsSinceEpoch}',
+      stripePaymentIntentId: isDirectTransfer
+          ? null
+          : 'pi_mock_${DateTime.now().millisecondsSinceEpoch}',
       grossAmount: paidAmount,
       applicationFeeAmount: appFee,
       stripeFeeAmount: isDirectTransfer
@@ -673,17 +722,20 @@ class PaymentService {
     }
 
     final methodLabel = payment.paymentMethodLabel;
-    final formattedPaid = PlatformConfig.formatCurrency(paidAmount, currencyCode: currencyCode);
+    final formattedPaid = PlatformConfig.formatCurrency(
+      paidAmount,
+      currencyCode: currencyCode,
+    );
     final notifTitle = needsManualVerification
         ? 'Payment Pending Verification'
         : (paymentStatus == 'deposit_paid'
-            ? 'Deposit Payment Confirmed! 💳'
-            : 'Payment Confirmed! 💳');
+              ? 'Deposit Payment Confirmed! 💳'
+              : 'Payment Confirmed! 💳');
     final notifBody = needsManualVerification
         ? 'Your $methodLabel transfer of $formattedPaid (Ref: $effectiveRef) is pending verification by dispatch.'
         : (effectiveRef != null
-            ? 'Your $methodLabel payment of $formattedPaid (Ref: $effectiveRef) was recorded.'
-            : 'Your payment of $formattedPaid was successfully processed.');
+              ? 'Your $methodLabel payment of $formattedPaid (Ref: $effectiveRef) was recorded.'
+              : 'Your payment of $formattedPaid was successfully processed.');
 
     if (clientId.isNotEmpty) {
       final notification = NotificationItem(
@@ -693,30 +745,37 @@ class PaymentService {
         bookingId: bookingId,
         title: notifTitle,
         body: notifBody,
-        type: needsManualVerification ? 'payment_pending_verification' : 'payment_success',
+        type: needsManualVerification
+            ? 'payment_pending_verification'
+            : 'payment_success',
         isRead: false,
         createdAt: DateTime.now(),
       );
       SupabaseService.mockNotifications.insert(0, notification);
       if (_ref != null) {
         try {
-          _ref.read(notificationsProvider.notifier).addNotification(notification);
+          _ref
+              .read(notificationsProvider.notifier)
+              .addNotification(notification);
         } catch (_) {}
       }
     }
 
     if (SupabaseConfig.isConfigured && SupabaseService.client != null) {
       try {
-        await _client.from('bookings').update({
-          'status': bookingStatus,
-          'payment_status': paymentStatus,
-          'amount_paid': recordedAmountPaid,
-          'amount_due': recordedAmountDue,
-          'hold_expires_at': null,
-          'payment_method': paymentMethod,
-          'payment_reference': ?effectiveRef,
-          'payment_sender': ?senderAccount,
-        }).eq('id', bookingId);
+        await _client
+            .from('bookings')
+            .update({
+              'status': bookingStatus,
+              'payment_status': paymentStatus,
+              'amount_paid': recordedAmountPaid,
+              'amount_due': recordedAmountDue,
+              'hold_expires_at': null,
+              'payment_method': paymentMethod,
+              'payment_reference': ?effectiveRef,
+              'payment_sender': ?senderAccount,
+            })
+            .eq('id', bookingId);
 
         if (clientId.isNotEmpty) {
           await _client.from('payments').insert({
@@ -742,7 +801,9 @@ class PaymentService {
             'booking_id': bookingId,
             'title': notifTitle,
             'body': notifBody,
-            'type': needsManualVerification ? 'payment_pending_verification' : 'payment_success',
+            'type': needsManualVerification
+                ? 'payment_pending_verification'
+                : 'payment_success',
           });
         }
       } catch (e, st) {
@@ -817,10 +878,14 @@ class PaymentService {
     }
 
     // 1. Update in-memory mock payments
-    final payIdx = SupabaseService.mockPayments.indexWhere((p) => p.id == paymentId);
+    final payIdx = SupabaseService.mockPayments.indexWhere(
+      (p) => p.id == paymentId,
+    );
     if (payIdx != -1) {
       final p = SupabaseService.mockPayments[payIdx];
-      final newStatus = amount >= p.grossAmount ? 'refunded' : 'partially_refunded';
+      final newStatus = amount >= p.grossAmount
+          ? 'refunded'
+          : 'partially_refunded';
       SupabaseService.mockPayments[payIdx] = Payment(
         id: p.id,
         bookingId: p.bookingId,
@@ -831,7 +896,9 @@ class PaymentService {
         grossAmount: p.grossAmount,
         applicationFeeAmount: p.applicationFeeAmount,
         stripeFeeAmount: p.stripeFeeAmount,
-        netAmount: double.parse((p.netAmount - amount).clamp(0.0, double.infinity).toStringAsFixed(2)),
+        netAmount: double.parse(
+          (p.netAmount - amount).clamp(0.0, double.infinity).toStringAsFixed(2),
+        ),
         currency: p.currency,
         paymentStatus: newStatus,
         receiptUrl: p.receiptUrl,
@@ -848,12 +915,20 @@ class PaymentService {
     }
 
     // 2. Update booking payment status in mock list
-    final bkIdx = SupabaseService.mockBookings.indexWhere((b) => b.id == bookingId);
+    final bkIdx = SupabaseService.mockBookings.indexWhere(
+      (b) => b.id == bookingId,
+    );
     if (bkIdx != -1) {
       final b = SupabaseService.mockBookings[bkIdx];
-      final newStatus = amount >= b.amountPaid ? 'refunded' : 'partially_refunded';
-      final newAmountPaid = double.parse((b.amountPaid - amount).clamp(0.0, double.infinity).toStringAsFixed(2));
-      final newAmountDue = double.parse((b.amountDue + amount).clamp(0.0, b.totalPrice).toStringAsFixed(2));
+      final newStatus = amount >= b.amountPaid
+          ? 'refunded'
+          : 'partially_refunded';
+      final newAmountPaid = double.parse(
+        (b.amountPaid - amount).clamp(0.0, double.infinity).toStringAsFixed(2),
+      );
+      final newAmountDue = double.parse(
+        (b.amountDue + amount).clamp(0.0, b.totalPrice).toStringAsFixed(2),
+      );
       SupabaseService.mockBookings[bkIdx] = b.copyWith(
         paymentStatus: newStatus,
         amountPaid: newAmountPaid,
@@ -862,12 +937,14 @@ class PaymentService {
 
       if (_ref != null) {
         try {
-          await _ref.read(bookingsProvider.notifier).updateBookingPayment(
-            bookingId: bookingId,
-            paymentStatus: newStatus,
-            amountPaid: newAmountPaid,
-            amountDue: newAmountDue,
-          );
+          await _ref
+              .read(bookingsProvider.notifier)
+              .updateBookingPayment(
+                bookingId: bookingId,
+                paymentStatus: newStatus,
+                amountPaid: newAmountPaid,
+                amountDue: newAmountDue,
+              );
         } catch (_) {}
       }
     }
@@ -884,19 +961,32 @@ class PaymentService {
     }
 
     try {
+      // Gene - December, 2, 2026: Normalize 'dashboard' -> 'login_link' and never fabricate a mock connected URL on live error
+      final normalizedAction = action == 'dashboard'
+          ? 'login_link'
+          : (action ?? 'onboard');
       final res = await _client.functions.invoke(
         'connect-onboarding',
         body: {
           'business_id': businessId,
           'return_url': returnUrl,
           'refresh_url': refreshUrl ?? returnUrl,
-          'action': action ?? 'onboard',
+          'action': normalizedAction,
         },
       );
-      final data = res.data as Map<String, dynamic>;
+      final data = Map<String, dynamic>.from(res.data as Map);
       return data['url'] as String?;
-    } catch (_) {
-      return '$returnUrl?stripe_connected=true&mock=true';
+    } catch (e, st) {
+      AppErrorLogger.report(
+        service: 'PaymentService',
+        operation: 'createConnectOnboardingUrl',
+        error: e,
+        stackTrace: st,
+      );
+      if (SupabaseConfig.isDemoModeEnabled) {
+        return '$returnUrl?stripe_connected=true&mock=true';
+      }
+      rethrow;
     }
   }
 

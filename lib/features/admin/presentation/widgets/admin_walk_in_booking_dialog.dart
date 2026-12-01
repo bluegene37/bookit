@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly walk-in booking error notifications
 import '../../../../core/utils/app_error_formatter.dart';
@@ -45,10 +46,12 @@ class AdminWalkInBookingDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<AdminWalkInBookingDialog> createState() => _AdminWalkInBookingDialogState();
+  ConsumerState<AdminWalkInBookingDialog> createState() =>
+      _AdminWalkInBookingDialogState();
 }
 
-class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDialog> {
+class _AdminWalkInBookingDialogState
+    extends ConsumerState<AdminWalkInBookingDialog> {
   final _clientNameCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   late bool _isWalkInNow;
@@ -56,15 +59,38 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
   ServiceItem? _selectedService;
   BusinessStaff? _selectedStaff;
   TimeSlot? _selectedSlot;
+  // Gene - December, 2, 2026: Guard against double submission & pick next open day from business.workingHours (#30)
+  bool _isSubmitting = false;
+
+  DateTime _resolveNextOpenDate(DateTime baseDate) {
+    final wh = widget.business.workingHours;
+    if (wh == null || wh.isEmpty) return baseDate;
+    const dayKeys = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
+    for (int offset = 0; offset < 7; offset++) {
+      final candidate = baseDate.add(Duration(days: offset));
+      final key = dayKeys[candidate.weekday - 1];
+      final cfg = wh[key];
+      if (cfg is Map && cfg['is_open'] == true) {
+        return candidate;
+      }
+    }
+    return baseDate;
+  }
 
   @override
   void initState() {
     super.initState();
     _isWalkInNow = widget.initialWalkInMode;
     final baseDate = widget.initialDate ?? DateTime.now();
-    _selectedDate = baseDate.weekday == DateTime.sunday
-        ? baseDate.add(const Duration(days: 1))
-        : baseDate;
+    _selectedDate = _resolveNextOpenDate(baseDate);
   }
 
   @override
@@ -94,19 +120,32 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
     BusinessStaff? staff,
     TimeSlot? slot,
   ) async {
+    if (_isSubmitting) return;
     final clientName = _clientNameCtrl.text.trim();
     if (clientName.isEmpty || service == null) return;
-    if (!_isWalkInNow && widget.business.bookingModel == BookingModelType.slotBased && slot == null) {
+    if (!_isWalkInNow &&
+        widget.business.bookingModel == BookingModelType.slotBased &&
+        slot == null) {
       return;
     }
 
+    setState(() => _isSubmitting = true);
     final now = DateTime.now();
+    final isDateRange =
+        widget.business.bookingModel == BookingModelType.dateRange;
+    final isDaily = widget.business.bookingModel == BookingModelType.daily;
+    final dayOnly = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+    );
     final startTime = _isWalkInNow ? now : (slot?.startTime ?? _selectedDate);
     final endTime = _isWalkInNow
         ? now.add(Duration(minutes: service.durationMinutes))
-        : (slot?.endTime ?? _selectedDate.add(Duration(minutes: service.durationMinutes)));
+        : (slot?.endTime ??
+              _selectedDate.add(Duration(minutes: service.durationMinutes)));
 
-    // Gene - Nov, 22, 2026: Store empty clientId (mapped to NULL SQL client_id) + walkinClientName + business.currency & try/catch error banner
+    // Gene - December, 2, 2026: Populate dateFrom/dateTo for date_range & daily businesses and capture messenger before pop (#30)
     final booking = Booking(
       id: const Uuid().v4(),
       businessId: widget.business.id,
@@ -115,8 +154,16 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
       serviceId: service.id,
       staffId: staff?.id,
       bookingModel: widget.business.bookingModel.toDbString(),
-      startTime: startTime,
-      endTime: endTime,
+      startTime: (isDateRange || isDaily) ? null : startTime,
+      endTime: (isDateRange || isDaily) ? null : endTime,
+      dateFrom: (isDateRange || isDaily) ? dayOnly : null,
+      dateTo: isDateRange
+          ? dayOnly.add(
+              Duration(
+                days: widget.business.minDays > 0 ? widget.business.minDays : 1,
+              ),
+            )
+          : (isDaily ? dayOnly : null),
       status: _isWalkInNow ? 'checked_in' : 'confirmed',
       checkedInAt: _isWalkInNow ? now : null,
       totalPrice: service.price,
@@ -124,7 +171,9 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
       amountPaid: 0.0,
       amountDue: service.price,
       currency: widget.business.currency,
-      clientNotes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : 'Reception walk-in / phone booking',
+      clientNotes: _notesCtrl.text.trim().isNotEmpty
+          ? _notesCtrl.text.trim()
+          : 'Reception walk-in / phone booking',
       createdAt: now,
       businessName: widget.business.name,
       serviceName: service.name,
@@ -132,13 +181,16 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
       clientName: clientName,
     );
 
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(bookingsProvider.notifier).createBooking(booking);
+      await ref
+          .read(bookingsProvider.notifier)
+          .createBooking(booking, preserveDirectStatus: true);
       ref.invalidate(businessClientsProvider(widget.business.id));
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               _isWalkInNow
@@ -162,28 +214,40 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
               AppErrorFormatter.format(
                 e,
                 context: AppErrorContext.booking,
-                fallback: 'Could not create the booking right now. Please try again.',
+                fallback:
+                    'Could not create the booking right now. Please try again.',
               ),
             ),
             backgroundColor: NeumorphicColors.error,
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final services = ref.watch(businessServicesProvider(widget.business.id)).valueOrNull ?? [];
-    final staffList = ref.watch(businessStaffProvider(widget.business.id)).valueOrNull ?? [];
-    final existingBookings = ref.watch(adminBookingsProvider(widget.business.id));
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final services =
+        ref.watch(businessServicesProvider(widget.business.id)).valueOrNull ??
+        [];
+    final staffList =
+        ref.watch(businessStaffProvider(widget.business.id)).valueOrNull ?? [];
+    final existingBookings = ref.watch(
+      adminBookingsProvider(widget.business.id),
+    );
 
     final activeService = _selectedService ?? services.firstOrNull;
     final activeStaff = _selectedStaff;
 
-    final availableSlots = (!_isWalkInNow && widget.business.bookingModel == BookingModelType.slotBased)
+    final availableSlots =
+        (!_isWalkInNow &&
+            widget.business.bookingModel == BookingModelType.slotBased)
         ? SlotCalculator.calculateAvailableSlots(
             business: widget.business,
             date: _selectedDate,
@@ -194,8 +258,11 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
           )
         : <TimeSlot>[];
 
-    final effectiveSlot = _selectedSlot != null &&
-            availableSlots.any((s) => s.isAvailable && s.startTime == _selectedSlot!.startTime)
+    final effectiveSlot =
+        _selectedSlot != null &&
+            availableSlots.any(
+              (s) => s.isAvailable && s.startTime == _selectedSlot!.startTime,
+            )
         ? _selectedSlot
         : availableSlots.where((s) => s.isAvailable).firstOrNull;
 
@@ -216,7 +283,10 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
                 children: [
                   Expanded(
                     child: ChoiceChip(
-                      label: const Text('Walk-In (Check-In Now)', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Walk-In (Check-In Now)',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       selected: _isWalkInNow,
                       selectedColor: accent.withValues(alpha: 0.2),
                       onSelected: (_) => setState(() => _isWalkInNow = true),
@@ -225,7 +295,10 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
                   const SizedBox(width: 8),
                   Expanded(
                     child: ChoiceChip(
-                      label: const Text('Scheduled Slot', style: TextStyle(fontSize: 12)),
+                      label: const Text(
+                        'Scheduled Slot',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       selected: !_isWalkInNow,
                       selectedColor: accent.withValues(alpha: 0.2),
                       onSelected: (_) => setState(() => _isWalkInNow = false),
@@ -282,7 +355,9 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
                   items: [
                     DropdownMenuItem<BusinessStaff?>(
                       value: null,
-                      child: Text('Any Available ${widget.business.resourceLabel}'),
+                      child: Text(
+                        'Any Available ${widget.business.resourceLabel}',
+                      ),
                     ),
                     ...staffList.map((st) {
                       return DropdownMenuItem<BusinessStaff?>(
@@ -306,31 +381,47 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
                 OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: Text('Date: ${DateFormat('EEE, MMM d, yyyy').format(_selectedDate)}'),
+                  label: Text(
+                    'Date: ${DateFormat('EEE, MMM d, yyyy').format(_selectedDate)}',
+                  ),
                 ),
                 const SizedBox(height: 10),
-                if (widget.business.bookingModel == BookingModelType.slotBased) ...[
+                if (widget.business.bookingModel ==
+                    BookingModelType.slotBased) ...[
                   Text(
                     'Select Available Time Slot (${availableSlots.where((s) => s.isAvailable).length} open)',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   if (availableSlots.where((s) => s.isAvailable).isEmpty)
                     const Text(
                       'No open slots on this date.',
-                      style: TextStyle(fontSize: 12, color: NeumorphicColors.error),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: NeumorphicColors.error,
+                      ),
                     )
                   else
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: availableSlots.where((s) => s.isAvailable).map((slot) {
-                        final isSelected = effectiveSlot?.startTime == slot.startTime;
+                      children: availableSlots.where((s) => s.isAvailable).map((
+                        slot,
+                      ) {
+                        final isSelected =
+                            effectiveSlot?.startTime == slot.startTime;
                         return ChoiceChip(
-                          label: Text(slot.formattedTime, style: const TextStyle(fontSize: 11)),
+                          label: Text(
+                            slot.formattedTime,
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           selected: isSelected,
                           selectedColor: accent.withValues(alpha: 0.2),
-                          onSelected: (_) => setState(() => _selectedSlot = slot),
+                          onSelected: (_) =>
+                              setState(() => _selectedSlot = slot),
                         );
                       }).toList(),
                     ),
@@ -359,10 +450,13 @@ class _AdminWalkInBookingDialogState extends ConsumerState<AdminWalkInBookingDia
         NeumorphicButton(
           isPrimary: true,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          onPressed: _clientNameCtrl.text.trim().isNotEmpty &&
+          onPressed:
+              !_isSubmitting &&
+                  _clientNameCtrl.text.trim().isNotEmpty &&
                   activeService != null &&
                   (_isWalkInNow ||
-                      widget.business.bookingModel != BookingModelType.slotBased ||
+                      widget.business.bookingModel !=
+                          BookingModelType.slotBased ||
                       effectiveSlot != null)
               ? () => _handleSubmit(activeService, activeStaff, effectiveSlot)
               : null,

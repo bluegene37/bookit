@@ -53,7 +53,9 @@ class Review {
       bookingId: 'bk-sample-1',
       rating: 5,
       comment: 'Exceptional service and friendly staff. Highly recommend!',
-      clientName: 'Michael Chen',
+      // clientName: 'Michael Chen',
+      // Gene - December, 2, 2026: Industry-neutral fallback reviewer name
+      clientName: 'Verified Client',
       createdAt: DateTime.now().subtract(const Duration(days: 2)),
     );
   }
@@ -64,18 +66,25 @@ class Review {
 
     return Review(
       id: json['id'] as String? ?? 'rev-fallback-0',
-      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
-      clientId: json['client_id'] as String? ?? '00000000-0000-0000-0000-000000000003',
+      businessId:
+          json['business_id'] as String? ??
+          '00000000-0000-0000-0000-000000000000',
+      clientId:
+          json['client_id'] as String? ??
+          '00000000-0000-0000-0000-000000000003',
       bookingId: json['booking_id'] as String? ?? 'bk-fallback-0',
       rating: (json['rating'] as num?)?.toInt() ?? 5,
       comment: json['comment'] as String?,
       createdAt: json['created_at'] != null
           ? (DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now())
           : DateTime.now(),
-      clientName: pMap != null ? pMap['full_name'] as String? : json['client_name'] as String?,
+      clientName: pMap != null
+          ? pMap['full_name'] as String?
+          : json['client_name'] as String?,
     );
   }
 
+  /*
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -85,6 +94,23 @@ class Review {
       'rating': rating,
       'comment': comment,
       'created_at': createdAt.toIso8601String(),
+    };
+  }
+  */
+  // Gene - December, 2, 2026: Omit non-UUID id so PostgreSQL applies gen_random_uuid() instead of throwing 22P02, and serialize created_at in UTC
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  Map<String, dynamic> toJson() {
+    return {
+      if (_uuidRegex.hasMatch(id)) 'id': id,
+      'business_id': businessId,
+      'client_id': clientId,
+      'booking_id': bookingId,
+      'rating': rating,
+      'comment': comment,
+      'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
 }

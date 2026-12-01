@@ -40,7 +40,9 @@ void main() {
       expect(admin.role, equals('business_owner'));
       expect(admin.fullName, equals('Dr. Alexander Vance'));
 
-      final retreatOwner = users.firstWhere((u) => u.email == 'retreat@bookit.dev');
+      final retreatOwner = users.firstWhere(
+        (u) => u.email == 'retreat@bookit.dev',
+      );
       expect(retreatOwner.role, equals('business_owner'));
       expect(retreatOwner.fullName, equals('Elena Rostova'));
 
@@ -134,7 +136,10 @@ void main() {
       expect(authNotifier.state.isBusinessOwner, isTrue);
 
       await authNotifier.signIn('staff@bookit.dev', 'any');
-      expect(authNotifier.state.user?.fullName, equals('Dr. Sophia Martinez, DMD'));
+      expect(
+        authNotifier.state.user?.fullName,
+        equals('Dr. Sophia Martinez, DMD'),
+      );
 
       await authNotifier.signIn('client@bookit.dev', 'any');
       expect(authNotifier.state.user?.fullName, equals('Michael Chen'));
@@ -182,11 +187,19 @@ void main() {
       final notifier = BookingNotifier();
       final paidBooking = notifier.state.firstWhere((b) => b.amountPaid > 0);
 
-      await notifier.cancelBooking(paidBooking.id, 'Patient schedule emergency');
+      await notifier.cancelBooking(
+        paidBooking.id,
+        'Patient schedule emergency',
+      );
 
-      final cancelled = notifier.state.firstWhere((b) => b.id == paidBooking.id);
+      final cancelled = notifier.state.firstWhere(
+        (b) => b.id == paidBooking.id,
+      );
       expect(cancelled.status, equals('cancelled'));
-      expect(cancelled.cancellationReason, equals('Patient schedule emergency'));
+      expect(
+        cancelled.cancellationReason,
+        equals('Patient schedule emergency'),
+      );
       expect(cancelled.paymentStatus, equals('refunded'));
     });
 
@@ -219,46 +232,48 @@ void main() {
   });
 
   group('Widget Tests: SafeNetworkImage & Client Bookings UI', () {
-    testWidgets('SafeNetworkImage renders fallback icon gracefully when URL is null or empty', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SafeNetworkImage(
-              imageUrl: null,
-              width: 100,
-              height: 100,
-              fallbackIcon: Icons.local_hospital_rounded,
+    testWidgets(
+      'SafeNetworkImage renders fallback icon gracefully when URL is null or empty',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SafeNetworkImage(
+                imageUrl: null,
+                width: 100,
+                height: 100,
+                fallbackIcon: Icons.local_hospital_rounded,
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.local_hospital_rounded), findsOneWidget);
-    });
+        expect(find.byIcon(Icons.local_hospital_rounded), findsOneWidget);
+      },
+    );
 
-    testWidgets('ClientBookingsScreen renders Reschedule and Leave a Review buttons', (tester) async {
-      SupabaseService.resetToDefaultData();
+    testWidgets(
+      'ClientBookingsScreen renders Reschedule and Leave a Review buttons',
+      (tester) async {
+        SupabaseService.resetToDefaultData();
 
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: ClientBookingsScreen(),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const ProviderScope(child: MaterialApp(home: ClientBookingsScreen())),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
 
-      // Check upcoming tab has Reschedule button
-      expect(find.text('Reschedule'), findsAtLeastNWidgets(1));
+        // Check upcoming tab has Reschedule button
+        expect(find.text('Reschedule'), findsAtLeastNWidgets(1));
 
-      // Switch to Past tab
-      await tester.tap(find.textContaining('Past & Cancelled'));
-      await tester.pumpAndSettle();
+        // Switch to Past tab
+        await tester.tap(find.textContaining('Past & Cancelled'));
+        await tester.pumpAndSettle();
 
-      // Check past tab has Leave a Review button for completed bookings
-      expect(find.text('Leave a Review'), findsAtLeastNWidgets(1));
-    });
+        // Check past tab has Leave a Review button for completed bookings
+        expect(find.text('Leave a Review'), findsAtLeastNWidgets(1));
+      },
+    );
   });
 }

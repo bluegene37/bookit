@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Time Slot calculation engine for appointment-based clinics
 import 'package:intl/intl.dart';
+
 import '../../../models/business.dart';
 import '../../../models/booking.dart';
 // Gene - Nov 06, 2026: Added business_staff import for shift matrix & break schedule enforcement
@@ -39,7 +40,9 @@ class SlotCalculator {
       }
 
       // Ignore cancelled or rejected bookings
-      if (b.status == 'cancelled' || b.status == 'rejected') continue;
+      // if (b.status == 'cancelled' || b.status == 'rejected') continue;
+      // Gene - December, 2, 2026: Exclude no_show bookings from blocking slot availability (#9, #28)
+      if (b.status == 'cancelled' || b.status == 'rejected' || b.status == 'no_show') continue;
 
       // Check awaiting_payment expiration
       if (b.status == 'awaiting_payment') {
@@ -85,9 +88,12 @@ class SlotCalculator {
       }
 
       if (b.startTime != null && b.endTime != null) {
-        final effectiveBookingEnd = b.endTime!.add(Duration(minutes: bufferMinutes));
+        final effectiveBookingEnd = b.endTime!.add(
+          Duration(minutes: bufferMinutes),
+        );
         // Overlap check including post-appointment buffer: start1 < (end2 + buffer) && (end1 + buffer) > start2
-        if (slotStart.isBefore(effectiveBookingEnd) && effectiveSlotEnd.isAfter(b.startTime!)) {
+        if (slotStart.isBefore(effectiveBookingEnd) &&
+            effectiveSlotEnd.isAfter(b.startTime!)) {
           return true;
         }
       }
@@ -111,8 +117,20 @@ class SlotCalculator {
       final startParts = startStr.split(':').map(int.parse).toList();
       final endParts = endStr.split(':').map(int.parse).toList();
 
-      final shiftStart = DateTime(slotStart.year, slotStart.month, slotStart.day, startParts[0], startParts[1]);
-      final shiftEnd = DateTime(slotStart.year, slotStart.month, slotStart.day, endParts[0], endParts[1]);
+      final shiftStart = DateTime(
+        slotStart.year,
+        slotStart.month,
+        slotStart.day,
+        startParts[0],
+        startParts[1],
+      );
+      final shiftEnd = DateTime(
+        slotStart.year,
+        slotStart.month,
+        slotStart.day,
+        endParts[0],
+        endParts[1],
+      );
 
       if (slotStart.isBefore(shiftStart) || slotEnd.isAfter(shiftEnd)) {
         return false;
@@ -124,8 +142,20 @@ class SlotCalculator {
         final bStartParts = bStartStr.split(':').map(int.parse).toList();
         final bEndParts = bEndStr.split(':').map(int.parse).toList();
 
-        final breakStart = DateTime(slotStart.year, slotStart.month, slotStart.day, bStartParts[0], bStartParts[1]);
-        final breakEnd = DateTime(slotStart.year, slotStart.month, slotStart.day, bEndParts[0], bEndParts[1]);
+        final breakStart = DateTime(
+          slotStart.year,
+          slotStart.month,
+          slotStart.day,
+          bStartParts[0],
+          bStartParts[1],
+        );
+        final breakEnd = DateTime(
+          slotStart.year,
+          slotStart.month,
+          slotStart.day,
+          bEndParts[0],
+          bEndParts[1],
+        );
 
         // Conflict if slot overlaps with break: slotStart < breakEnd && slotEnd > breakStart
         if (slotStart.isBefore(breakEnd) && slotEnd.isAfter(breakStart)) {
@@ -281,8 +311,11 @@ class SlotCalculator {
   }) {
     final weekdayName = DateFormat('EEEE').format(date).toLowerCase();
     final workingHoursMap = business.workingHours;
-    final stepInterval = business.slotIntervalMinutes > 0 ? business.slotIntervalMinutes : 30;
-    final slotDuration = (customDurationMinutes != null && customDurationMinutes > 0)
+    final stepInterval = business.slotIntervalMinutes > 0
+        ? business.slotIntervalMinutes
+        : 30;
+    final slotDuration =
+        (customDurationMinutes != null && customDurationMinutes > 0)
         ? customDurationMinutes
         : stepInterval;
     // Gene - Nov 07, 2026: Pre-filter existingBookings to target date and practitioner before iterating candidate slots
@@ -294,7 +327,8 @@ class SlotCalculator {
 
     // Gene - Dec, 01, 2026: Add home-service travel buffer padding on top of base turnaround buffer
     final effectiveBufferMinutes =
-        business.bufferMinutes + (business.supportsHomeService ? business.travelBufferMinutes : 0);
+        business.bufferMinutes +
+        (business.supportsHomeService ? business.travelBufferMinutes : 0);
 
     if (workingHoursMap == null || !workingHoursMap.containsKey(weekdayName)) {
       return _generateDefaultSlots(
@@ -320,8 +354,20 @@ class SlotCalculator {
     final openParts = openStr.split(':').map(int.parse).toList();
     final closeParts = closeStr.split(':').map(int.parse).toList();
 
-    final dayStart = DateTime(date.year, date.month, date.day, openParts[0], openParts[1]);
-    final dayEnd = DateTime(date.year, date.month, date.day, closeParts[0], closeParts[1]);
+    final dayStart = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      openParts[0],
+      openParts[1],
+    );
+    final dayEnd = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      closeParts[0],
+      closeParts[1],
+    );
 
     final List<TimeSlot> slots = [];
 
@@ -348,11 +394,13 @@ class SlotCalculator {
             )
           : true;
 
-      slots.add(TimeSlot(
-        startTime: current,
-        endTime: slotEnd,
-        isAvailable: !hasConflict && isStaffAvailable,
-      ));
+      slots.add(
+        TimeSlot(
+          startTime: current,
+          endTime: slotEnd,
+          isAvailable: !hasConflict && isStaffAvailable,
+        ),
+      );
 
       current = current.add(Duration(minutes: stepInterval));
     }
@@ -481,11 +529,13 @@ class SlotCalculator {
             )
           : true;
 
-      slots.add(TimeSlot(
-        startTime: current,
-        endTime: slotEnd,
-        isAvailable: !hasConflict && isStaffAvailable,
-      ));
+      slots.add(
+        TimeSlot(
+          startTime: current,
+          endTime: slotEnd,
+          isAvailable: !hasConflict && isStaffAvailable,
+        ),
+      );
 
       current = current.add(Duration(minutes: stepInterval));
     }
@@ -504,17 +554,25 @@ class SlotCalculator {
 
     return bookings.where((b) {
       if (businessId != null && b.businessId != businessId) return false;
-      if (staffId != null && b.staffId != null && b.staffId != staffId) return false;
-      if (b.status == 'cancelled' || b.status == 'rejected') return false;
+      if (staffId != null && b.staffId != null && b.staffId != staffId)
+        return false;
+      // if (b.status == 'cancelled' || b.status == 'rejected') return false;
+      // Gene - December, 2, 2026: Exclude no_show bookings when filtering day availability (#9, #28)
+      if (b.status == 'cancelled' ||
+          b.status == 'rejected' ||
+          b.status == 'no_show')
+        return false;
       if (b.startTime == null || b.endTime == null) return false;
       return b.startTime!.isBefore(dayEnd) && b.endTime!.isAfter(dayStart);
     }).toList();
   }
 
   // Gene - Nov 07, 2026: Parse PostgreSQL `get_available_slots` RPC rows into TimeSlot objects while enforcing practitioner shift and break rules
+  // Gene - December, 2, 2026: Added trustServerTimezone flag so live RPC results (computed in business IANA timezone on PostgreSQL) aren't corrupted by client device timezone mismatch (#16), while preserving local shift/break filtering for offline/naive rows
   static List<TimeSlot> fromRpcResponse(
     List<dynamic> rpcRows, {
     BusinessStaff? staffMember,
+    bool trustServerTimezone = false,
   }) {
     final List<TimeSlot> slots = [];
     for (final raw in rpcRows) {
@@ -528,22 +586,22 @@ class SlotCalculator {
       if (startTime == null || endTime == null) continue;
 
       final rpcAvailable = raw['is_available'] as bool? ?? true;
-      final weekdayName = DateFormat('EEEE').format(startTime).toLowerCase();
-
-      final isStaffAvailable = staffMember != null
-          ? isWithinStaffShift(
-              slotStart: startTime,
-              slotEnd: endTime,
-              staff: staffMember,
-              weekdayName: weekdayName,
-            )
-          : true;
+      bool isAvailable = rpcAvailable;
+      if (isAvailable && staffMember != null && !trustServerTimezone) {
+        final weekdayName = DateFormat('EEEE').format(startTime).toLowerCase();
+        isAvailable = isWithinStaffShift(
+          slotStart: startTime,
+          slotEnd: endTime,
+          staff: staffMember,
+          weekdayName: weekdayName,
+        );
+      }
 
       slots.add(
         TimeSlot(
           startTime: startTime,
           endTime: endTime,
-          isAvailable: rpcAvailable && isStaffAvailable,
+          isAvailable: isAvailable,
         ),
       );
     }

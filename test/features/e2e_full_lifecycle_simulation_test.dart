@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 /*
@@ -45,7 +46,9 @@ void main() {
       final templates = await businessService.getTemplates();
 
       // Verify Auto Detailing template exists
-      final autoTpl = templates.firstWhere((t) => t.slug == 'auto-detailing-car-wash');
+      final autoTpl = templates.firstWhere(
+        (t) => t.slug == 'auto-detailing-car-wash',
+      );
       expect(autoTpl.name, 'Auto Detailing & Car Wash');
       expect(autoTpl.starterServices.length, 7);
       expect(autoTpl.starterStaffRoles.length, 3);
@@ -192,233 +195,265 @@ void main() {
       expect(availableSlots.isNotEmpty, isTrue);
 
       // 08:00 slot takes 150 min -> 08:00 to 10:30 (available within shift before lunch)
-      final slot8am = availableSlots.firstWhere((s) => s.startTime.hour == 8 && s.startTime.minute == 0);
+      final slot8am = availableSlots.firstWhere(
+        (s) => s.startTime.hour == 8 && s.startTime.minute == 0,
+      );
       expect(slot8am.isAvailable, isTrue);
 
       // Slot at 10:30 takes 150 min -> ends at 13:00, overlapping lunch break 12:00-13:00!
       // Therefore, 10:30 slot should be unavailable
-      final slot1030 = availableSlots.firstWhere((s) => s.startTime.hour == 10 && s.startTime.minute == 30);
+      final slot1030 = availableSlots.firstWhere(
+        (s) => s.startTime.hour == 10 && s.startTime.minute == 30,
+      );
       expect(slot1030.isAvailable, isFalse);
 
       // Afternoon slot at 13:00 (1:00 PM) takes 150 min -> ends at 15:30 (available after lunch)
-      final slot1pm = availableSlots.firstWhere((s) => s.startTime.hour == 13 && s.startTime.minute == 0);
+      final slot1pm = availableSlots.firstWhere(
+        (s) => s.startTime.hour == 13 && s.startTime.minute == 0,
+      );
       expect(slot1pm.isAvailable, isTrue);
     });
 
-    testWidgets('Phase 4: ClientIntakeStep captures vehicle specs, pet hair condition & notes', (tester) async {
-      String recordedNotes = '';
+    testWidgets(
+      'Phase 4: ClientIntakeStep captures vehicle specs, pet hair condition & notes',
+      (tester) async {
+        String recordedNotes = '';
 
-      final autoBiz = Business(
-        id: 'biz-apex-auto-e2e',
-        ownerId: 'owner-sim-1',
-        name: 'Apex Precision Auto Spa',
-        slug: 'apex-auto-spa',
-        category: 'automotive-detailing',
-        bookingModel: BookingModelType.slotBased,
-        uiConfig: const {
-          'resource_type': 'bay_and_technician',
-          'resource_label': 'Detailing Bay & Specialist',
-          'service_label': 'Auto Detailing Package',
-          'intake_fields': [
-            {
-              'id': 'vehicle_type',
-              'label': 'Vehicle Size & Class',
-              'type': 'select',
-              'required': true,
-              'options': [
-                'Sedan / Hatchback',
-                'Mid-Size SUV / Crossover',
-                'Full-Size SUV / Pickup Truck',
-                'Minivan / Commercial Van'
-              ],
-            },
-            {
-              'id': 'vehicle_make_model_year',
-              'label': 'Vehicle Year, Make & Model',
-              'type': 'text',
-              'required': true,
-              'placeholder': 'e.g. 2024 Porsche Macan, Chalk White',
-            },
-            {
-              'id': 'license_plate',
-              'label': 'License Plate # & State',
-              'type': 'text',
-              'required': true,
-              'placeholder': 'e.g. 7XYZ123 (CA)',
-            },
-            {
-              'id': 'heavy_soiling_pet_hair',
-              'label': 'Excessive pet hair, interior mold, or heavy caked mud?',
-              'type': 'boolean',
-              'required': true,
-              'helper_text': 'Additional manual steam extraction surcharge (\$30–\$50) may apply at intake inspection.',
-            },
-            {
-              'id': 'ceramic_matte_paint',
-              'label': 'Vehicle has existing ceramic coating, matte paint, or protective vinyl wrap?',
-              'type': 'boolean',
-              'required': false,
-              'helper_text': 'Ensures pH-neutral foam wash and contact-free drying towels.',
-            },
-          ],
-        },
-      );
+        final autoBiz = Business(
+          id: 'biz-apex-auto-e2e',
+          ownerId: 'owner-sim-1',
+          name: 'Apex Precision Auto Spa',
+          slug: 'apex-auto-spa',
+          category: 'automotive-detailing',
+          bookingModel: BookingModelType.slotBased,
+          uiConfig: const {
+            'resource_type': 'bay_and_technician',
+            'resource_label': 'Detailing Bay & Specialist',
+            'service_label': 'Auto Detailing Package',
+            'intake_fields': [
+              {
+                'id': 'vehicle_type',
+                'label': 'Vehicle Size & Class',
+                'type': 'select',
+                'required': true,
+                'options': [
+                  'Sedan / Hatchback',
+                  'Mid-Size SUV / Crossover',
+                  'Full-Size SUV / Pickup Truck',
+                  'Minivan / Commercial Van',
+                ],
+              },
+              {
+                'id': 'vehicle_make_model_year',
+                'label': 'Vehicle Year, Make & Model',
+                'type': 'text',
+                'required': true,
+                'placeholder': 'e.g. 2024 Porsche Macan, Chalk White',
+              },
+              {
+                'id': 'license_plate',
+                'label': 'License Plate # & State',
+                'type': 'text',
+                'required': true,
+                'placeholder': 'e.g. 7XYZ123 (CA)',
+              },
+              {
+                'id': 'heavy_soiling_pet_hair',
+                'label':
+                    'Excessive pet hair, interior mold, or heavy caked mud?',
+                'type': 'boolean',
+                'required': true,
+                'helper_text': 'Additional manual steam extraction surcharge (\$30–\$50) may apply at intake inspection.',
+              },
+              {
+                'id': 'ceramic_matte_paint',
+                'label': 'Vehicle has existing ceramic coating, matte paint, or protective vinyl wrap?',
+                'type': 'boolean',
+                'required': false,
+                'helper_text': 'Ensures pH-neutral foam wash and contact-free drying towels.',
+              },
+            ],
+          },
+        );
 
-      final service = ServiceItem(
-        id: 'srv-auto-3',
-        businessId: 'biz-apex-auto-e2e',
-        name: 'Complete Diamond Detail (In & Out)',
-        durationMinutes: 150,
-        price: 280.0,
-      );
+        final service = ServiceItem(
+          id: 'srv-auto-3',
+          businessId: 'biz-apex-auto-e2e',
+          name: 'Complete Diamond Detail (In & Out)',
+          durationMinutes: 150,
+          price: 280.0,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ClientIntakeStep(
-                business: autoBiz,
-                service: service,
-                initialNotes: '',
-                onNotesChanged: (notes) => recordedNotes = notes,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ClientIntakeStep(
+                  business: autoBiz,
+                  service: service,
+                  initialNotes: '',
+                  onNotesChanged: (notes) => recordedNotes = notes,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify dynamic header
-      expect(find.text('Auto Detailing Package Intake & Requirements'), findsOneWidget);
-      expect(find.text('Vehicle Size & Class *'), findsOneWidget);
+        // Verify dynamic header
+        expect(
+          find.text('Auto Detailing Package Intake & Requirements'),
+          findsOneWidget,
+        );
+        expect(find.text('Vehicle Size & Class *'), findsOneWidget);
 
-      // Change vehicle type dropdown to Mid-Size SUV
-      await tester.tap(find.text('Sedan / Hatchback'));
-      await tester.pumpAndSettle();
+        // Change vehicle type dropdown to Mid-Size SUV
+        await tester.tap(find.text('Sedan / Hatchback'));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Mid-Size SUV / Crossover').last);
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Mid-Size SUV / Crossover').last);
+        await tester.pumpAndSettle();
 
-      /*
+        /*
       // Enter Make, Model & License
       await tester.enterText(find.widgetWithText(TextField, ''), '2024 Porsche Macan');
       await tester.pumpAndSettle();
       */
-      // Gene - Nov 06, 2026: Enter vehicle make and model into specific intake text field
-      await tester.enterText(
-        find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText?.contains('Porsche Macan') ?? false)),
-        '2024 Porsche Macan',
-      );
-      await tester.pumpAndSettle();
+        // Gene - Nov 06, 2026: Enter vehicle make and model into specific intake text field
+        await tester.enterText(
+          find.byWidgetPredicate(
+            (w) =>
+                w is TextField &&
+                (w.decoration?.hintText?.contains('Porsche Macan') ?? false),
+          ),
+          '2024 Porsche Macan',
+        );
+        await tester.pumpAndSettle();
 
-      // Toggle pet hair switch
-      final switches = find.byType(Switch);
-      expect(switches, findsNWidgets(2));
-      await tester.tap(switches.first);
-      await tester.pumpAndSettle();
+        // Toggle pet hair switch
+        final switches = find.byType(Switch);
+        expect(switches, findsNWidgets(2));
+        await tester.tap(switches.first);
+        await tester.pumpAndSettle();
 
-      // Verify notes buffer contents
-      expect(recordedNotes, contains('Vehicle Size & Class: Mid-Size SUV / Crossover'));
-      expect(recordedNotes, contains('Excessive pet hair, interior mold, or heavy caked mud?: Yes'));
-    });
+        // Verify notes buffer contents
+        expect(
+          recordedNotes,
+          contains('Vehicle Size & Class: Mid-Size SUV / Crossover'),
+        );
+        expect(
+          recordedNotes,
+          contains(
+            'Excessive pet hair, interior mold, or heavy caked mud?: Yes',
+          ),
+        );
+      },
+    );
 
-    testWidgets('Phase 5: PaymentCheckoutStep validates 25% deposit calculation & Stripe flow', (tester) async {
-      bool checkoutSucceeded = false;
+    testWidgets(
+      'Phase 5: PaymentCheckoutStep validates 25% deposit calculation & Stripe flow',
+      (tester) async {
+        bool checkoutSucceeded = false;
 
-      final diamondDetailService = ServiceItem(
-        id: 'srv-auto-3',
-        businessId: 'biz-apex-auto-e2e',
-        name: 'Complete Diamond Detail (In & Out)',
-        durationMinutes: 150,
-        price: 280.0,
-        paymentPolicy: 'deposit_required',
-        depositAmount: 70.0, // 25% of $280
-      );
+        final diamondDetailService = ServiceItem(
+          id: 'srv-auto-3',
+          businessId: 'biz-apex-auto-e2e',
+          name: 'Complete Diamond Detail (In & Out)',
+          durationMinutes: 150,
+          price: 280.0,
+          paymentPolicy: 'deposit_required',
+          depositAmount: 70.0, // 25% of $280
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PaymentCheckoutStep(
-              service: diamondDetailService,
-              totalPrice: 280.0,
-              dueToday: 70.0,
-              dueAtVenue: 210.0,
-              practitionerName: 'Bay 1: Master Certified Detailer',
-              onProceed: () => checkoutSucceeded = true,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PaymentCheckoutStep(
+                service: diamondDetailService,
+                totalPrice: 280.0,
+                dueToday: 70.0,
+                dueAtVenue: 210.0,
+                practitionerName: 'Bay 1: Master Certified Detailer',
+                onProceed: () => checkoutSucceeded = true,
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Validate payment breakdown
-      expect(find.text('Review & Payment'), findsOneWidget);
-      expect(find.text('Deposit Policy'), findsOneWidget);
-      expect(find.text('\$70.00'), findsWidgets); // Due today
-      expect(find.text('\$210.00'), findsWidgets); // Due upon vehicle pickup
-      expect(find.text('\$280.00'), findsWidgets); // Total package price
+        // Validate payment breakdown
+        expect(find.text('Review & Payment'), findsOneWidget);
+        expect(find.text('Deposit Policy'), findsOneWidget);
+        expect(find.text('\$70.00'), findsWidgets); // Due today
+        expect(find.text('\$210.00'), findsWidgets); // Due upon vehicle pickup
+        expect(find.text('\$280.00'), findsWidgets); // Total package price
 
-      // Proceed with Stripe payment
-      await tester.tap(find.text('Pay via Stripe'));
-      await tester.pumpAndSettle();
+        // Proceed with Stripe payment
+        await tester.tap(find.text('Pay via Stripe'));
+        await tester.pumpAndSettle();
 
-      expect(checkoutSucceeded, isTrue);
-    });
+        expect(checkoutSucceeded, isTrue);
+      },
+    );
 
-    testWidgets('Phase 6 & 7: Confirmation Pass, Reception Check-in & CRM Dossier aggregation', (tester) async {
-      final bookingTime = DateTime(2026, 11, 10, 9, 0);
-      final booking = Booking(
-        id: 'bk-apex-auto-999',
-        clientId: 'client-car-vip-1',
-        businessId: 'biz-apex-auto-e2e',
-        bookingModel: 'slot_based',
-        createdAt: DateTime(2026, 11, 8),
-        businessName: 'Apex Precision Auto Spa',
-        serviceName: 'Complete Diamond Detail (In & Out)',
-        staffName: 'Bay 1: Master Certified Detailer',
-        startTime: bookingTime,
-        endTime: bookingTime.add(const Duration(minutes: 150)),
-        totalPrice: 280.0,
-        status: 'confirmed',
-      /*
+    testWidgets(
+      'Phase 6 & 7: Confirmation Pass, Reception Check-in & CRM Dossier aggregation',
+      (tester) async {
+        final bookingTime = DateTime(2026, 11, 10, 9, 0);
+        final booking = Booking(
+          id: 'bk-apex-auto-999',
+          clientId: 'client-car-vip-1',
+          businessId: 'biz-apex-auto-e2e',
+          bookingModel: 'slot_based',
+          createdAt: DateTime(2026, 11, 8),
+          businessName: 'Apex Precision Auto Spa',
+          serviceName: 'Complete Diamond Detail (In & Out)',
+          staffName: 'Bay 1: Master Certified Detailer',
+          startTime: bookingTime,
+          endTime: bookingTime.add(const Duration(minutes: 150)),
+          totalPrice: 280.0,
+          status: 'confirmed',
+          /*
         notes: 'Vehicle Size & Class: Mid-Size SUV / Crossover\nVehicle: 2024 Porsche Macan\nLicense: 7XYZ999\nExcessive pet hair: Yes',
       );
       */
-      // Gene - Nov 06, 2026: Set clientName and clientNotes for Booking model
-        clientName: 'Julian Croft',
-        clientNotes: 'Vehicle Size & Class: Mid-Size SUV / Crossover\nVehicle: 2024 Porsche Macan\nLicense: 7XYZ999\nExcessive pet hair: Yes',
-      );
+          // Gene - Nov 06, 2026: Set clientName and clientNotes for Booking model
+          clientName: 'Julian Croft',
+          clientNotes: 'Vehicle Size & Class: Mid-Size SUV / Crossover\nVehicle: 2024 Porsche Macan\nLicense: 7XYZ999\nExcessive pet hair: Yes',
+        );
 
-      // Verify Confirmation pass rendering
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BookingConfirmationStep(
-              booking: booking,
-              onViewBookings: () {},
+        // Verify Confirmation pass rendering
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BookingConfirmationStep(
+                booking: booking,
+                onViewBookings: () {},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Booking Successful!'), findsOneWidget);
-      expect(find.text('Apex Precision Auto Spa'), findsOneWidget);
-      expect(find.text('Complete Diamond Detail (In & Out)'), findsOneWidget);
-      expect(find.text('\$280.00'), findsOneWidget);
+        expect(find.text('Booking Successful!'), findsOneWidget);
+        expect(find.text('Apex Precision Auto Spa'), findsOneWidget);
+        expect(find.text('Complete Diamond Detail (In & Out)'), findsOneWidget);
+        expect(find.text('\$280.00'), findsOneWidget);
 
-      // Reception desk state transitions
-      expect(booking.status, 'confirmed');
-      final checkedInBooking = booking.copyWith(status: 'arrived');
-      expect(checkedInBooking.status, 'arrived');
+        // Reception desk state transitions
+        expect(booking.status, 'confirmed');
+        final checkedInBooking = booking.copyWith(status: 'arrived');
+        expect(checkedInBooking.status, 'arrived');
 
-      final inServiceBooking = checkedInBooking.copyWith(status: 'in_service');
-      expect(inServiceBooking.status, 'in_service');
+        final inServiceBooking = checkedInBooking.copyWith(
+          status: 'in_service',
+        );
+        expect(inServiceBooking.status, 'in_service');
 
-      final completedBooking = inServiceBooking.copyWith(status: 'completed');
-      expect(completedBooking.status, 'completed');
+        final completedBooking = inServiceBooking.copyWith(status: 'completed');
+        expect(completedBooking.status, 'completed');
 
-      /*
+        /*
       // CRM Dossier aggregation test
       final crmService = CrmService();
       final profile = crmService.buildClientProfileFromBookings(
@@ -434,29 +469,33 @@ void main() {
       expect(profile.noShowCount, 0);
       expect(profile.status, ClientTier.regular); // 1 completed visit
       */
-      // Gene - Nov 06, 2026: Validate CRM aggregation, spend calculation, and client tier tagging via CrmService
-      final crmService = CrmService();
-      final profiles = crmService.aggregateClients([completedBooking]);
-      expect(profiles.length, 1);
-      final profile = profiles.first;
+        // Gene - Nov 06, 2026: Validate CRM aggregation, spend calculation, and client tier tagging via CrmService
+        final crmService = CrmService();
+        final profiles = crmService.aggregateClients([completedBooking]);
+        expect(profiles.length, 1);
+        final profile = profiles.first;
 
-      expect(profile.name, 'Julian Croft');
-      expect(profile.totalSpend, 280.0);
-      expect(profile.totalVisits, 1);
-      expect(profile.noShowCount, 0);
-      expect(profile.statusTag, 'New'); // 1 visit ($280) -> 'New'
+        expect(profile.name, 'Julian Croft');
+        expect(profile.totalSpend, 280.0);
+        expect(profile.totalVisits, 1);
+        expect(profile.noShowCount, 0);
+        expect(profile.statusTag, 'New'); // 1 visit ($280) -> 'New'
 
-      // Simulate a return visit with Ceramic Coating ($850) -> upgrades statusTag to 'VIP'
-      final returnBooking = completedBooking.copyWith(
-        id: 'bk-apex-auto-1000',
-        totalPrice: 850.0,
-        status: 'completed',
-      );
-      final vipProfiles = crmService.aggregateClients([completedBooking, returnBooking]);
-      expect(vipProfiles.first.totalSpend, 1130.0);
-      expect(vipProfiles.first.totalVisits, 2);
-      expect(vipProfiles.first.statusTag, 'VIP'); // Spend >= $350 -> 'VIP'
-    });
+        // Simulate a return visit with Ceramic Coating ($850) -> upgrades statusTag to 'VIP'
+        final returnBooking = completedBooking.copyWith(
+          id: 'bk-apex-auto-1000',
+          totalPrice: 850.0,
+          status: 'completed',
+        );
+        final vipProfiles = crmService.aggregateClients([
+          completedBooking,
+          returnBooking,
+        ]);
+        expect(vipProfiles.first.totalSpend, 1130.0);
+        expect(vipProfiles.first.totalVisits, 2);
+        expect(vipProfiles.first.statusTag, 'VIP'); // Spend >= $350 -> 'VIP'
+      },
+    );
   });
 }
 
@@ -543,9 +582,11 @@ class _TestHttpClient extends Fake implements HttpClient {
   @override
   String? userAgent;
   @override
-  Future<HttpClientRequest> getUrl(Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _MockHttpClientRequest(url);
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _MockHttpClientRequest(url);
   @override
   void close({bool force = false}) {}
 }
@@ -585,7 +626,9 @@ class _MockHttpHeaders extends Fake implements HttpHeaders {
   @override
   void forEach(void Function(String name, List<String> values) action) {
     if (isJson) {
-      action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+      action(HttpHeaders.contentTypeHeader, [
+        'application/json; charset=utf-8',
+      ]);
     }
   }
 }
@@ -597,15 +640,77 @@ final List<int> _searchJsonBytes = utf8.encode(
   '[{"lat":"34.0736","lon":"-118.4004","display_name":"Beverly Hills, CA","address":{"city":"Beverly Hills","state":"CA"}}]',
 );
 const _transparentPngBytes = <int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ];
 
-class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientResponse {
+class _MockHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
   final Uri url;
   late final bool _isJson = url.host.contains('nominatim');
   late final List<int> _bodyBytes = _isJson
@@ -635,9 +740,14 @@ class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientRes
   @override
   HttpConnectionInfo? get connectionInfo => null;
   @override
-  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
   @override
-  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) => Future.value(this);
+  Future<HttpClientResponse> redirect([
+    String? method,
+    Uri? url,
+    bool? followLoops,
+  ]) => Future.value(this);
   @override
   Future<Socket> detachSocket() => throw UnsupportedError('detachSocket');
   @override

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly admin business load error display
 import '../../../core/utils/app_error_formatter.dart';
@@ -227,10 +228,7 @@ class AdminShellScreen extends ConsumerStatefulWidget {
       icon: Icon(Icons.receipt_long_rounded),
       label: 'Payments',
     ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.tune_rounded),
-      label: 'Settings',
-    ),
+    BottomNavigationBarItem(icon: Icon(Icons.tune_rounded), label: 'Settings'),
   ];
 
   @override
@@ -247,7 +245,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     /*
     // Gene - Nov, 03, 2026: Check authentication before rendering Admin Web Dashboard
@@ -268,12 +268,17 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
 
     final currentUser = authState.user!;
     final isStaffRole = currentUser.isStaff;
-    final effectiveTabIndex = (isStaffRole && _selectedTabIndex > 5) ? 0 : _selectedTabIndex;
+    final effectiveTabIndex = (isStaffRole && _selectedTabIndex > 5)
+        ? 0
+        : _selectedTabIndex;
 
-    final businessesAsync = ref.watch(businessListProvider);
+    // final businessesAsync = ref.watch(businessListProvider);
+    // Gene - December, 2, 2026: Use unfiltered adminBusinessListProvider so client discovery filters never hide owned businesses (#27)
+    final businessesAsync = ref.watch(adminBusinessListProvider);
 
     return businessesAsync.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       /*
       // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in AdminShellScreen
       error: (e, _) => Scaffold(body: Center(child: Text('Error loading business: $e'))),
@@ -313,11 +318,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           final liveAssigned = ref
               .watch(staffAssignedBusinessIdsProvider(currentUser.id))
               .valueOrNull;
-          final Iterable<BusinessStaff> matchedStaff = SupabaseService.client == null
+          final Iterable<BusinessStaff> matchedStaff =
+              SupabaseService.client == null
               ? SupabaseService.mockStaff.where(
                   (s) =>
                       s.userId == currentUser.id ||
-                      s.name.toLowerCase() == currentUser.fullName.toLowerCase(),
+                      s.name.toLowerCase() ==
+                          currentUser.fullName.toLowerCase(),
                 )
               : const <BusinessStaff>[];
           final assignedIds = <String>{
@@ -329,10 +336,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               SupabaseService.client == null) {
             assignedIds.add('11111111-1111-1111-1111-111111111111');
           }
-          accessibleBusinesses =
-              businesses.where((b) => assignedIds.contains(b.id)).toList();
+          accessibleBusinesses = businesses
+              .where((b) => assignedIds.contains(b.id))
+              .toList();
         } else {
-          final owned = businesses.where((b) => b.ownerId == currentUser.id).toList();
+          final owned = businesses
+              .where((b) => b.ownerId == currentUser.id)
+              .toList();
           if (owned.isEmpty &&
               AuthNotifier.isDemoModeEnabled &&
               currentUser.id == DemoData.adminOwnerId &&
@@ -459,10 +469,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
         // Gene - Nov 06, 2026: Added ClientsCrmTab at index 3 in Admin tab stack
         // Gene - Nov, 14, 2026: Use effectiveTabIndex (clamped <= 5 for staff) on IndexedStack
         final tabContent = Container(
-          color: isDark ? NeumorphicColors.darkCanvas : NeumorphicColors.lightCanvas,
+          color: isDark
+              ? NeumorphicColors.darkCanvas
+              : NeumorphicColors.lightCanvas,
           child: IndexedStack(
             // index: _selectedTabIndex,
             index: effectiveTabIndex,
+            /*
             children: [
               DashboardOverviewTab(business: selectedBusiness),
               LiveReceptionQueueTab(businessId: selectedBusiness.id, business: selectedBusiness),
@@ -473,6 +486,43 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               PaymentsInvoicesTab(business: selectedBusiness),
               BusinessSettingsTab(business: selectedBusiness),
             ],
+            */
+            // Gene - December, 2, 2026: Key business-scoped tabs by selectedBusiness.id so switching businesses always re-hydrates controllers & state cleanly (#11)
+            children: [
+              DashboardOverviewTab(
+                key: ValueKey('dash-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+              LiveReceptionQueueTab(
+                key: ValueKey('queue-${selectedBusiness.id}'),
+                businessId: selectedBusiness.id,
+                business: selectedBusiness,
+              ),
+              CalendarAgendaTab(
+                key: ValueKey('cal-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+              ClientsCrmTab(
+                key: ValueKey('crm-${selectedBusiness.id}'),
+                businessId: selectedBusiness.id,
+              ),
+              ServicesManagerTab(
+                key: ValueKey('svc-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+              StaffManagerTab(
+                key: ValueKey('staff-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+              PaymentsInvoicesTab(
+                key: ValueKey('pay-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+              BusinessSettingsTab(
+                key: ValueKey('settings-${selectedBusiness.id}'),
+                business: selectedBusiness,
+              ),
+            ],
           ),
         );
 
@@ -482,15 +532,22 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           //     ? AdminShellScreen.bottomNavItems.take(6).toList()
           //     : AdminShellScreen.bottomNavItems;
           // Gene - Nov, 14, 2026: Curate 5 primary mobile bottom navigation destinations (each >= 48dp wide) and consolidate sub-430px AppBar secondary actions into PopupMenuButton
-          final List<int> mobileTabIndices = isStaffRole ? const [0, 1, 2, 4, 5] : const [0, 2, 4, 5, 6];
-          final visibleBottomNavItems = mobileTabIndices.map((i) => AdminShellScreen.bottomNavItems[i]).toList();
-          final currentBottomIndex = mobileTabIndices.contains(effectiveTabIndex)
+          final List<int> mobileTabIndices = isStaffRole
+              ? const [0, 1, 2, 4, 5]
+              : const [0, 2, 4, 5, 6];
+          final visibleBottomNavItems = mobileTabIndices
+              .map((i) => AdminShellScreen.bottomNavItems[i])
+              .toList();
+          final currentBottomIndex =
+              mobileTabIndices.contains(effectiveTabIndex)
               ? mobileTabIndices.indexOf(effectiveTabIndex)
               : 0;
           final isUltraNarrowAppBar = MediaQuery.sizeOf(context).width < 430;
           return Scaffold(
             appBar: AppBar(
-              backgroundColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+              backgroundColor: isDark
+                  ? NeumorphicColors.darkSurface
+                  : NeumorphicColors.lightSurface,
               elevation: 0,
               titleSpacing: 4,
               leading: Builder(
@@ -526,27 +583,37 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               // Gene - Nov, 04, 2026: Constrained DropdownButton with isExpanded: true to prevent mobile AppBar overflow
               // Gene - Nov, 14, 2026: Enforce >= 48dp touch target height and scope selector to accessibleBusinesses
               title: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, maxWidth: 200, minHeight: 48),
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  maxWidth: 200,
+                  minHeight: 48,
+                ),
                 child: Center(
                   child: DropdownButton<String>(
                     isExpanded: true,
                     value: _selectedBusinessId,
                     underline: const SizedBox(),
                     // isDense: true,
-                    dropdownColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+                    dropdownColor: isDark
+                        ? NeumorphicColors.darkSurface
+                        : NeumorphicColors.lightSurface,
                     icon: const Icon(Icons.arrow_drop_down, size: 20),
                     items: accessibleBusinesses.map((b) {
                       return DropdownMenuItem(
                         value: b.id,
                         child: Text(
                           b.name,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedBusinessId = val);
+                      if (val != null)
+                        setState(() => _selectedBusinessId = val);
                     },
                   ),
                 ),
@@ -592,13 +659,21 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 IconButton(
                   tooltip: 'Scan Check-In',
                   icon: Icon(Icons.qr_code_scanner_rounded, color: accent),
-                  onPressed: () => ReceptionQrScannerModal.show(context),
+                  // onPressed: () => ReceptionQrScannerModal.show(context),
+                  // Gene - December, 2, 2026: Scope reception QR scanner check-in lookup to selectedBusiness.id (#29)
+                  onPressed: () => ReceptionQrScannerModal.show(
+                    context,
+                    businessId: selectedBusiness.id,
+                  ),
                 ),
                 if (!isUltraNarrowAppBar) ...[
                   if (!isStaffRole)
                     IconButton(
                       tooltip: 'Add Business',
-                      icon: Icon(Icons.add_circle_outline_rounded, color: accent),
+                      icon: Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: accent,
+                      ),
                       onPressed: () {
                         showDialog<String>(
                           context: context,
@@ -618,10 +693,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       onPressed: () => DemoPersonaSwitcherDialog.show(context),
                     ),
                   IconButton(
-                    tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                    tooltip: isDark
+                        ? 'Switch to Light Mode'
+                        : 'Switch to Dark Mode',
                     icon: Icon(
-                      isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                      color: isDark ? Colors.amber : NeumorphicColors.lightTextSecondary,
+                      isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      color: isDark
+                          ? Colors.amber
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                     onPressed: () {
                       ref.read(themeModeProvider.notifier).toggleTheme();
@@ -649,7 +730,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             ),
                             child: Text(
                               '${ref.watch(unreadNotificationCountProvider)}',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -699,8 +784,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         value: 'theme',
                         child: ListTile(
                           dense: true,
-                          leading: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-                          title: Text(isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
+                          leading: Icon(
+                            isDark
+                                ? Icons.light_mode_outlined
+                                : Icons.dark_mode_outlined,
+                          ),
+                          title: Text(
+                            isDark
+                                ? 'Switch to Light Mode'
+                                : 'Switch to Dark Mode',
+                          ),
                         ),
                       ),
                     ],
@@ -708,7 +801,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               ],
             ),
             drawer: Drawer(
-              backgroundColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+              backgroundColor: isDark
+                  ? NeumorphicColors.darkSurface
+                  : NeumorphicColors.lightSurface,
               child: SafeArea(
                 child: _buildWebSidebar(
                   context,
@@ -729,13 +824,18 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 // onTap: (index) => setState(() => _selectedTabIndex = index),
                 // Gene - Nov, 14, 2026: Map 5-item compact bottom nav selection cleanly onto full tab index space
                 currentIndex: currentBottomIndex,
-                onTap: (index) => setState(() => _selectedTabIndex = mobileTabIndices[index]),
+                onTap: (index) =>
+                    setState(() => _selectedTabIndex = mobileTabIndices[index]),
                 type: BottomNavigationBarType.fixed,
                 selectedFontSize: 11,
                 unselectedFontSize: 10,
                 selectedItemColor: accent,
-                unselectedItemColor: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                backgroundColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+                unselectedItemColor: isDark
+                    ? NeumorphicColors.darkTextSecondary
+                    : NeumorphicColors.lightTextSecondary,
+                backgroundColor: isDark
+                    ? NeumorphicColors.darkSurface
+                    : NeumorphicColors.lightSurface,
                 items: visibleBottomNavItems,
               ),
             ),
@@ -1140,10 +1240,14 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
-        color: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+        color: isDark
+            ? NeumorphicColors.darkSurface
+            : NeumorphicColors.lightSurface,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.08),
           ),
         ),
       ),
@@ -1184,19 +1288,29 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: accent.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   'WEB ADMIN',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: accent, letterSpacing: 0.5),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: accent,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1205,22 +1319,35 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             'Universal Practice Workspace',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextSecondary
+                                  : NeumorphicColors.lightTextSecondary,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(width: 24),
-                      Container(width: 1, height: 32, color: isDark ? Colors.white12 : Colors.black12),
+                      Container(
+                        width: 1,
+                        height: 32,
+                        color: isDark ? Colors.white12 : Colors.black12,
+                      ),
                       const SizedBox(width: 20),
 
                       // Clinic Selector Dropdown
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: accent.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1236,30 +1363,44 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             const SizedBox(width: 8),
                             // Gene - Nov, 14, 2026: Ensure >= 48dp touch target on desktop clinic selector dropdown
                             ConstrainedBox(
-                              constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+                              constraints: const BoxConstraints(
+                                minWidth: 64,
+                                minHeight: 48,
+                              ),
                               child: Center(
                                 widthFactor: 1.0,
                                 child: DropdownButton<String>(
                                   value: _selectedBusinessId,
                                   underline: const SizedBox(),
                                   // isDense: true,
-                                  dropdownColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
-                                  icon: const Icon(Icons.arrow_drop_down, size: 20),
+                                  dropdownColor: isDark
+                                      ? NeumorphicColors.darkSurface
+                                      : NeumorphicColors.lightSurface,
+                                  icon: const Icon(
+                                    Icons.arrow_drop_down,
+                                    size: 20,
+                                  ),
                                   items: businesses.map((b) {
                                     return DropdownMenuItem(
                                       value: b.id,
                                       child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 220),
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 220,
+                                        ),
                                         child: Text(
                                           '${b.name} (${b.category})',
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     );
                                   }).toList(),
                                   onChanged: (val) {
-                                    if (val != null) setState(() => _selectedBusinessId = val);
+                                    if (val != null)
+                                      setState(() => _selectedBusinessId = val);
                                   },
                                 ),
                               ),
@@ -1305,14 +1446,25 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
                       const SizedBox(width: 12),
                       NeumorphicButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        onPressed: () => ReceptionQrScannerModal.show(context),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        // onPressed: () => ReceptionQrScannerModal.show(context),
+                        // Gene - December, 2, 2026: Scope reception QR scanner check-in lookup to selectedBusiness.id (#29)
+                        onPressed: () => ReceptionQrScannerModal.show(
+                          context,
+                          businessId: currentBusiness.id,
+                        ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.qr_code_scanner_rounded, size: 18),
                             SizedBox(width: 8),
-                            Text('Scan Check-In', style: TextStyle(fontWeight: FontWeight.w700)),
+                            Text(
+                              'Scan Check-In',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
                           ],
                         ),
                       ),
@@ -1320,7 +1472,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       if (!isStaffRole) ...[
                         const SizedBox(width: 12),
                         NeumorphicButton(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           onPressed: () {
                             showDialog<String>(
                               context: context,
@@ -1334,14 +1489,20 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.add_circle_outline_rounded, size: 16, color: accent),
+                              Icon(
+                                Icons.add_circle_outline_rounded,
+                                size: 16,
+                                color: accent,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 'Add Business',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
                                 ),
                               ),
                             ],
@@ -1358,17 +1519,23 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: accent.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              currentBusiness.bookingModel == BookingModelType.slotBased
+                              currentBusiness.bookingModel ==
+                                      BookingModelType.slotBased
                                   ? Icons.access_time_rounded
                                   : Icons.date_range_rounded,
                               size: 14,
@@ -1377,7 +1544,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             const SizedBox(width: 6),
                             Text(
                               'Template: ${currentBusiness.bookingModel.displayName.split('(').first.trim()}',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
                             ),
                           ],
                         ),
@@ -1385,10 +1556,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       const SizedBox(width: 16),
 
                       IconButton(
-                        tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                        tooltip: isDark
+                            ? 'Switch to Light Mode'
+                            : 'Switch to Dark Mode',
                         icon: Icon(
-                          isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                          color: isDark ? Colors.amber : NeumorphicColors.lightTextSecondary,
+                          isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          color: isDark
+                              ? Colors.amber
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                         onPressed: () {
                           ref.read(themeModeProvider.notifier).toggleTheme();
@@ -1418,7 +1595,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                   ),
                                   child: Text(
                                     '$unreadCount',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1427,17 +1608,25 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       ),
                       const SizedBox(width: 12),
 
-                      Container(width: 1, height: 32, color: isDark ? Colors.white12 : Colors.black12),
+                      Container(
+                        width: 1,
+                        height: 32,
+                        color: isDark ? Colors.white12 : Colors.black12,
+                      ),
                       const SizedBox(width: 16),
 
                       PopupMenuButton<String>(
                         tooltip: 'Account Menu',
                         offset: const Offset(0, 48),
-                        color: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+                        color: isDark
+                            ? NeumorphicColors.darkSurface
+                            : NeumorphicColors.lightSurface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                           side: BorderSide(
-                            color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : Colors.black.withValues(alpha: 0.1),
                           ),
                         ),
                         onSelected: (action) {
@@ -1460,14 +1649,18 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                   currentUser?.fullName ?? 'Workspace Admin',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextPrimary
+                                        : NeumorphicColors.lightTextPrimary,
                                   ),
                                 ),
                                 Text(
                                   currentUser?.email ?? 'admin@bookit.dev',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextSecondary
+                                        : NeumorphicColors.lightTextSecondary,
                                   ),
                                 ),
                               ],
@@ -1500,9 +1693,18 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             value: 'sign_out',
                             child: Row(
                               children: [
-                                Icon(Icons.logout_rounded, size: 18, color: NeumorphicColors.errorFor(isDark)),
+                                Icon(
+                                  Icons.logout_rounded,
+                                  size: 18,
+                                  color: NeumorphicColors.errorFor(isDark),
+                                ),
                                 const SizedBox(width: 10),
-                                Text('Sign Out', style: TextStyle(color: NeumorphicColors.errorFor(isDark))),
+                                Text(
+                                  'Sign Out',
+                                  style: TextStyle(
+                                    color: NeumorphicColors.errorFor(isDark),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1514,7 +1716,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                               CircleAvatar(
                                 radius: 18,
                                 backgroundColor: accent.withValues(alpha: 0.2),
-                                child: Icon(Icons.person, size: 20, color: accent),
+                                child: Icon(
+                                  Icons.person,
+                                  size: 20,
+                                  color: accent,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Column(
@@ -1523,14 +1729,21 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                 children: [
                                   Text(
                                     currentUser?.fullName ?? 'Workspace Admin',
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   Text(
                                     // Gene - Nov, 22, 2026: Universal role subtitle
-                                    currentUser?.role == 'staff' ? 'Staff Member ▾' : 'Administrator ▾',
+                                    currentUser?.role == 'staff'
+                                        ? 'Staff Member ▾'
+                                        : 'Administrator ▾',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                      color: isDark
+                                          ? NeumorphicColors.darkTextSecondary
+                                          : NeumorphicColors.lightTextSecondary,
                                     ),
                                   ),
                                 ],
@@ -1582,12 +1795,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     return Container(
       width: isDrawer ? null : 250,
       decoration: BoxDecoration(
-        color: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+        color: isDark
+            ? NeumorphicColors.darkSurface
+            : NeumorphicColors.lightSurface,
         border: isDrawer
             ? null
             : Border(
                 right: BorderSide(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.08),
                 ),
               ),
       ),
@@ -1601,9 +1818,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 children: [
                   const SizedBox(height: 20),
                   // Gene - Nov, 22, 2026: Dynamic DB-driven sidebar header & universal entity labels
-                  _buildSidebarSectionHeader('${business.venueLabel.toUpperCase()} WORKSPACE', isDark),
+                  _buildSidebarSectionHeader(
+                    '${business.venueLabel.toUpperCase()} WORKSPACE',
+                    isDark,
+                  ),
                   const SizedBox(height: 6),
-          /*
+                  /*
           // Gene - Nov, 04, 2026: Previous sidebar navigation items without Live Reception Queue
           _buildSidebarItem(0, 'Dashboard Overview', Icons.dashboard_rounded, accent, isDark, isDrawer: isDrawer),
           _buildSidebarItem(1, 'Appointments Calendar', Icons.calendar_month_rounded, accent, isDark, isDrawer: isDrawer),
@@ -1617,7 +1837,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           _buildSidebarItem(5, 'Template & Settings', Icons.tune_rounded, accent, isDark, isDrawer: isDrawer),
           */
 
-          /*
+                  /*
           // Gene - Nov, 05, 2026: Added Live Reception Queue item to sidebar navigation
           _buildSidebarItem(0, 'Dashboard Overview', Icons.dashboard_rounded, accent, isDark, isDrawer: isDrawer),
           _buildSidebarItem(1, 'Live Reception Queue', Icons.people_alt_outlined, accent, isDark, isDrawer: isDrawer),
@@ -1632,27 +1852,91 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           _buildSidebarItem(6, 'Template & Settings', Icons.tune_rounded, accent, isDark, isDrawer: isDrawer),
           */
 
-          // Gene - Nov, 22, 2026: Industry-universal sidebar labels driven by business ui_config
-          _buildSidebarItem(0, 'Dashboard Overview', Icons.dashboard_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          _buildSidebarItem(1, 'Live Reception Queue', Icons.people_alt_outlined, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          _buildSidebarItem(2, '${business.bookingLabel}s Calendar', Icons.calendar_month_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          _buildSidebarItem(3, '${business.clientLabel}s (CRM)', Icons.assignment_ind_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          _buildSidebarItem(4, 'Services & Pricing', Icons.medical_services_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          _buildSidebarItem(5, 'Team & Specialists', Icons.people_alt_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          if (!isStaffRole) ...[
-            _buildSidebarItem(6, 'Payments & Invoices', Icons.receipt_long_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
+                  // Gene - Nov, 22, 2026: Industry-universal sidebar labels driven by business ui_config
+                  _buildSidebarItem(
+                    0,
+                    'Dashboard Overview',
+                    Icons.dashboard_rounded,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  _buildSidebarItem(
+                    1,
+                    'Live Reception Queue',
+                    Icons.people_alt_outlined,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  _buildSidebarItem(
+                    2,
+                    '${business.bookingLabel}s Calendar',
+                    Icons.calendar_month_rounded,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  _buildSidebarItem(
+                    3,
+                    '${business.clientLabel}s (CRM)',
+                    Icons.assignment_ind_rounded,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  _buildSidebarItem(
+                    4,
+                    'Services & Pricing',
+                    Icons.medical_services_rounded,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  _buildSidebarItem(
+                    5,
+                    'Team & Specialists',
+                    Icons.people_alt_rounded,
+                    accent,
+                    isDark,
+                    isDrawer: isDrawer,
+                    activeIndex: activeIndex,
+                  ),
+                  if (!isStaffRole) ...[
+                    _buildSidebarItem(
+                      6,
+                      'Payments & Invoices',
+                      Icons.receipt_long_rounded,
+                      accent,
+                      isDark,
+                      isDrawer: isDrawer,
+                      activeIndex: activeIndex,
+                    ),
 
-            const SizedBox(height: 24),
-            _buildSidebarSectionHeader('TEMPLATE & ENGINE', isDark),
-            const SizedBox(height: 6),
-            _buildSidebarItem(7, 'Template & Settings', Icons.tune_rounded, accent, isDark, isDrawer: isDrawer, activeIndex: activeIndex),
-          ],
+                    const SizedBox(height: 24),
+                    _buildSidebarSectionHeader('TEMPLATE & ENGINE', isDark),
+                    const SizedBox(height: 6),
+                    _buildSidebarItem(
+                      7,
+                      'Template & Settings',
+                      Icons.tune_rounded,
+                      accent,
+                      isDark,
+                      isDrawer: isDrawer,
+                      activeIndex: activeIndex,
+                    ),
+                  ],
 
-          // Gene - Nov, 03, 2026: Added Session & Quick Navigation to Sidebar
-          const SizedBox(height: 20),
-          _buildSidebarSectionHeader('SESSION', isDark),
-          const SizedBox(height: 6),
-          /*
+                  // Gene - Nov, 03, 2026: Added Session & Quick Navigation to Sidebar
+                  const SizedBox(height: 20),
+                  _buildSidebarSectionHeader('SESSION', isDark),
+                  const SizedBox(height: 6),
+                  /*
           // Gene - Nov, 03, 2026: Previous unconstrained Row text causing overflow in narrow sidebar/drawer
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -1712,88 +1996,107 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
             ),
           ),
           */
-          // Gene - Nov, 04, 2026: Wrapped Client App View and Sign Out in Expanded with ellipsis for responsive sidebar & drawer layout
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            // Gene - Nov, 14, 2026: Enforce >= 48dp touch targets, Semantics, and WCAG AA errorFor token on session sidebar items
-            child: Semantics(
-              button: true,
-              label: 'Client App View',
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => context.go('/'),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.phone_android_rounded,
-                          size: 18,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Client App View',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white70 : Colors.black87,
+                  // Gene - Nov, 04, 2026: Wrapped Client App View and Sign Out in Expanded with ellipsis for responsive sidebar & drawer layout
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 3,
+                    ),
+                    // Gene - Nov, 14, 2026: Enforce >= 48dp touch targets, Semantics, and WCAG AA errorFor token on session sidebar items
+                    child: Semantics(
+                      button: true,
+                      label: 'Client App View',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => context.go('/'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
                             ),
-                            overflow: TextOverflow.ellipsis,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.phone_android_rounded,
+                                  size: 18,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextSecondary
+                                      : NeumorphicColors.lightTextSecondary,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Client App View',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black87,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-            child: Semantics(
-              button: true,
-              label: 'Sign Out',
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    ref.read(authProvider.notifier).signOut();
-                    context.go('/login?redirect=/admin');
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      children: [
-                        Icon(Icons.logout_rounded, size: 18, color: NeumorphicColors.errorFor(isDark)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Sign Out',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: NeumorphicColors.errorFor(isDark),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 3,
+                    ),
+                    child: Semantics(
+                      button: true,
+                      label: 'Sign Out',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            ref.read(authProvider.notifier).signOut();
+                            context.go('/login?redirect=/admin');
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
                             ),
-                            overflow: TextOverflow.ellipsis,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.logout_rounded,
+                                  size: 18,
+                                  color: NeumorphicColors.errorFor(isDark),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Sign Out',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: NeumorphicColors.errorFor(isDark),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-
                 ],
               ),
             ),
@@ -1804,7 +2107,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.04)
+                  : Colors.black.withValues(alpha: 0.03),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: accent.withValues(alpha: 0.2)),
             ),
@@ -1829,21 +2134,29 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     const Expanded(
                       child: Text(
                         'Supabase Cloud',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
+                // Gene - December, 2, 2026: Removed hardcoded Supabase project reference; display live connection status dynamically (#14)
                 Text(
-                  'Project: xjivgzyfewvdhiceaned',
+                  SupabaseService.client != null
+                      ? 'Live Cloud Connected'
+                      : 'Offline Demo Mode',
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 10,
                     // color: isDark ? Colors.white54 : Colors.black54,
                     // Gene - Nov, 14, 2026: Upgrade project ID label to WCAG AA secondary text tokens (>= 4.5:1 on tinted card)
-                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                 ),
               ],
@@ -1865,7 +2178,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
           // color: isDark ? Colors.white38 : Colors.black38,
-          color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+          color: isDark
+              ? NeumorphicColors.darkTextMuted
+              : NeumorphicColors.lightTextMuted,
         ),
       ),
     );
@@ -1917,9 +2232,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: isSelected ? accent.withValues(alpha: 0.15) : Colors.transparent,
+                color: isSelected
+                    ? accent.withValues(alpha: 0.15)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
-                border: isSelected ? Border.all(color: accent.withValues(alpha: 0.4), width: 1.2) : null,
+                border: isSelected
+                    ? Border.all(
+                        color: accent.withValues(alpha: 0.4),
+                        width: 1.2,
+                      )
+                    : null,
               ),
               child: Row(
                 children: [
@@ -1928,7 +2250,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     size: 18,
                     color: isSelected
                         ? accent
-                        : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                        : (isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1936,8 +2260,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       title,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? accent
+                            : (isDark ? Colors.white : Colors.black87),
                       ),
                     ),
                   ),
@@ -1945,7 +2273,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                 ],
               ),
@@ -1957,7 +2288,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   }
 
   // Gene - Nov, 04, 2026: Admin zero-state welcome screen when no businesses are registered
-  Widget _buildZeroStateScreen(BuildContext context, bool isDark, Color accent) {
+  Widget _buildZeroStateScreen(
+    BuildContext context,
+    bool isDark,
+    Color accent,
+  ) {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -1987,7 +2322,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -1997,13 +2334,18 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.5,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
                   NeumorphicButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 14,
+                    ),
                     onPressed: () {
                       showDialog<String>(
                         context: context,
@@ -2017,7 +2359,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_business_rounded, color: accent, size: 20),
+                        Icon(
+                          Icons.add_business_rounded,
+                          color: accent,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Register Your Business',
@@ -2056,7 +2402,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     isCircle: true,
                     width: 76,
                     height: 76,
-                    child: Icon(Icons.admin_panel_settings_rounded, size: 40, color: accent),
+                    child: Icon(
+                      Icons.admin_panel_settings_rounded,
+                      size: 40,
+                      color: accent,
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -2064,7 +2414,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2073,7 +2425,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -2082,10 +2436,15 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       backgroundColor: accent,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     icon: const Icon(Icons.lock_open_rounded),
-                    label: const Text('Sign In to Practice Portal', style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text(
+                      'Sign In to Practice Portal',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     onPressed: () => context.go('/login?redirect=/admin'),
                   ),
                   /*
@@ -2108,7 +2467,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       icon: const Icon(Icons.flash_on_rounded),
                       label: const Text('Quick Sign In as Demo Admin'),
@@ -2119,7 +2480,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     const SizedBox(height: 12),
                   ],
                   TextButton.icon(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     icon: const Icon(Icons.arrow_back, size: 16),
                     label: const Text('Return to Client Booking Portal'),
                     onPressed: () => context.go('/'),
@@ -2134,7 +2497,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   }
 
   // Gene - Nov, 05, 2026: Role Access Gate for authenticated clients attempting to access practice admin portal (CWE-285)
-  Widget _buildUnauthorizedRoleGate(BuildContext context, bool isDark, Color accent) {
+  Widget _buildUnauthorizedRoleGate(
+    BuildContext context,
+    bool isDark,
+    Color accent,
+  ) {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -2152,7 +2519,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     width: 76,
                     height: 76,
                     // child: Icon(Icons.shield_outlined, size: 40, color: Colors.amber.shade700),
-                    child: Icon(Icons.shield_outlined, size: 40, color: NeumorphicColors.warningFor(isDark)),
+                    child: Icon(
+                      Icons.shield_outlined,
+                      size: 40,
+                      color: NeumorphicColors.warningFor(isDark),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -2160,7 +2531,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2172,7 +2545,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -2181,17 +2556,24 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       backgroundColor: accent,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     icon: const Icon(Icons.arrow_back),
-                    label: const Text('Return to Client Portal', style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text(
+                      'Return to Client Portal',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     onPressed: () => context.go('/'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     icon: const Icon(Icons.switch_account_rounded),
                     label: const Text('Sign In with Business Account'),

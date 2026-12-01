@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Booking management repository and Riverpod providers
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/booking.dart';
 import 'supabase_service.dart';
 // Gene - Nov 07, 2026: Added auth_service and demo_data imports for user-scoped clientBookingsProvider filtering
@@ -10,7 +11,10 @@ import '../core/constants/supabase_config.dart';
 // Gene - Nov 07, 2026: Added notification_item and notification_service imports for real-time lifecycle notifications
 import '../models/notification_item.dart';
 import 'notification_service.dart';
+
 // Gene - Nov 07, 2026: Added AppErrorLogger, Business, BusinessStaff, and SlotCalculator imports for date-windowed queries and server-side RPC slot calculation
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../core/utils/app_error_logger.dart';
 import '../models/business.dart';
 import '../models/business_staff.dart';
@@ -42,11 +46,11 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
 
   // Gene - Nov, 22, 2026: Start with empty list in live Supabase mode so mock bookings never flash or linger
   BookingNotifier([this._ref])
-      : super(
-          SupabaseService.client != null
-              ? const []
-              : List.from(SupabaseService.mockBookings),
-        ) {
+    : super(
+        SupabaseService.client != null
+            ? const []
+            : List.from(SupabaseService.mockBookings),
+      ) {
     loadBookings();
   }
 
@@ -145,7 +149,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         final data = await query
             .order('created_at', ascending: false)
             .range(offset, offset + limit - 1);
-        final list = (data as List).map((row) => Booking.fromJson(row)).toList();
+        final list = (data as List)
+            .map((row) => Booking.fromJson(row))
+            .toList();
         // Gene - Nov, 22, 2026: Always assign live list (including empty) so stale mock items never persist
         // if (list.isNotEmpty) {
         //   state = list;
@@ -163,12 +169,23 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
 
   // Gene - Nov 07, 2026: Privacy-safe server-side slot calculation via `get_available_slots` RPC with deterministic local fallback
+  /*
   Future<List<TimeSlot>> fetchAvailableSlots({
     required Business business,
     required DateTime date,
     int? customDurationMinutes,
     String? filterStaffId,
     BusinessStaff? staffMember,
+  }) async {
+  */
+  // Gene - December, 2, 2026: Added optional excludeBookingId for conflict-free rescheduling and pass trustServerTimezone: true to SlotCalculator.fromRpcResponse (#16, #30)
+  Future<List<TimeSlot>> fetchAvailableSlots({
+    required Business business,
+    required DateTime date,
+    int? customDurationMinutes,
+    String? filterStaffId,
+    BusinessStaff? staffMember,
+    String? excludeBookingId,
   }) async {
     final client = SupabaseService.client;
     if (client != null) {
@@ -182,14 +199,21 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
             'p_date': dateStr,
             'p_duration_minutes': customDurationMinutes,
             'p_staff_id': filterStaffId,
+            if (excludeBookingId != null && excludeBookingId.isNotEmpty)
+              'p_exclude_booking_id': excludeBookingId,
           },
         );
         // Gene - Nov, 22, 2026: Trust live RPC result even when empty (e.g., closed day / outside notice window)
-        // if (rpcData is List && rpcData.isNotEmpty) {
+        // if (rpcData is List) {
         //   return SlotCalculator.fromRpcResponse(rpcData, staffMember: staffMember);
         // }
+        // Gene - December, 2, 2026: Trust server IANA timezone availability on live RPC responses (#16)
         if (rpcData is List) {
-          return SlotCalculator.fromRpcResponse(rpcData, staffMember: staffMember);
+          return SlotCalculator.fromRpcResponse(
+            rpcData,
+            staffMember: staffMember,
+            trustServerTimezone: true,
+          );
         }
       } catch (e, st) {
         AppErrorLogger.report(
@@ -264,7 +288,34 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   */
 
   // Gene - Nov, 04, 2026: Updated createBooking to preserve confirmed status without hold timer for pay_at_venue services
-  Future<Booking> createBooking(Booking booking) async {
+  RealtimeChannel? _bookingsChannel;
+
+  // Gene - December, 2, 2026: Live Supabase Realtime subscription on bookings table for multi-device reception & client sync
+  void subscribeToRealtime() {
+    final client = SupabaseService.client;
+    if (client == null) return;
+    _bookingsChannel?.unsubscribe();
+    _bookingsChannel = client
+        .channel('public:bookings:live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'bookings',
+          callback: (_) => loadBookings(),
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    _bookingsChannel?.unsubscribe();
+    super.dispose();
+  }
+
+  Future<Booking> createBooking(
+    Booking booking, {
+    bool preserveDirectStatus = false,
+  }) async {
     /*
     final isConfirmed = booking.status == 'confirmed';
     final holdExpiresAt = isConfirmed ? null : (booking.holdExpiresAt ?? DateTime.now().add(const Duration(minutes: 15)));
@@ -277,14 +328,22 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       amountPaid: booking.amountPaid,
     );
     */
-    // Gene - Nov 07, 2026: Preserve 'confirmed' and 'checked_in' statuses (including reception walk-ins) without hold timer
-    final isDirectStatus = booking.status == 'confirmed' || booking.status == 'checked_in';
-    final holdExpiresAt = isDirectStatus ? null : (booking.holdExpiresAt ?? DateTime.now().add(const Duration(minutes: 15)));
+    // Gene - December, 2, 2026: Preserve 'pending' for pay_at_venue + requires_approval when preserveDirectStatus is true (fixes #19)
+    final isDirectStatus =
+        booking.status == 'confirmed' ||
+        booking.status == 'checked_in' ||
+        (preserveDirectStatus && booking.status == 'pending');
+    final holdExpiresAt = isDirectStatus
+        ? null
+        : (booking.holdExpiresAt ??
+              DateTime.now().add(const Duration(minutes: 15)));
 
     final bookingToInsert = booking.copyWith(
       status: isDirectStatus ? booking.status : 'awaiting_payment',
       holdExpiresAt: holdExpiresAt,
-      paymentStatus: booking.paymentStatus.isNotEmpty ? booking.paymentStatus : 'unpaid',
+      paymentStatus: booking.paymentStatus.isNotEmpty
+          ? booking.paymentStatus
+          : 'unpaid',
       amountDue: booking.amountDue > 0 ? booking.amountDue : booking.totalPrice,
       amountPaid: booking.amountPaid,
     );
@@ -329,6 +388,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
+        /*
+        // Gene - Nov, 22, 2026: Queried non-existent businesses.currency column causing 100% live PostgrestException 42703
         final res = await client.from('bookings').insert(bookingToInsert.toJson()).select('''
           *,
           businesses (name, currency),
@@ -336,6 +397,19 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           business_staff (name),
           profiles:client_id (full_name)
         ''').single();
+        */
+        // Gene - December, 2, 2026: Select businesses (name, settings) instead of non-existent businesses.currency column (fixes P0 #1)
+        final res = await client
+            .from('bookings')
+            .insert(bookingToInsert.toJson())
+            .select('''
+          *,
+          businesses (name, settings),
+          services (name),
+          business_staff (name),
+          profiles:client_id (full_name)
+        ''')
+            .single();
         final newBooking = Booking.fromJson(res);
         state = [newBooking, ...state];
         return newBooking;
@@ -359,7 +433,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       bookingId: bookingToInsert.id,
       title: bookingToInsert.status == 'checked_in'
           ? 'Walk-In Checked In'
-          : (bookingToInsert.status == 'confirmed' ? 'Booking Confirmed' : 'Booking Request Submitted'),
+          : (bookingToInsert.status == 'confirmed'
+                ? 'Booking Confirmed'
+                : 'Booking Request Submitted'),
       body:
           '${bookingToInsert.serviceName ?? 'Booking'} at $venueName (${bookingToInsert.formattedSchedule}).',
       type: 'booking_${bookingToInsert.status}',
@@ -368,7 +444,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       userId: DemoData.adminOwnerId,
       businessId: bookingToInsert.businessId,
       bookingId: bookingToInsert.id,
-      title: bookingToInsert.status == 'checked_in' ? 'New Walk-In Checked In' : 'New Booking Received',
+      title: bookingToInsert.status == 'checked_in'
+          ? 'New Walk-In Checked In'
+          : 'New Booking Received',
       body:
           '${bookingToInsert.clientName ?? 'Client'} booked ${bookingToInsert.serviceName ?? 'Service'} (${bookingToInsert.formattedSchedule}).',
       type: 'booking_${bookingToInsert.status}',
@@ -471,17 +549,28 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': bookingStatus,
-          'payment_status': paymentStatus,
-          'amount_paid': amountPaid,
-          'amount_due': amountDue,
-          'hold_expires_at': null,
-          'payment_method': ?paymentMethod,
-          'payment_reference': ?paymentReference,
-          'payment_sender': ?paymentSender,
-        }).eq('id', bookingId);
-      } catch (_) {}
+        await client
+            .from('bookings')
+            .update({
+              'status': bookingStatus,
+              'payment_status': paymentStatus,
+              'amount_paid': amountPaid,
+              'amount_due': amountDue,
+              'hold_expires_at': null,
+              'payment_method': ?paymentMethod,
+              'payment_reference': ?paymentReference,
+              'payment_sender': ?paymentSender,
+            })
+            .eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'updateBookingPayment',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
     }
 
     state = state.map((b) {
@@ -491,7 +580,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           paymentStatus: paymentStatus,
           amountPaid: amountPaid,
           amountDue: amountDue,
-          holdExpiresAt: null,
+          clearHoldExpiresAt: true,
           paymentMethod: paymentMethod,
           paymentReference: paymentReference,
           paymentSender: paymentSender,
@@ -654,8 +743,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           'reschedule_client_booking',
           params: {
             'p_booking_id': bookingId,
-            'p_new_start_time': newStartTime?.toIso8601String(),
-            'p_new_end_time': newEndTime?.toIso8601String(),
+            'p_new_start_time': newStartTime?.toUtc().toIso8601String(),
+            'p_new_end_time': newEndTime?.toUtc().toIso8601String(),
             'p_new_date_from': fmtDate(newDateFrom),
             'p_new_date_to': fmtDate(newDateTo),
           },
@@ -711,13 +800,24 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     }).toList();
   }
 
-  // Gene - Nov, 05, 2026: Robust updateBookingStatus preserving payment, hold, and financial states via copyWith
+  // Gene - December, 2, 2026: Propagate live DB errors on updateBookingStatus instead of mutating local UI falsely
   Future<void> updateBookingStatus(String bookingId, String newStatus) async {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({'status': newStatus}).eq('id', bookingId);
-      } catch (_) {}
+        await client
+            .from('bookings')
+            .update({'status': newStatus})
+            .eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'updateBookingStatus',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
     }
 
     state = state.map((b) {
@@ -728,7 +828,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           userId: updated.clientId,
           businessId: updated.businessId,
           bookingId: updated.id,
-          title: 'Booking Status: ${newStatus.replaceAll('_', ' ').toUpperCase()}',
+          title:
+              'Booking Status: ${newStatus.replaceAll('_', ' ').toUpperCase()}',
           // Gene - Nov, 22, 2026: Replaced hardcoded 'Clinic' fallback with industry-neutral 'BookIt Business'
           // body: 'Your ${updated.serviceName ?? 'appointment'} at ${updated.businessName ?? 'Clinic'} was updated to ${newStatus.replaceAll('_', ' ')}.',
           body:
@@ -741,25 +842,36 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     }).toList();
   }
 
-  // Gene - Nov, 05, 2026: Enhanced cancelBooking with automatic refund status marking and reason persistence
+  // Gene - December, 2, 2026: Propagate live DB errors on cancelBooking and do NOT fabricate paymentStatus='refunded' without an actual refund
   Future<void> cancelBooking(String bookingId, String reason) async {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'cancelled',
-          'cancellation_reason': reason,
-        }).eq('id', bookingId);
-      } catch (_) {}
+        await client
+            .from('bookings')
+            .update({'status': 'cancelled', 'cancellation_reason': reason})
+            .eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'cancelBooking',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
     }
 
     state = state.map((b) {
       if (b.id == bookingId) {
+        final isOfflineMock = client == null;
         final hasPaid = b.amountPaid > 0;
         final updated = b.copyWith(
           status: 'cancelled',
           cancellationReason: reason,
-          paymentStatus: hasPaid ? 'refunded' : b.paymentStatus,
+          paymentStatus: (isOfflineMock && hasPaid)
+              ? 'refunded'
+              : b.paymentStatus,
         );
         // Gene - Nov, 22, 2026: Replaced hardcoded 'Clinic' fallback with industry-neutral wording
         // _emitNotification(
@@ -787,16 +899,28 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
 
   // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
+  // Gene - December, 2, 2026: Serialize checked_in_at in UTC and propagate live DB errors
   Future<void> checkInBooking(String bookingId) async {
     final now = DateTime.now();
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'checked_in',
-          'checked_in_at': now.toIso8601String(),
-        }).eq('id', bookingId);
-      } catch (_) {}
+        await client
+            .from('bookings')
+            .update({
+              'status': 'checked_in',
+              'checked_in_at': now.toUtc().toIso8601String(),
+            })
+            .eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'checkInBooking',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
     }
     state = [
       for (final b in state)
@@ -817,7 +941,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
               businessId: updated.businessId,
               bookingId: updated.id,
               title: 'Checked In at Reception',
-              body: 'You are checked in for ${updated.serviceName ?? 'your visit'} at ${updated.businessName ?? 'BookIt Business'}.',
+              body:
+                  'You are checked in for ${updated.serviceName ?? 'your visit'} at ${updated.businessName ?? 'BookIt Business'}.',
               type: 'booking_checked_in',
             );
             return updated;
@@ -828,16 +953,28 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
 
   // Gene - Nov, 05, 2026: Transition booking from waiting room to in_service
+  // Gene - December, 2, 2026: Serialize in_service_at in UTC and propagate live DB errors
   Future<void> startServiceBooking(String bookingId) async {
     final now = DateTime.now();
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'in_service',
-          'in_service_at': now.toIso8601String(),
-        }).eq('id', bookingId);
-      } catch (_) {}
+        await client
+            .from('bookings')
+            .update({
+              'status': 'in_service',
+              'in_service_at': now.toUtc().toIso8601String(),
+            })
+            .eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'startServiceBooking',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
     }
     state = [
       for (final b in state)
@@ -849,7 +986,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
               businessId: updated.businessId,
               bookingId: updated.id,
               title: 'Your Specialist is Ready',
-              body: '${updated.staffName ?? 'Your provider'} is ready for your ${updated.serviceName ?? 'session'} now.',
+              body:
+                  '${updated.staffName ?? 'Your provider'} is ready for your ${updated.serviceName ?? 'session'} now.',
               type: 'booking_in_service',
             );
             return updated;
@@ -865,10 +1003,13 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'en_route',
-          'en_route_at': now.toIso8601String(),
-        }).eq('id', bookingId);
+        await client
+            .from('bookings')
+            .update({
+              'status': 'en_route',
+              'en_route_at': now.toUtc().toIso8601String(),
+            })
+            .eq('id', bookingId);
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BookingNotifier',
@@ -876,6 +1017,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           error: e,
           stackTrace: st,
         );
+        rethrow;
       }
     }
 
@@ -889,7 +1031,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
               businessId: updated.businessId,
               bookingId: updated.id,
               title: 'Provider On the Way',
-              body: '${updated.staffName ?? 'Your provider'} from ${updated.businessName ?? 'BookIt Business'} is en route to your location.',
+              body:
+                  '${updated.staffName ?? 'Your provider'} from ${updated.businessName ?? 'BookIt Business'} is en route to your location.',
               type: 'booking_en_route',
             );
             return updated;
@@ -904,10 +1047,13 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'arrived',
-          'arrived_at': now.toIso8601String(),
-        }).eq('id', bookingId);
+        await client
+            .from('bookings')
+            .update({
+              'status': 'arrived',
+              'arrived_at': now.toUtc().toIso8601String(),
+            })
+            .eq('id', bookingId);
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BookingNotifier',
@@ -915,6 +1061,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           error: e,
           stackTrace: st,
         );
+        rethrow;
       }
     }
 
@@ -928,7 +1075,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
               businessId: updated.businessId,
               bookingId: updated.id,
               title: 'Provider Has Arrived',
-              body: '${updated.staffName ?? 'Your provider'} has arrived. Verify their ID before sharing Arrival PIN.',
+              body:
+                  '${updated.staffName ?? 'Your provider'} has arrived. Verify their ID before sharing Arrival PIN.',
               type: 'booking_arrived',
             );
             return updated;
@@ -949,12 +1097,16 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final target = state[idx];
 
     final expectedPin = target.arrivalPin?.trim();
-    if (expectedPin != null && expectedPin.isNotEmpty && enteredPin.trim() != expectedPin) {
+    if (expectedPin != null &&
+        expectedPin.isNotEmpty &&
+        enteredPin.trim() != expectedPin) {
       return false;
     }
 
     final now = DateTime.now();
-    final nextSafetyStatus = markSafeCheckIn ? 'checked_in_safe' : target.safetyStatus;
+    final nextSafetyStatus = markSafeCheckIn
+        ? 'checked_in_safe'
+        : target.safetyStatus;
     final mergedPhotos = <String, dynamic>{
       ...target.inspectionPhotos,
       ...?beforePhotos,
@@ -963,12 +1115,15 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'in_service',
-          'in_service_at': now.toIso8601String(),
-          'safety_status': nextSafetyStatus,
-          'inspection_photos': mergedPhotos,
-        }).eq('id', bookingId);
+        await client
+            .from('bookings')
+            .update({
+              'status': 'in_service',
+              'in_service_at': now.toIso8601String(),
+              'safety_status': nextSafetyStatus,
+              'inspection_photos': mergedPhotos,
+            })
+            .eq('id', bookingId);
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BookingNotifier',
@@ -996,7 +1151,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       businessId: updated.businessId,
       bookingId: updated.id,
       title: 'Home Service Started',
-      body: '${updated.staffName ?? 'Your provider'} verified the Arrival PIN and started ${updated.serviceName ?? 'your service'}.',
+      body:
+          '${updated.staffName ?? 'Your provider'} verified the Arrival PIN and started ${updated.serviceName ?? 'your service'}.',
       type: 'booking_in_service',
     );
     return true;
@@ -1018,12 +1174,15 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('bookings').update({
-          'status': 'completed',
-          'checked_out_at': now.toIso8601String(),
-          'safety_status': 'checked_out_safe',
-          'inspection_photos': mergedPhotos,
-        }).eq('id', bookingId);
+        await client
+            .from('bookings')
+            .update({
+              'status': 'completed',
+              'checked_out_at': now.toIso8601String(),
+              'safety_status': 'checked_out_safe',
+              'inspection_photos': mergedPhotos,
+            })
+            .eq('id', bookingId);
       } catch (e, st) {
         AppErrorLogger.report(
           service: 'BookingNotifier',
@@ -1051,7 +1210,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       businessId: updated.businessId,
       bookingId: updated.id,
       title: 'Service Completed Safely',
-      body: 'Thank you for booking ${updated.serviceName ?? 'with us'} at ${updated.businessName ?? 'BookIt Business'}.',
+      body:
+          'Thank you for booking ${updated.serviceName ?? 'with us'} at ${updated.businessName ?? 'BookIt Business'}.',
       type: 'booking_completed',
     );
   }
@@ -1091,20 +1251,26 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
 
     final service = target.serviceId != null
         ? SupabaseService.mockServices.cast<ServiceItem?>().firstWhere(
-              (s) => s?.id == target.serviceId,
-              orElse: () => null,
-            )
+            (s) => s?.id == target.serviceId,
+            orElse: () => null,
+          )
         : null;
 
     final double total = target.totalPrice;
     final double paidAmount = approve
-        ? (service != null ? service.calculateDepositAmount(totalOverride: total) : total)
+        ? (service != null
+              ? service.calculateDepositAmount(totalOverride: total)
+              : total)
         : 0.0;
     final double remainingDue = approve
-        ? double.parse((total - paidAmount).clamp(0.0, double.infinity).toStringAsFixed(2))
+        ? double.parse(
+            (total - paidAmount).clamp(0.0, double.infinity).toStringAsFixed(2),
+          )
         : total;
     final String newPaymentStatus = approve
-        ? (paidAmount <= 0 ? 'unpaid' : (remainingDue <= 0 ? 'paid_in_full' : 'deposit_paid'))
+        ? (paidAmount <= 0
+              ? 'unpaid'
+              : (remainingDue <= 0 ? 'paid_in_full' : 'deposit_paid'))
         : 'unpaid';
     final String newBookingStatus = approve ? 'confirmed' : 'awaiting_payment';
 
@@ -1113,7 +1279,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       paymentStatus: newPaymentStatus,
       amountPaid: paidAmount,
       amountDue: remainingDue,
-      adminNotes: (note != null && note.trim().isNotEmpty) ? note.trim() : target.adminNotes,
+      adminNotes: (note != null && note.trim().isNotEmpty)
+          ? note.trim()
+          : target.adminNotes,
     );
 
     state = [
@@ -1121,7 +1289,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         if (b.id == bookingId) updated else b,
     ];
 
-    final mockIdx = SupabaseService.mockBookings.indexWhere((b) => b.id == bookingId);
+    final mockIdx = SupabaseService.mockBookings.indexWhere(
+      (b) => b.id == bookingId,
+    );
     if (mockIdx != -1) {
       SupabaseService.mockBookings[mockIdx] = updated;
     }
@@ -1155,7 +1325,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       userId: updated.clientId,
       businessId: updated.businessId,
       bookingId: updated.id,
-      title: approve ? 'Payment Verified & Confirmed' : 'Payment Reference Rejected',
+      title: approve
+          ? 'Payment Verified & Confirmed'
+          : 'Payment Reference Rejected',
       body: approve
           ? 'Your transfer for ${updated.businessName ?? 'your booking'} has been verified and confirmed.'
           : 'Your payment reference could not be verified. Please contact ${updated.businessName ?? 'the provider'} or resubmit.',
@@ -1209,7 +1381,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         businessId: updated.businessId,
         bookingId: updated.id,
         title: 'URGENT: Safety SOS Triggered',
-        body: 'SOS triggered by $reporterRole for booking #${updated.formattedId}. ${notes ?? ''}'.trim(),
+        body:
+            'SOS triggered by $reporterRole for booking #${updated.formattedId}. ${notes ?? ''}'
+                .trim(),
         type: 'safety_sos',
       );
       _emitNotification(
@@ -1217,10 +1391,84 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         businessId: updated.businessId,
         bookingId: updated.id,
         title: 'Safety SOS Logged',
-        body: 'Emergency dispatch alert sent for booking #${updated.formattedId}.',
+        body:
+            'Emergency dispatch alert sent for booking #${updated.formattedId}.',
         type: 'safety_sos',
       );
     }
+  }
+
+  // Gene - December, 2, 2026: Collect front-desk POS balance atomically (updates booking AND writes a payments ledger entry — fixes #29)
+  Future<void> collectPosBalance({
+    required Booking booking,
+    double? amount,
+    String method = 'cash',
+  }) async {
+    final collect = (amount ?? booking.amountDue)
+        .clamp(0.0, booking.amountDue)
+        .toDouble();
+    if (collect <= 0) return;
+
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.rpc(
+          'record_pos_balance_collection',
+          params: {
+            'p_booking_id': booking.id,
+            'p_amount': collect,
+            'p_method': method,
+          },
+        );
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'collectPosBalance',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    } else {
+      SupabaseService.mockPayments.insert(
+        0,
+        Payment(
+          id: 'pay-pos-${DateTime.now().millisecondsSinceEpoch}',
+          bookingId: booking.id,
+          businessId: booking.businessId,
+          clientId: booking.clientId,
+          grossAmount: collect,
+          applicationFeeAmount: 0.0,
+          stripeFeeAmount: 0.0,
+          netAmount: collect,
+          currency: booking.currency,
+          paymentStatus: 'succeeded',
+          paymentMethod: method,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+
+    final newPaid = (booking.amountPaid + collect)
+        .clamp(0.0, booking.totalPrice)
+        .toDouble();
+    final newDue = (booking.totalPrice - newPaid)
+        .clamp(0.0, booking.totalPrice)
+        .toDouble();
+    final newPayStatus = newDue <= 0.009 ? 'paid_in_full' : 'deposit_paid';
+
+    state = [
+      for (final b in state)
+        if (b.id == booking.id)
+          b.copyWith(
+            paymentStatus: newPayStatus,
+            amountPaid: newPaid,
+            amountDue: newDue,
+            clearHoldExpiresAt: true,
+          )
+        else
+          b,
+    ];
   }
 }
 
@@ -1229,9 +1477,21 @@ final bookingsProvider = StateNotifierProvider<BookingNotifier, List<Booking>>((
   return BookingNotifier();
 });
 */
-// Gene - Nov 07, 2026: Pass ref into BookingNotifier to dispatch real-time notifications
-final bookingsProvider = StateNotifierProvider<BookingNotifier, List<Booking>>((ref) {
-  return BookingNotifier(ref);
+// Gene - December, 2, 2026: Watch auth user ID so bookings reload on sign-in, clear on sign-out, and subscribe to Realtime in live mode (#17, #33)
+final bookingsProvider = StateNotifierProvider<BookingNotifier, List<Booking>>((
+  ref,
+) {
+  final userId = ref.watch(authProvider.select((s) => s.user?.id));
+  final notifier = BookingNotifier(ref);
+  if (SupabaseService.client != null) {
+    if (userId != null) {
+      Future.microtask(() {
+        notifier.loadBookings();
+        notifier.subscribeToRealtime();
+      });
+    }
+  }
+  return notifier;
 });
 
 // Gene - Nov, 05, 2026: Provider alias for backwards compatibility
@@ -1283,15 +1543,18 @@ final clientBookingsProvider = Provider<List<Booking>>((ref) {
 
   if (user == null) {
     return all
-        .where((b) =>
-            b.clientId == DemoData.clientUserId ||
-            b.clientId.startsWith('guest-client-'))
+        .where(
+          (b) =>
+              b.clientId == DemoData.clientUserId ||
+              b.clientId.startsWith('guest-client-'),
+        )
         .toList();
   }
 
   final userBookings = all
-      .where((b) =>
-          b.clientId == user.id || b.clientId.startsWith('guest-client-'))
+      .where(
+        (b) => b.clientId == user.id || b.clientId.startsWith('guest-client-'),
+      )
       .toList();
 
   if (userBookings.isNotEmpty || !user.isBusinessOwner) {
@@ -1310,35 +1573,43 @@ typedef AvailableSlotsQuery = ({
   BusinessStaff? staffMember,
 });
 
-final availableSlotsProvider =
-    FutureProvider.autoDispose.family<List<TimeSlot>, AvailableSlotsQuery>(
-  (ref, query) async {
-    return ref.read(bookingsProvider.notifier).fetchAvailableSlots(
-          business: query.business,
-          date: query.date,
-          customDurationMinutes: query.customDurationMinutes,
-          filterStaffId: query.filterStaffId,
-          staffMember: query.staffMember,
-        );
-  },
-);
+final availableSlotsProvider = FutureProvider.autoDispose
+    .family<List<TimeSlot>, AvailableSlotsQuery>((ref, query) async {
+      return ref
+          .read(bookingsProvider.notifier)
+          .fetchAvailableSlots(
+            business: query.business,
+            date: query.date,
+            customDurationMinutes: query.customDurationMinutes,
+            filterStaffId: query.filterStaffId,
+            staffMember: query.staffMember,
+          );
+    });
 
-final adminBookingsProvider = Provider.family<List<Booking>, String>((ref, businessId) {
+final adminBookingsProvider = Provider.family<List<Booking>, String>((
+  ref,
+  businessId,
+) {
   final all = ref.watch(bookingsProvider);
   return all.where((b) => b.businessId == businessId).toList();
 });
 
 // Gene - Nov 07, 2026: Date-windowed bookings provider scoping agenda/calendar views to [from, to]
-typedef DateWindowBookingFilter = ({String businessId, DateTime from, DateTime to});
+typedef DateWindowBookingFilter = ({
+  String businessId,
+  DateTime from,
+  DateTime to,
+});
 
 final dateWindowedBookingsProvider =
     Provider.family<List<Booking>, DateWindowBookingFilter>((ref, filter) {
-  final all = ref.watch(bookingsProvider);
-  return all.where((b) {
-    if (b.businessId != filter.businessId) return false;
-    final effectiveStart = b.startTime ?? b.dateFrom;
-    final effectiveEnd = b.endTime ?? b.dateTo ?? effectiveStart;
-    if (effectiveStart == null || effectiveEnd == null) return false;
-    return !effectiveStart.isAfter(filter.to) && !effectiveEnd.isBefore(filter.from);
-  }).toList();
-});
+      final all = ref.watch(bookingsProvider);
+      return all.where((b) {
+        if (b.businessId != filter.businessId) return false;
+        final effectiveStart = b.startTime ?? b.dateFrom;
+        final effectiveEnd = b.endTime ?? b.dateTo ?? effectiveStart;
+        if (effectiveStart == null || effectiveEnd == null) return false;
+        return !effectiveStart.isAfter(filter.to) &&
+            !effectiveEnd.isBefore(filter.from);
+      }).toList();
+    });

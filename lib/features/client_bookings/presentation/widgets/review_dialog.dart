@@ -1,6 +1,8 @@
 // Gene - Nov, 05, 2026: Tactile Neumorphic Review Submission Dialog with interactive 5-star rating and live business score updates
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly review submission error notifications
 import '../../../../core/utils/app_error_formatter.dart';
@@ -22,10 +24,12 @@ class ReviewSubmissionDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<ReviewSubmissionDialog> createState() => _ReviewSubmissionDialogState();
+  ConsumerState<ReviewSubmissionDialog> createState() =>
+      _ReviewSubmissionDialogState();
 }
 
-class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog> {
+class _ReviewSubmissionDialogState
+    extends ConsumerState<ReviewSubmissionDialog> {
   int _selectedRating = 5;
   final _commentController = TextEditingController();
   bool _isSubmitting = false;
@@ -37,10 +41,14 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
   }
 
   void _submitReview() async {
+    if (_isSubmitting) return;
     setState(() => _isSubmitting = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
 
     final review = Review(
-      id: 'rev-${DateTime.now().millisecondsSinceEpoch}',
+      // id: 'rev-${DateTime.now().millisecondsSinceEpoch}',
+      // Gene - December, 2, 2026: Generate RFC 4122 UUID v4 so live PostgreSQL reviews.id UUID insert succeeds (#2)
+      id: const Uuid().v4(),
       businessId: widget.booking.businessId,
       clientId: widget.booking.clientId,
       bookingId: widget.booking.id,
@@ -48,7 +56,9 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
       comment: _commentController.text.trim().isNotEmpty
           ? _commentController.text.trim()
           : 'Great experience and attentive care!',
-      clientName: widget.booking.clientName ?? 'Michael Chen',
+      // clientName: widget.booking.clientName ?? 'Michael Chen',
+      // Gene - December, 2, 2026: Remove hardcoded placeholder reviewer name (#39)
+      clientName: widget.booking.clientName ?? 'Verified Client',
       createdAt: DateTime.now(),
     );
 
@@ -83,9 +93,11 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
-            content: Text('Thank you! Your $_selectedRating-star review for ${widget.booking.businessName} was posted.'),
+            content: Text(
+              'Thank you! Your $_selectedRating-star review for ${widget.booking.businessName} was posted.',
+            ),
             behavior: SnackBarBehavior.floating,
             backgroundColor: NeumorphicColors.success,
           ),
@@ -96,7 +108,9 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppErrorFormatter.format(e, context: AppErrorContext.review)),
+            content: Text(
+              AppErrorFormatter.format(e, context: AppErrorContext.review),
+            ),
             backgroundColor: NeumorphicColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -108,11 +122,18 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return AlertDialog(
-      title: Text('Rate & Review Experience', style: TextStyle(fontWeight: FontWeight.w800, color: textPrimary)),
+      title: Text(
+        'Rate & Review Experience',
+        style: TextStyle(fontWeight: FontWeight.w800, color: textPrimary),
+      ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: Column(
@@ -138,9 +159,13 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Icon(
-                        isFilled ? Icons.star_rounded : Icons.star_outline_rounded,
+                        isFilled
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
                         size: 38,
-                        color: isFilled ? Colors.amber : textSecondary.withValues(alpha: 0.4),
+                        color: isFilled
+                            ? Colors.amber
+                            : textSecondary.withValues(alpha: 0.4),
                       ),
                     ),
                   );
@@ -151,21 +176,37 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
             Center(
               child: Text(
                 _getRatingLabel(_selectedRating),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.amber),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.amber,
+                ),
               ),
             ),
             const SizedBox(height: 18),
 
             // Comment text area
-            Text('Your Comments (Optional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary)),
+            Text(
+              'Your Comments (Optional)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
+            ),
             const SizedBox(height: 6),
             TextField(
               controller: _commentController,
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'Share details of your experience, staff professionalism, cleanliness...',
-                hintStyle: TextStyle(fontSize: 12, color: textSecondary.withValues(alpha: 0.6)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                hintStyle: TextStyle(
+                  fontSize: 12,
+                  color: textSecondary.withValues(alpha: 0.6),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -180,7 +221,9 @@ class _ReviewSubmissionDialogState extends ConsumerState<ReviewSubmissionDialog>
           isPrimary: true,
           isLoading: _isSubmitting,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          onPressed: _submitReview,
+          // onPressed: _submitReview,
+          // Gene - December, 2, 2026: Disable Submit Review button while submission is in flight
+          onPressed: _isSubmitting ? null : _submitReview,
           child: const Text('Submit Review', style: TextStyle(fontSize: 13)),
         ),
       ],

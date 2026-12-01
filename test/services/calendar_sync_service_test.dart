@@ -14,11 +14,14 @@ void main() {
       expect(formatted, equals('20261110T143000Z'));
     });
 
-    test('formatDateCompact formats datetime into RFC 5545 date-only YYYYMMDD', () {
-      final dt = DateTime(2026, 12, 25);
-      final formatted = CalendarSyncService.formatDateCompact(dt);
-      expect(formatted, equals('20261225'));
-    });
+    test(
+      'formatDateCompact formats datetime into RFC 5545 date-only YYYYMMDD',
+      () {
+        final dt = DateTime(2026, 12, 25);
+        final formatted = CalendarSyncService.formatDateCompact(dt);
+        expect(formatted, equals('20261225'));
+      },
+    );
   });
 
   group('CalendarSyncService .ICS File Generation Tests', () {
@@ -88,7 +91,10 @@ void main() {
       expect(ics, contains('VERSION:2.0'));
       expect(ics, contains('PRODID:-//BookIt//Universal Booking Platform//EN'));
       expect(ics, contains('BEGIN:VEVENT'));
-      expect(ics, contains('UID:12345678-abcd-ef01-2345-6789abcdef01@bookit.app'));
+      expect(
+        ics,
+        contains('UID:12345678-abcd-ef01-2345-6789abcdef01@bookit.app'),
+      );
       expect(ics, contains('DTSTART:20261115T100000Z'));
       expect(ics, contains('DTEND:20261115T104500Z'));
       expect(ics, contains('SUMMARY:Comprehensive Exam at Apex Dental Care'));
@@ -114,11 +120,23 @@ void main() {
       expect(url.host, equals('calendar.google.com'));
       expect(url.path, equals('/calendar/render'));
       expect(url.queryParameters['action'], equals('TEMPLATE'));
-      expect(url.queryParameters['text'], equals('Comprehensive Exam at Apex Dental Care'));
-      expect(url.queryParameters['dates'], equals('20261115T100000Z/20261115T104500Z'));
-      expect(url.queryParameters['location'], equals('742 Evergreen Suites, San Francisco'));
+      expect(
+        url.queryParameters['text'],
+        equals('Comprehensive Exam at Apex Dental Care'),
+      );
+      expect(
+        url.queryParameters['dates'],
+        equals('20261115T100000Z/20261115T104500Z'),
+      );
+      expect(
+        url.queryParameters['location'],
+        equals('742 Evergreen Suites, San Francisco'),
+      );
       expect(url.queryParameters['details'], contains('Dr. Alexander Vance'));
-      expect(url.queryParameters['details'], contains('https://bookit.app/my-bookings?reschedule='));
+      expect(
+        url.queryParameters['details'],
+        contains('https://bookit.app/my-bookings?reschedule='),
+      );
     });
 
     test('generateOutlookCalendarUrl creates valid Outlook Web calendar URL with ISO datetime range', () {
@@ -132,8 +150,14 @@ void main() {
       expect(url.scheme, equals('https'));
       expect(url.host, equals('outlook.live.com'));
       expect(url.path, equals('/calendar/0/deeplink/compose'));
-      expect(url.queryParameters['subject'], equals('Comprehensive Exam at Apex Dental Care'));
-      expect(url.queryParameters['location'], equals('742 Evergreen Suites, San Francisco'));
+      expect(
+        url.queryParameters['subject'],
+        equals('Comprehensive Exam at Apex Dental Care'),
+      );
+      expect(
+        url.queryParameters['location'],
+        equals('742 Evergreen Suites, San Francisco'),
+      );
       expect(url.queryParameters['startdt'], contains('2026-11-15T10:00:00'));
       expect(url.queryParameters['enddt'], contains('2026-11-15T10:45:00'));
     });
@@ -164,23 +188,26 @@ void main() {
       expect(reconstructed.reminder2hSent, equals(sent2h));
     });
 
-    test('Booking copyWith correctly preserves or updates reminder timestamps', () {
-      final initial = Booking(
-        id: 'bk-rem-2',
-        businessId: 'biz-1',
-        clientId: 'client-1',
-        bookingModel: 'slot_based',
-        totalPrice: 150.0,
-        createdAt: DateTime.now(),
-      );
+    test(
+      'Booking copyWith correctly preserves or updates reminder timestamps',
+      () {
+        final initial = Booking(
+          id: 'bk-rem-2',
+          businessId: 'biz-1',
+          clientId: 'client-1',
+          bookingModel: 'slot_based',
+          totalPrice: 150.0,
+          createdAt: DateTime.now(),
+        );
 
-      expect(initial.reminder24hSent, isNull);
-      expect(initial.reminder2hSent, isNull);
+        expect(initial.reminder24hSent, isNull);
+        expect(initial.reminder2hSent, isNull);
 
-      final now = DateTime.now();
-      final updated = initial.copyWith(reminder24hSent: now);
-      expect(updated.reminder24hSent, equals(now));
-      expect(updated.reminder2hSent, isNull);
-    });
+        final now = DateTime.now();
+        final updated = initial.copyWith(reminder24hSent: now);
+        expect(updated.reminder24hSent, equals(now));
+        expect(updated.reminder2hSent, isNull);
+      },
+    );
   });
 }

@@ -1,180 +1,243 @@
-// Gene - Nov, 04, 2026: Stripe refund processor updating payments, refunds ledger, and booking amounts
+// Gene - Nov, 04, 2026: Supabase Edge Function processing full & partial Stripe Connect refunds
+// Gene - December, 2, 2026: Fixed cross-tenant IDOR (verify payment.booking_id === booking_id), unconditional JWT auth, idempotency key, remaining refundable balance check, and server-derived created_by
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { stripe, supabaseAdmin, corsHeaders } from '../_shared/stripe.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import { getCorsHeaders, getStripeClient } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const responseCors = getCorsHeaders(req);
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: responseCors });
+  }
 
   try {
-    const { payment_id, booking_id, amount, reason, created_by } = await req.json();
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Missing or invalid Authorization header.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 },
+      );
+    }
+
+    const { payment_id, booking_id, amount, reason = 'requested_by_customer' } = await req.json();
 
     if (!payment_id || !booking_id) {
-      throw new Error('payment_id and booking_id are required');
+      return new Response(
+        JSON.stringify({ error: 'payment_id and booking_id are required.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
     }
 
-    /*
-    // Gene - Nov, 04, 2026: Unauthenticated refund execution without caller token verification
-    */
-    // Gene - Nov, 05, 2026: Authenticate caller and authorize business owner role before processing refund (CWE-306, CWE-862)
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    let authenticatedUserId: string | null = null;
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    );
 
-    if (token) {
-      const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token);
-      if (authErr || !user) {
-        return new Response(JSON.stringify({ error: 'Unauthorized: Invalid authentication token' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: 401,
-        });
-      }
-      authenticatedUserId = user.id;
-    } else {
-      const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-      if (stripeKey && stripeKey !== 'mock') {
-        return new Response(JSON.stringify({ error: 'Unauthorized: Authentication required to process refunds' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: 401,
-        });
-      }
+    const token = authHeader.replace('Bearer ', '').trim();
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Invalid user token.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 },
+      );
     }
 
-    // 1. Fetch payment record
-    const { data: payment, error: pErr } = await supabaseAdmin
+    // Fetch booking + business + payment and verify strict cross-tenant ownership
+    const { data: booking, error: bkErr } = await supabaseAdmin
+      .from('bookings')
+      .select('id, business_id, client_id, total_price, amount_paid, businesses (owner_id, name)')
+      .eq('id', booking_id)
+      .single();
+
+    if (bkErr || !booking) {
+      return new Response(
+        JSON.stringify({ error: 'Booking not found.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 404 },
+      );
+    }
+
+    const { data: callerProfile } = await supabaseAdmin
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    const isPlatformAdmin = callerProfile?.role === 'admin';
+    const isBusinessOwner = booking.businesses?.owner_id === user.id;
+
+    if (!isBusinessOwner && !isPlatformAdmin) {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: Only the business owner or administrator can issue refunds.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 403 },
+      );
+    }
+
+    const { data: payment, error: payError } = await supabaseAdmin
       .from('payments')
       .select('*')
       .eq('id', payment_id)
       .single();
 
-    if (pErr || !payment) throw new Error('Payment record not found');
+    if (payError || !payment) {
+      return new Response(
+        JSON.stringify({ error: 'Payment transaction not found.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 404 },
+      );
+    }
 
-    // 2. Fetch booking record
-    const { data: booking, error: bErr } = await supabaseAdmin
-      .from('bookings')
-      .select('*')
-      .eq('id', booking_id)
-      .single();
+    // Security fix (#6): Strictly bind payment to the verified booking and tenant business (prevents cross-tenant IDOR)
+    if (payment.booking_id !== booking.id || payment.business_id !== booking.business_id) {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: Payment does not belong to the specified booking.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 403 },
+      );
+    }
 
-    if (bErr || !booking) throw new Error('Booking record not found');
+    if (payment.payment_status === 'refunded' || payment.payment_status === 'failed') {
+      return new Response(
+        JSON.stringify({ error: `Cannot refund a payment with status ${payment.payment_status}.` }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
 
-    // Gene - Nov, 05, 2026: Authorize that caller is the business owner or platform administrator
-    if (authenticatedUserId) {
-      const { data: business } = await supabaseAdmin
-        .from('businesses')
-        .select('owner_id')
-        .eq('id', booking.business_id)
-        .single();
+    // Check remaining refundable balance across prior refunds to block double-refund races
+    const { data: priorRefunds, error: refLookupErr } = await supabaseAdmin
+      .from('refunds')
+      .select('amount, status')
+      .eq('payment_id', payment.id)
+      .in('status', ['succeeded', 'pending']);
 
-      const { data: callerProfile } = await supabaseAdmin
-        .from('profiles')
-        .select('role')
-        .eq('id', authenticatedUserId)
-        .single();
+    if (refLookupErr) {
+      return new Response(
+        JSON.stringify({ error: 'Could not verify prior refunds.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+      );
+    }
 
-      const isOwner = business?.owner_id === authenticatedUserId;
-      const isAdmin = callerProfile?.role === 'admin';
+    const alreadyRefunded = (priorRefunds ?? []).reduce((sum, r) => sum + Number(r.amount ?? 0), 0);
+    const grossAmount = Number(payment.gross_amount ?? 0);
+    const remainingRefundable = Number(Math.max(0, grossAmount - alreadyRefunded).toFixed(2));
 
-      if (!isOwner && !isAdmin) {
-        return new Response(JSON.stringify({ error: 'Forbidden: Only the business owner can issue refunds' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: 403,
-        });
+    if (remainingRefundable <= 0) {
+      return new Response(
+        JSON.stringify({ error: 'This payment has already been fully refunded.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
+
+    const requestedAmount = amount !== undefined && amount !== null ? Number(amount) : remainingRefundable;
+    if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > remainingRefundable + 0.001) {
+      return new Response(
+        JSON.stringify({ error: `Refund amount must be between 0.01 and ${remainingRefundable.toFixed(2)}.` }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+
+    const refundAmount = Number(Math.min(remainingRefundable, requestedAmount).toFixed(2));
+    const totalRefundedAfter = Number((alreadyRefunded + refundAmount).toFixed(2));
+    const isFullRefund = totalRefundedAfter >= grossAmount - 0.009;
+    let stripeRefundId: string | null = null;
+
+    if (payment.stripe_payment_intent_id) {
+      const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+      if (!stripeKey) {
+        return new Response(
+          JSON.stringify({ error: 'Stripe secret key is not configured for card refunds.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 503 },
+        );
       }
+
+      const stripe = getStripeClient();
+      const refundAmountCents = Math.round(refundAmount * 100);
+      const idempotencyKey = `refund_${payment.id}_${Math.round(alreadyRefunded * 100)}_${refundAmountCents}`;
+
+      const stripeRefund = await stripe.refunds.create(
+        {
+          payment_intent: payment.stripe_payment_intent_id,
+          amount: refundAmountCents,
+          reason: ['duplicate', 'fraudulent', 'requested_by_customer'].includes(reason)
+            ? reason
+            : 'requested_by_customer',
+          reverse_transfer: true,
+        },
+        { idempotencyKey },
+      );
+      stripeRefundId = stripeRefund.id;
     }
 
-    // 3. Validate refund amount
-    const refundAmount = Number(amount);
-    if (isNaN(refundAmount) || refundAmount <= 0) {
-      throw new Error('Refund amount must be greater than zero');
-    }
-
-    const currentPaid = booking.amount_paid ?? payment.gross_amount;
-    if (refundAmount > currentPaid) {
-      throw new Error('Refund amount cannot exceed amount paid');
-    }
-
-    // 4. Mock fallback or Stripe API call
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    let stripeRefundId = `mock_re_${Date.now()}`;
-    let isMock = false;
-
-    if (!stripeKey || stripeKey === 'mock' || !payment.stripe_payment_intent_id) {
-      isMock = true;
-    } else {
-      const refundParams: any = {
-        payment_intent: payment.stripe_payment_intent_id,
-        amount: Math.round(refundAmount * 100),
-      };
-
-      if (reason === 'duplicate' || reason === 'fraudulent' || reason === 'requested_by_customer') {
-        refundParams.reason = reason;
-      }
-
-      const refundRes = await stripe.refunds.create(refundParams);
-      stripeRefundId = refundRes.id;
-    }
-
-    // 5. Insert into refunds ledger table
-    const { data: refundRecord, error: rErr } = await supabaseAdmin
+    // Record refund using server-verified user.id (never trust client-supplied created_by)
+    const { data: refundRow, error: insRefErr } = await supabaseAdmin
       .from('refunds')
       .insert({
-        payment_id: payment_id,
-        booking_id: booking_id,
+        payment_id: payment.id,
+        booking_id: booking.id,
         stripe_refund_id: stripeRefundId,
         amount: refundAmount,
-        reason: reason || 'Customer requested refund',
+        reason,
         status: 'succeeded',
-        created_by: created_by || null,
+        created_by: user.id,
       })
       .select()
       .single();
 
-    if (rErr) throw new Error(`Failed to create refund record: ${rErr.message}`);
-
-    // 6. Update booking paid and due amounts
-    const newAmountPaid = Math.max(0, Number((currentPaid - refundAmount).toFixed(2)));
-    const newAmountDue = Math.max(0, Number(((booking.total_price || 0) - newAmountPaid).toFixed(2)));
-    const newPaymentStatus = newAmountPaid === 0 ? 'refunded' : 'partially_refunded';
-
-    await supabaseAdmin
-      .from('bookings')
-      .update({
-        amount_paid: newAmountPaid,
-        amount_due: newAmountDue,
-        payment_status: newPaymentStatus,
-      })
-      .eq('id', booking_id);
-
-    // 7. Update payments status if fully refunded
-    if (newAmountPaid === 0) {
-      await supabaseAdmin
-        .from('payments')
-        .update({ payment_status: 'refunded' })
-        .eq('id', payment_id);
+    if (insRefErr) {
+      console.error('[process-refund] Failed to insert refund record:', insRefErr);
+      return new Response(
+        JSON.stringify({ error: 'Failed to record refund ledger entry.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+      );
     }
 
-    // 8. Create in-app audit notification
-    await supabaseAdmin.from('notifications').insert({
-      user_id: booking.client_id,
-      business_id: booking.business_id,
-      booking_id: booking_id,
-      title: 'Refund Processed',
-      body: `A refund of $${refundAmount.toFixed(2)} has been processed for your booking.`,
-      type: 'booking_status',
-    });
+    const newPaymentStatus = isFullRefund ? 'refunded' : 'partially_refunded';
+    const { error: updPayErr } = await supabaseAdmin
+      .from('payments')
+      .update({ payment_status: newPaymentStatus })
+      .eq('id', payment.id);
+
+    if (updPayErr) {
+      console.error('[process-refund] Failed to update payment status:', updPayErr);
+    }
+
+    const updatedPaid = Number(Math.max(0, Number(booking.amount_paid ?? 0) - refundAmount).toFixed(2));
+    const { error: updBkErr } = await supabaseAdmin
+      .from('bookings')
+      .update({
+        payment_status: newPaymentStatus,
+        amount_paid: updatedPaid,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', booking.id);
+
+    if (updBkErr) {
+      console.error('[process-refund] Failed to update booking payment status:', updBkErr);
+    }
+
+    if (booking.client_id) {
+      const currencyCode = (payment.currency || 'USD').toString().toUpperCase();
+      await supabaseAdmin.from('notifications').insert({
+        user_id: booking.client_id,
+        business_id: booking.business_id,
+        booking_id: booking.id,
+        title: isFullRefund ? 'Full Refund Processed' : 'Partial Refund Processed',
+        body: `A refund of ${currencyCode} ${refundAmount.toFixed(2)} was processed for your booking at ${booking.businesses?.name ?? 'your provider'}.`,
+        type: 'refund_processed',
+      });
+    }
 
     return new Response(
       JSON.stringify({
-        success: true,
-        refund: refundRecord,
-        is_mock: isMock,
+        refund_id: refundRow.id,
+        stripe_refund_id: stripeRefundId,
+        amount_refunded: refundAmount,
+        status: newPaymentStatus,
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
     );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 400,
-    });
+  } catch (err) {
+    console.error('[process-refund] Error:', err);
+    return new Response(
+      JSON.stringify({ error: 'Unable to process refund.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+    );
   }
 });

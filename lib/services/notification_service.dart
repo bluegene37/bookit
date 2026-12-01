@@ -1,13 +1,18 @@
 // Gene - Nov, 03, 2026: In-App Notifications service with read/unread state management
 // Gene - Nov, 04, 2026: Supabase notifications table synchronization & realtime updates
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/notification_item.dart';
 import 'supabase_service.dart';
 // Gene - Nov 07, 2026: Added auth_service and demo_data imports for user-scoped notification filtering and markAllAsRead
 import 'auth_service.dart';
 // Gene - Nov, 22, 2026: Added SupabaseConfig import for strict live-vs-demo notification scoping
 import '../core/constants/supabase_config.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../core/constants/demo_data.dart';
+import '../core/utils/app_error_logger.dart';
 
 class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
   /*
@@ -61,12 +66,41 @@ class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
   */
 
   // Gene - Nov, 22, 2026: Start with empty notifications in live mode and always replace state on loadNotifications
+  RealtimeChannel? _realtimeChannel;
+
   NotificationsNotifier()
-      : super(
-          SupabaseService.client != null
-              ? const []
-              : List.from(SupabaseService.mockNotifications),
-        );
+    : super(
+        SupabaseService.client != null
+            ? const []
+            : List.from(SupabaseService.mockNotifications),
+      );
+
+  // Gene - December, 2, 2026: Subscribe to live Supabase Realtime notification inserts/updates per user
+  void subscribeToRealtime(String userId) {
+    final client = SupabaseService.client;
+    if (client == null) return;
+    _realtimeChannel?.unsubscribe();
+    _realtimeChannel = client
+        .channel('public:notifications:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: userId,
+          ),
+          callback: (_) => loadNotifications(userId),
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    _realtimeChannel?.unsubscribe();
+    super.dispose();
+  }
 
   void reloadDemoNotifications() {
     if (!SupabaseConfig.isDemoModeEnabled) return;
@@ -82,17 +116,30 @@ class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
             .select()
             .eq('user_id', userId)
             .order('created_at', ascending: false);
-        state = (data as List).map((r) => NotificationItem.fromJson(r)).toList();
+        state = (data as List)
+            .map((r) => NotificationItem.fromJson(r))
+            .toList();
       } catch (_) {}
     }
   }
 
-  void markAsRead(String id) async {
+  // Gene - December, 2, 2026: Return Future<void> and log live errors on markAsRead
+  Future<void> markAsRead(String id) async {
     final client = SupabaseService.client;
     if (client != null) {
       try {
-        await client.from('notifications').update({'is_read': true}).eq('id', id);
-      } catch (_) {}
+        await client
+            .from('notifications')
+            .update({'is_read': true})
+            .eq('id', id);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'NotificationsNotifier',
+          operation: 'markAsRead',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
 
     state = state.map((n) {
@@ -136,12 +183,23 @@ final unreadNotificationCountProvider = Provider<int>((ref) {
     state = [item, ...state];
   }
 
-  void markAllAsRead({String? userId}) async {
+  // Gene - December, 2, 2026: Return Future<void> and log live errors on markAllAsRead
+  Future<void> markAllAsRead({String? userId}) async {
     final client = SupabaseService.client;
     if (client != null && userId != null) {
       try {
-        await client.from('notifications').update({'is_read': true}).eq('user_id', userId);
-      } catch (_) {}
+        await client
+            .from('notifications')
+            .update({'is_read': true})
+            .eq('user_id', userId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'NotificationsNotifier',
+          operation: 'markAllAsRead',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
 
     for (int i = 0; i < SupabaseService.mockNotifications.length; i++) {
@@ -198,14 +256,18 @@ final userNotificationsProvider = Provider<List<NotificationItem>>((ref) {
 */
 
 // Gene - Nov, 22, 2026: Auto-load live user notifications on auth changes and strictly isolate notifications in live/release mode
-final notificationsProvider = StateNotifierProvider<NotificationsNotifier, List<NotificationItem>>((ref) {
-  final notifier = NotificationsNotifier();
-  final userId = ref.watch(authProvider.select((s) => s.user?.id));
-  if (userId != null && SupabaseService.client != null) {
-    Future.microtask(() => notifier.loadNotifications(userId));
-  }
-  return notifier;
-});
+final notificationsProvider =
+    StateNotifierProvider<NotificationsNotifier, List<NotificationItem>>((ref) {
+      final notifier = NotificationsNotifier();
+      final userId = ref.watch(authProvider.select((s) => s.user?.id));
+      if (userId != null && SupabaseService.client != null) {
+        Future.microtask(() {
+          notifier.loadNotifications(userId);
+          notifier.subscribeToRealtime(userId);
+        });
+      }
+      return notifier;
+    });
 
 final userNotificationsProvider = Provider<List<NotificationItem>>((ref) {
   final items = ref.watch(notificationsProvider);

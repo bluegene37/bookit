@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:bookit/services/location_geocoding_service.dart';
@@ -39,10 +40,14 @@ void main() {
               'postcode': '94108',
               'country': 'United States',
             },
-          }
+          },
         ];
 
-        return http.Response(jsonEncode(sampleJson), 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+          jsonEncode(sampleJson),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       });
 
       final service = LocationGeocodingService(client: mockClient);
@@ -71,7 +76,11 @@ void main() {
           },
         };
 
-        return http.Response(jsonEncode(sampleJson), 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+          jsonEncode(sampleJson),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       });
 
       final service = LocationGeocodingService(client: mockClient);
@@ -83,29 +92,34 @@ void main() {
       expect(result.longitude, equals(-73.9855));
     });
 
-    test('searchAddress caches results to avoid redundant network calls', () async {
-      int requestCount = 0;
-      final mockClient = _MockHttpClient((req) async {
-        requestCount++;
-        return http.Response(
-          jsonEncode([
-            {
-              'lat': '34.0522',
-              'lon': '-118.2437',
-              'display_name': 'Los Angeles, CA',
-              'address': {'city': 'Los Angeles'},
-            }
-          ]),
-          200,
-        );
-      });
+    test(
+      'searchAddress caches results to avoid redundant network calls',
+      () async {
+        int requestCount = 0;
+        final mockClient = _MockHttpClient((req) async {
+          requestCount++;
+          return http.Response(
+            jsonEncode([
+              {
+                'lat': '34.0522',
+                'lon': '-118.2437',
+                'display_name': 'Los Angeles, CA',
+                'address': {'city': 'Los Angeles'},
+              },
+            ]),
+            200,
+          );
+        });
 
-      final service = LocationGeocodingService(client: mockClient);
-      await service.searchAddress('Los Angeles');
-      await service.searchAddress('Los Angeles'); // Second call should hit cache
+        final service = LocationGeocodingService(client: mockClient);
+        await service.searchAddress('Los Angeles');
+        await service.searchAddress(
+          'Los Angeles',
+        ); // Second call should hit cache
 
-      expect(requestCount, equals(1));
-    });
+        expect(requestCount, equals(1));
+      },
+    );
 
     test('Fallback search returns coordinates when network fails', () async {
       final mockClient = _MockHttpClient((req) async {

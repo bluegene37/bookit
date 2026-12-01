@@ -15,7 +15,9 @@ import 'package:bookit/services/platform_config_service.dart';
 import 'package:bookit/core/constants/map_tile_config.dart';
 
 final isDiscoveryMapViewProvider = StateProvider<bool>((ref) => false);
-final selectedDiscoveryBusinessProvider = StateProvider<Business?>((ref) => null);
+final selectedDiscoveryBusinessProvider = StateProvider<Business?>(
+  (ref) => null,
+);
 
 class DiscoveryMapView extends ConsumerStatefulWidget {
   final List<Business> businesses;
@@ -34,6 +36,13 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
   void initState() {
     super.initState();
     _mapController = MapController();
+  }
+
+  // Gene - December, 2, 2026: Dispose MapController on unmount to prevent listener leaks (#36)
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
   }
 
   LatLngBounds _calculateBounds() {
@@ -75,10 +84,7 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
     try {
       final bounds = _calculateBounds();
       _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: bounds,
-          padding: const EdgeInsets.all(50),
-        ),
+        CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(50)),
       );
     } catch (_) {}
   }
@@ -94,7 +100,9 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not detect GPS location. Please check browser permissions.'),
+            content: Text(
+              'Could not detect GPS location. Please check browser permissions.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -105,7 +113,9 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     final selectedBusiness = ref.watch(selectedDiscoveryBusinessProvider);
 
     final branding = ref.watch(activePlatformConfigProvider).branding;
@@ -120,7 +130,10 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
     */
 
     final initialCenter = widget.businesses.isNotEmpty
-        ? LatLng(widget.businesses.first.latitude ?? defLat, widget.businesses.first.longitude ?? defLng)
+        ? LatLng(
+            widget.businesses.first.latitude ?? defLat,
+            widget.businesses.first.longitude ?? defLng,
+          )
         : LatLng(defLat, defLng);
 
     return Stack(
@@ -146,10 +159,13 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
             initialCenter: initialCenter,
             initialZoom: 13.0,
             backgroundColor: MapTileConfig.backgroundColor(isDark),
-            interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all,
+            ),
             onTap: (tapPos, point) {
               if (selectedBusiness != null) {
-                ref.read(selectedDiscoveryBusinessProvider.notifier).state = null;
+                ref.read(selectedDiscoveryBusinessProvider.notifier).state =
+                    null;
               }
             },
           ),
@@ -167,7 +183,10 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
             MarkerLayer(
               markers: widget.businesses.map((biz) {
                 final isSelected = selectedBusiness?.id == biz.id;
-                final pos = LatLng(biz.latitude ?? defLat, biz.longitude ?? defLng);
+                final pos = LatLng(
+                  biz.latitude ?? defLat,
+                  biz.longitude ?? defLng,
+                );
                 return Marker(
                   point: pos,
                   width: isSelected ? 56 : 46,
@@ -175,13 +194,17 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                   alignment: Alignment.topCenter,
                   child: GestureDetector(
                     onTap: () {
-                      ref.read(selectedDiscoveryBusinessProvider.notifier).state = biz;
+                      ref
+                              .read(selectedDiscoveryBusinessProvider.notifier)
+                              .state =
+                          biz;
                       _mapController.move(pos, 15.0);
                     },
                     child: _DiscoveryPin(
                       accent: accent,
                       isSelected: isSelected,
                       name: biz.name,
+                      category: biz.category,
                     ),
                   ),
                 );
@@ -213,7 +236,7 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
               const SizedBox(height: 8),
               _MapControlButton(
                 icon: Icons.crop_free_rounded,
-                tooltip: 'Fit All Clinics',
+                tooltip: 'Fit All Locations',
                 onTap: _fitAllPins,
                 isDark: isDark,
                 accent: accent,
@@ -233,7 +256,8 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
               accent: accent,
               isDark: isDark,
               onClose: () {
-                ref.read(selectedDiscoveryBusinessProvider.notifier).state = null;
+                ref.read(selectedDiscoveryBusinessProvider.notifier).state =
+                    null;
               },
             ),
           ),
@@ -272,7 +296,9 @@ class _MapControlButton extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E2330).withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.92),
+              color: isDark
+                  ? const Color(0xFF1E2330).withValues(alpha: 0.92)
+                  : Colors.white.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -287,7 +313,10 @@ class _MapControlButton extends StatelessWidget {
                   ? SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: accent,
+                      ),
                     )
                   : Icon(icon, size: 20, color: accent),
             ),
@@ -302,12 +331,54 @@ class _DiscoveryPin extends StatelessWidget {
   final Color accent;
   final bool isSelected;
   final String name;
+  final String category;
 
   const _DiscoveryPin({
     required this.accent,
     required this.isSelected,
     required this.name,
+    this.category = '',
   });
+
+  // Gene - December, 2, 2026: Render category-aware map pin icon instead of hardcoded medical cross (#39)
+  IconData _iconForCategory(String raw) {
+    final c = raw.toLowerCase();
+    if (c.contains('auto') ||
+        c.contains('car') ||
+        c.contains('wash') ||
+        c.contains('detail')) {
+      return Icons.directions_car_rounded;
+    }
+    if (c.contains('spa') || c.contains('wellness') || c.contains('massage')) {
+      return Icons.spa_rounded;
+    }
+    if (c.contains('salon') ||
+        c.contains('barber') ||
+        c.contains('hair') ||
+        c.contains('beauty')) {
+      return Icons.content_cut_rounded;
+    }
+    if (c.contains('hotel') ||
+        c.contains('stay') ||
+        c.contains('retreat') ||
+        c.contains('resort') ||
+        c.contains('villa')) {
+      return Icons.hotel_rounded;
+    }
+    if (c.contains('home') ||
+        c.contains('clean') ||
+        c.contains('aircon') ||
+        c.contains('repair')) {
+      return Icons.home_repair_service_rounded;
+    }
+    if (c.contains('dental') ||
+        c.contains('medical') ||
+        c.contains('clinic') ||
+        c.contains('health')) {
+      return Icons.medical_services_rounded;
+    }
+    return Icons.storefront_rounded;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -325,14 +396,16 @@ class _DiscoveryPin extends StatelessWidget {
               border: Border.all(color: Colors.white, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: (isSelected ? Colors.amber : accent).withValues(alpha: 0.5),
+                  color: (isSelected ? Colors.amber : accent).withValues(
+                    alpha: 0.5,
+                  ),
                   blurRadius: isSelected ? 10 : 6,
                   spreadRadius: isSelected ? 2 : 1,
                 ),
               ],
             ),
             child: Icon(
-              Icons.medical_services_rounded,
+              _iconForCategory(category),
               size: isSelected ? 18 : 15,
               color: isSelected ? Colors.black87 : Colors.white,
             ),
@@ -406,7 +479,9 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -417,7 +492,11 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.close, size: 16, color: isDark ? Colors.white54 : Colors.black45),
+                            child: Icon(
+                              Icons.close,
+                              size: 16,
+                              color: isDark ? Colors.white54 : Colors.black45,
+                            ),
                           ),
                         ),
                       ],
@@ -432,13 +511,18 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           business.category,
-                          style: TextStyle(fontSize: 11, color: isDark ? Colors.white54 : Colors.black54),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : Colors.black54,
+                          ),
                         ),
                       ],
                     ),
@@ -446,7 +530,10 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         '${business.address!}, ${business.city ?? ''}',
-                        style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -470,7 +557,11 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                 ),
                 child: Text(
                   business.bookingModel.displayName.split('(').first.trim(),
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: accent),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: accent,
+                  ),
                 ),
               ),
               ElevatedButton.icon(
@@ -479,11 +570,19 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                   backgroundColor: accent,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 icon: const Icon(Icons.calendar_today_rounded, size: 13),
-                label: const Text('Book Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                label: const Text(
+                  'Book Now',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),

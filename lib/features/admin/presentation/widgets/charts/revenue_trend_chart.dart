@@ -1,5 +1,6 @@
 // Gene - Nov 06, 2026: Interactive Revenue & Booking Volume Velocity Chart for Admin Web Dashboard
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:bookit/core/theme/neumorphic_colors.dart';
@@ -42,14 +43,29 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
-    final totalRevenue = widget.dataPoints.fold<double>(0.0, (sum, p) => sum + p.revenue);
-    final totalBookings = widget.dataPoints.fold<int>(0, (sum, p) => sum + p.bookingCount);
+    final totalRevenue = widget.dataPoints.fold<double>(
+      0.0,
+      (sum, p) => sum + p.revenue,
+    );
+    final totalBookings = widget.dataPoints.fold<int>(
+      0,
+      (sum, p) => sum + p.bookingCount,
+    );
 
-    final activePoint = (_hoveredIndex != null && _hoveredIndex! >= 0 && _hoveredIndex! < widget.dataPoints.length)
+    final activePoint =
+        (_hoveredIndex != null &&
+            _hoveredIndex! >= 0 &&
+            _hoveredIndex! < widget.dataPoints.length)
         ? widget.dataPoints[_hoveredIndex!]
         : (widget.dataPoints.isNotEmpty ? widget.dataPoints.last : null);
 
@@ -133,7 +149,9 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: accent.withValues(alpha: 0.2)),
               ),
@@ -176,7 +194,11 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
                       ),
                       Text(
                         '\$${NumberFormat('#,##0').format(activePoint.revenue)}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -185,7 +207,11 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
                       ),
                       Text(
                         '${activePoint.bookingCount}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: textPrimary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: textPrimary,
+                        ),
                       ),
                     ],
                   ),
@@ -203,7 +229,10 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
               builder: (context, constraints) {
                 return MouseRegion(
                   onHover: (event) {
-                    _updateHoverIndex(event.localPosition.dx, constraints.maxWidth);
+                    _updateHoverIndex(
+                      event.localPosition.dx,
+                      constraints.maxWidth,
+                    );
                   },
                   onExit: (_) {
                     setState(() => _hoveredIndex = null);
@@ -213,7 +242,10 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
                     label: 'Revenue and booking trend chart',
                     child: GestureDetector(
                       onTapDown: (details) {
-                        _updateHoverIndex(details.localPosition.dx, constraints.maxWidth);
+                        _updateHoverIndex(
+                          details.localPosition.dx,
+                          constraints.maxWidth,
+                        );
                       },
                       child: CustomPaint(
                         size: Size(constraints.maxWidth, 180),
@@ -276,7 +308,9 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
     required bool isDark,
     required VoidCallback onTap,
   }) {
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
     // Gene - Nov, 14, 2026: Enforce >= 48dp touch target, button Semantics, and WCAG AA contrast (#FFFFFF on tealPrimary)
     return Semantics(
       button: true,
@@ -295,10 +329,14 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
               // color: isSelected ? accent : ...
               color: isSelected
                   ? NeumorphicColors.tealPrimary
-                  : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
+                  : (isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.05)),
               borderRadius: BorderRadius.circular(8),
               border: isSelected && isDark
-                  ? Border.all(color: NeumorphicColors.tealLight.withValues(alpha: 0.7))
+                  ? Border.all(
+                      color: NeumorphicColors.tealLight.withValues(alpha: 0.7),
+                    )
                   : null,
             ),
             child: Text(
@@ -342,8 +380,11 @@ class _TrendChartPainter extends CustomPainter {
     final chartWidth = size.width;
 
     // Determine scale
-    final values = dataPoints.map((p) => showRevenue ? p.revenue : p.bookingCount.toDouble()).toList();
-    final maxValue = math.max(values.reduce(math.max), 1.0) * 1.15; // 15% headroom
+    final values = dataPoints
+        .map((p) => showRevenue ? p.revenue : p.bookingCount.toDouble())
+        .toList();
+    final maxValue =
+        math.max(values.reduce(math.max), 1.0) * 1.15; // 15% headroom
 
     // Draw horizontal grid lines (3 levels)
     final gridPaint = Paint()
@@ -400,7 +441,9 @@ class _TrendChartPainter extends CustomPainter {
     );
 
     final fillPaint = Paint()
-      ..shader = fillGradient.createShader(Rect.fromLTWH(0, 0, chartWidth, chartHeight))
+      ..shader = fillGradient.createShader(
+        Rect.fromLTWH(0, 0, chartWidth, chartHeight),
+      )
       ..style = PaintingStyle.fill;
 
     canvas.drawPath(fillPath, fillPaint);

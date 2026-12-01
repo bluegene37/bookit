@@ -1,331 +1,332 @@
-// Gene - Nov, 04, 2026: Edge Function to create Stripe Connect hosted checkout session with mock fallback
+// Gene - Nov, 04, 2026: Supabase Edge Function creating Stripe Checkout Sessions with Connect destination charges
+// Gene - Nov, 08, 2026: Hardened authentication, booking ownership check, and redirect URL allowlist validation
+// Gene - Nov, 22, 2026: Server-computed deposit_required / multi-day totals, dynamic currency, and direct transfers handled before Stripe secret check
+// Gene - December, 2, 2026: Fixed invalid-token auth bypass (require valid user), routed manual transfers strictly to pending_verification, guarded $0 Stripe fee crash, and enforced dynamic CORS
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { stripe, supabaseAdmin, corsHeaders, isAllowedRedirectUrl } from '../_shared/stripe.ts';
-
-/*
-// Gene - Nov, 05, 2026: Validate redirect URLs against trusted origins to prevent Open Redirect attacks (CWE-601)
-function isAllowedUrl(urlStr: string): boolean {
-  try {
-    const parsed = new URL(urlStr);
-    const hostname = parsed.hostname;
-    return (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname.endsWith('.bookit.app') ||
-      hostname === 'bookit.app' ||
-      hostname.endsWith('.vercel.app') ||
-      hostname.endsWith('.supabase.co')
-    );
-  } catch {
-    return false;
-  }
-}
-*/
-// Gene - Nov, 08, 2026: Delegate redirect validation to shared isAllowedRedirectUrl (supports Vercel, BookIt, localhost, and bookit:// deep links)
-function isAllowedUrl(urlStr: string): boolean {
-  return isAllowedRedirectUrl(urlStr);
-}
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
+import {
+  getCorsHeaders,
+  getStripeClient,
+  calculatePlatformFee,
+  isAllowedRedirectUrl,
+  getPublicAppUrl,
+} from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const responseCors = getCorsHeaders(req);
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: responseCors });
+  }
 
   try {
-    /*
-    const { booking_id, return_url, cancel_url } = await req.json();
-    */
-    // Gene - Nov 07, 2026: Accept hybrid payment_method, reference_number, and sender_account in checkout request
-    const {
-      booking_id,
-      return_url,
-      cancel_url,
-      payment_method = 'stripe_card',
-      reference_number,
-      sender_account,
-    } = await req.json();
-
-    // Gene - Nov, 05, 2026: Enforce URL origin validation
-    if (return_url && !isAllowedUrl(return_url)) {
-      throw new Error('Invalid return_url: domain not permitted');
-    }
-    if (cancel_url && !isAllowedUrl(cancel_url)) {
-      throw new Error('Invalid cancel_url: domain not permitted');
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Authentication required to create a checkout session.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 },
+      );
     }
 
-    // 1. Fetch booking details
-    const { data: booking, error: bErr } = await supabaseAdmin
+    const body = await req.json();
+    const booking_id = body.booking_id;
+    const success_url = body.success_url ?? body.return_url;
+    const cancel_url = body.cancel_url;
+    const payment_method = body.payment_method ?? 'stripe_card';
+    const payment_reference = body.payment_reference ?? body.reference_number;
+    const payment_sender = body.payment_sender ?? body.sender_account;
+
+    if (!booking_id) {
+      return new Response(
+        JSON.stringify({ error: 'booking_id is required.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+
+    if (success_url && !isAllowedRedirectUrl(success_url)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid success_url: Redirect destination is not permitted.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+    if (cancel_url && !isAllowedRedirectUrl(cancel_url)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid cancel_url: Redirect destination is not permitted.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+
+    const supabaseAdmin = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    );
+
+    const token = authHeader.replace('Bearer ', '').trim();
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: Invalid or expired authentication token.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 401 },
+      );
+    }
+
+    const { data: booking, error: bookingError } = await supabaseAdmin
       .from('bookings')
-      .select('*, businesses(*), services(*), profiles(*)')
+      .select(`
+        *,
+        businesses (id, name, owner_id, settings, stripe_account_id, stripe_charges_enabled, platform_fee_percent, platform_fee_fixed),
+        services (id, name, price, currency, payment_policy, deposit_type, deposit_amount)
+      `)
       .eq('id', booking_id)
       .single();
 
-    if (bErr || !booking) throw new Error('Booking not found');
+    if (bookingError || !booking) {
+      return new Response(
+        JSON.stringify({ error: 'Booking not found.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 404 },
+      );
+    }
 
-    // Gene - Nov, 05, 2026: Verify caller ownership if authenticated
-    const authHeader = req.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    if (token) {
-      const { data: { user } } = await supabaseAdmin.auth.getUser(token);
-      if (user && booking.client_id !== user.id) {
-        const { data: callerProfile } = await supabaseAdmin
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .single();
-        if (callerProfile?.role !== 'admin') {
-          return new Response(JSON.stringify({ error: 'Forbidden: You do not own this booking' }), {
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            status: 403,
-          });
-        }
+    const business = booking.businesses;
+    const isOwner = business?.owner_id === user.id;
+    const isClient = booking.client_id === user.id;
+    if (!isClient && !isOwner) {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: You do not own this booking.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 403 },
+      );
+    }
+
+    if (['cancelled', 'rejected', 'completed', 'no_show'].includes(booking.status)) {
+      return new Response(
+        JSON.stringify({ error: `Cannot pay for a ${booking.status} booking.` }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
+
+    if (booking.payment_status === 'paid_in_full') {
+      return new Response(
+        JSON.stringify({ error: 'This booking is already paid in full.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
+
+    const service = booking.services;
+    const currencyCode = (
+      booking.currency ||
+      business?.settings?.currency ||
+      service?.currency ||
+      'USD'
+    ).toString().toUpperCase();
+    const stripeCurrency = currencyCode.toLowerCase();
+
+    let totalPrice = Number(booking.total_price ?? service?.price ?? 0);
+    if (booking.booking_model === 'date_range' && booking.date_from && booking.date_to && service?.price) {
+      const fromMs = Date.parse(booking.date_from);
+      const toMs = Date.parse(booking.date_to);
+      if (!Number.isNaN(fromMs) && !Number.isNaN(toMs) && toMs > fromMs) {
+        const nights = Math.max(1, Math.round((toMs - fromMs) / (1000 * 60 * 60 * 24)));
+        totalPrice = Number((nights * Number(service.price)).toFixed(2));
       }
-    } else {
-      // Gene - Nov, 08, 2026: Require authentication token when live Stripe credentials are active (CWE-306)
-      const stripeKeyCheck = Deno.env.get('STRIPE_SECRET_KEY');
-      if (stripeKeyCheck && stripeKeyCheck !== 'mock') {
-        return new Response(JSON.stringify({ error: 'Unauthorized: Authentication required to create a checkout session' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: 401,
+    }
+    const travelFee = Math.max(0, Number(booking.travel_fee ?? 0));
+    const grandTotal = Number((totalPrice + travelFee).toFixed(2));
+    const paymentPolicy = service?.payment_policy ?? 'full_upfront';
+
+    let amountToCharge = grandTotal;
+    let paymentType = 'full';
+
+    if (paymentPolicy === 'deposit' || paymentPolicy === 'deposit_required') {
+      paymentType = 'deposit';
+      const depVal = Number(service?.deposit_amount ?? 20);
+      if (service?.deposit_type === 'percentage') {
+        amountToCharge = Number((grandTotal * (depVal / 100)).toFixed(2));
+      } else {
+        amountToCharge = Math.min(grandTotal, depVal);
+      }
+    } else if (paymentPolicy === 'pay_at_venue' || paymentPolicy === 'free_consultation') {
+      amountToCharge = 0;
+      paymentType = 'pay_at_venue';
+    }
+
+    const alreadyPaid = Number(booking.amount_paid ?? 0);
+    amountToCharge = Number(Math.max(0, Math.min(grandTotal - alreadyPaid, amountToCharge)).toFixed(2));
+
+    // Handle direct transfer methods (GCash, Maya, Bank Transfer) BEFORE checking STRIPE_SECRET_KEY
+    if (payment_method !== 'stripe_card') {
+      if (!['gcash', 'maya', 'bank_transfer'].includes(payment_method)) {
+        return new Response(
+          JSON.stringify({ error: `Unsupported payment method: ${payment_method}` }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+        );
+      }
+
+      const referenceCode = typeof payment_reference === 'string' ? payment_reference.trim() : '';
+      if (referenceCode.length < 4) {
+        return new Response(
+          JSON.stringify({ error: 'A valid payment reference number (minimum 4 characters) is required.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+        );
+      }
+
+      const senderStr = typeof payment_sender === 'string' && payment_sender.trim() ? payment_sender.trim() : null;
+      const holdUntil = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+      // Security fix (#5): NEVER mark unverified direct transfers as paid_in_full/succeeded from client call.
+      const { error: updErr } = await supabaseAdmin
+        .from('bookings')
+        .update({
+          status: 'pending',
+          payment_status: 'pending_verification',
+          hold_expires_at: holdUntil,
+          payment_method,
+          payment_reference: referenceCode,
+          payment_sender: senderStr,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id);
+
+      if (updErr) {
+        console.error('[create-checkout-session] Failed to update booking for manual transfer:', updErr);
+        return new Response(
+          JSON.stringify({ error: 'Failed to submit manual payment reference.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+        );
+      }
+
+      const { error: payInsErr } = await supabaseAdmin.from('payments').insert({
+        booking_id: booking.id,
+        business_id: business.id,
+        client_id: booking.client_id,
+        gross_amount: amountToCharge > 0 ? amountToCharge : grandTotal,
+        platform_fee: 0,
+        net_amount: amountToCharge > 0 ? amountToCharge : grandTotal,
+        currency: currencyCode,
+        payment_type: paymentType === 'deposit' ? 'deposit' : 'full',
+        payment_status: 'pending',
+        payment_method,
+        payment_reference: referenceCode,
+        payment_sender: senderStr,
+      });
+
+      if (payInsErr) {
+        console.error('[create-checkout-session] Failed to record pending manual payment:', payInsErr);
+        return new Response(
+          JSON.stringify({ error: 'Failed to record manual payment.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+        );
+      }
+
+      if (business.owner_id) {
+        await supabaseAdmin.from('notifications').insert({
+          user_id: business.owner_id,
+          business_id: business.id,
+          booking_id: booking.id,
+          title: 'Manual Payment Verification Required',
+          body: `${payment_method.toUpperCase()} Ref #${referenceCode} submitted for booking #${booking.id.slice(0, 8).toUpperCase()}.`,
+          type: 'payment_verification_required',
         });
       }
-    }
 
-    /*
-    // Gene - Nov, 04, 2026: Previous pricing/currency calculation and mock Stripe gate before direct transfer channels
-    const business = booking.businesses;
-    const service = booking.services;
-    const chargeAmount = service.payment_policy === 'deposit' 
-      ? (service.deposit_type === 'percentage' 
-          ? Number((service.price * (service.deposit_amount / 100)).toFixed(2)) 
-          : Math.min(service.deposit_amount, service.price))
-      : service.price;
-
-    const chargeAmountCents = Math.round(chargeAmount * 100);
-
-    // Mock fallback if Stripe keys are not set or running offline
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeKey || stripeKey === 'mock') {
+      const defaultTarget = `${getPublicAppUrl()}/my-bookings`;
+      const target = success_url || defaultTarget;
       return new Response(
         JSON.stringify({
-          url: `${return_url}?booking_id=${booking_id}&mock=true`,
-          session_id: `mock_cs_${Date.now()}`,
-          is_mock: true,
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-      );
-    }
-
-    // Calculate platform application fee
-    const feePercent = business.platform_fee_percent || 2.50;
-    const feeFixed = business.platform_fee_fixed || 0.30;
-    const appFeeCents = Math.round((chargeAmount * (feePercent / 100) + feeFixed) * 100);
-
-    // Gene - Nov 07, 2026: Handle direct clinic transfer channels (GCash, Maya, Bank Transfer) with reference tracking
-    if (payment_method && payment_method !== 'stripe_card') {
-      const remainingDue = Math.max(0, Number((service.price - chargeAmount).toFixed(2)));
-      const paymentStatus = remainingDue === 0 ? 'paid_in_full' : 'deposit_paid';
-      const effectiveRef = reference_number || `${payment_method.toUpperCase()}-${Date.now()}`;
-
-      await supabaseAdmin
-        .from('bookings')
-        .update({
-          status: 'confirmed',
-          payment_status: paymentStatus,
-          amount_paid: chargeAmount,
-          amount_due: remainingDue,
-          hold_expires_at: null,
+          session_id: `manual_${payment_method}_${booking.id.slice(0, 8)}`,
+          checkout_url: `${target}${target.includes('?') ? '&' : '?'}payment_pending=true&booking_id=${booking.id}&method=${payment_method}`,
+          amount_due_now: amountToCharge,
+          currency: currencyCode,
           payment_method,
-          payment_reference: effectiveRef,
-          payment_sender: sender_account || null,
-        })
-        .eq('id', booking_id);
-
-      await supabaseAdmin.from('payments').insert({
-        booking_id,
-        business_id: business.id,
-        client_id: booking.client_id,
-        gross_amount: chargeAmount,
-        application_fee_amount: Number(((chargeAmount * (feePercent / 100)) + feeFixed).toFixed(2)),
-        stripe_fee_amount: 0,
-        net_amount: chargeAmount,
-        currency: 'usd',
-        payment_status: 'succeeded',
-        payment_method,
-        reference_number: effectiveRef,
-        sender_account: sender_account || null,
-      });
-
-      return new Response(
-        JSON.stringify({
-          url: `${return_url}?booking_id=${booking_id}&method=${payment_method}&ref=${encodeURIComponent(effectiveRef)}`,
-          session_id: effectiveRef,
-          is_mock: true,
+          payment_reference: referenceCode,
+          payment_status: 'pending_verification',
+          direct_transfer: true,
         }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
       );
     }
 
-    // Create Stripe Checkout Session
-    const sessionConfig: any = {
+    if (amountToCharge <= 0) {
+      return new Response(
+        JSON.stringify({ error: 'No upfront card payment is due for this booking.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+
+    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+    if (!stripeKey) {
+      return new Response(
+        JSON.stringify({ error: 'Online card payments are not currently configured on this server.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 503 },
+      );
+    }
+
+    const stripe = getStripeClient();
+    const amountCents = Math.round(amountToCharge * 100);
+    const feePercent = Number(business.platform_fee_percent ?? 2.5);
+    const feeFixedCents = Math.round(Number(business.platform_fee_fixed ?? 0.3) * 100);
+    const platformFeeCents = Math.min(
+      Math.max(0, amountCents - 1),
+      calculatePlatformFee(amountCents, feePercent, feeFixedCents),
+    );
+
+    const publicBase = getPublicAppUrl();
+    const resolvedSuccessUrl = success_url || `${publicBase}/booking-return?booking_id=${booking.id}&status=success`;
+    const resolvedCancelUrl = cancel_url || `${publicBase}/booking-return?booking_id=${booking.id}&status=cancelled`;
+
+    const sessionParams: Record<string, unknown> = {
       payment_method_types: ['card'],
-      line_items: [{
-        price_data: {
-          currency: 'usd',
-          product_data: {
-            name: `${service.name} ${service.payment_policy === 'deposit' ? '(Booking Deposit)' : ''}`.trim(),
-            description: `Reservation at ${business.name}`,
-          },
-          unit_amount: chargeAmountCents,
-        },
-        quantity: 1,
-      }],
       mode: 'payment',
-      client_reference_id: booking_id,
-      success_url: `${return_url}?booking_id=${booking_id}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${cancel_url}?booking_id=${booking_id}`,
+      line_items: [
+        {
+          price_data: {
+            currency: stripeCurrency,
+            unit_amount: amountCents,
+            product_data: {
+              name: `${service?.name ?? 'Booking'} — ${business.name}`,
+              description: paymentType === 'deposit'
+                ? `Deposit payment (${currencyCode} ${amountToCharge.toFixed(2)} of ${currencyCode} ${grandTotal.toFixed(2)})`
+                : 'Full upfront booking payment',
+            },
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        booking_id: booking.id,
+        business_id: business.id,
+        payment_type: paymentType,
+      },
+      success_url: resolvedSuccessUrl,
+      cancel_url: resolvedCancelUrl,
+      expires_at: Math.floor(Date.now() / 1000) + 1800,
     };
 
-    if (business.stripe_account_id) {
-      sessionConfig.payment_intent_data = {
-        application_fee_amount: appFeeCents,
-        transfer_data: { destination: business.stripe_account_id },
+    if (business.stripe_account_id && business.stripe_charges_enabled) {
+      sessionParams.payment_intent_data = {
+        application_fee_amount: platformFeeCents,
+        transfer_data: {
+          destination: business.stripe_account_id,
+        },
       };
     }
 
-    const session = await stripe.checkout.sessions.create(sessionConfig);
+    const session = await stripe.checkout.sessions.create(sessionParams);
 
     return new Response(
-      JSON.stringify({ url: session.url, session_id: session.id, is_mock: false }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+      JSON.stringify({
+        session_id: session.id,
+        checkout_url: session.url,
+        url: session.url,
+        amount_due_now: amountToCharge,
+        currency: currencyCode,
+        payment_type: paymentType,
+      }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
     );
-    */
-
-    // Gene - Nov, 22, 2026: Compute authoritative total from booking.total_price, resolve currency dynamically, process direct transfers prior to Stripe key check, and avoid double-'?' URLs
-    const business = booking.businesses;
-    const service = booking.services;
-    const totalAmount = Math.max(0, Number(booking.total_price ?? service?.price ?? 0));
-    const currency = String(
-      service?.currency || booking.currency || business?.settings?.currency || 'usd'
-    ).toLowerCase();
-    const policy = service?.payment_policy || 'full_upfront';
-    const isDepositPolicy = policy === 'deposit' || policy === 'deposit_required';
-    const isPayAtVenue = policy === 'pay_at_venue' || policy === 'free_consultation';
-
-    const chargeAmount = isPayAtVenue
-      ? 0
-      : (isDepositPolicy
-          ? (service?.deposit_type === 'percentage'
-              ? Number((totalAmount * ((service?.deposit_amount ?? 20) / 100)).toFixed(2))
-              : Math.min(Number(service?.deposit_amount ?? totalAmount), totalAmount))
-          : totalAmount);
-
-    const chargeAmountCents = Math.round(chargeAmount * 100);
-    const feePercent = Number(business?.platform_fee_percent ?? 2.50);
-    const feeFixed = Number(business?.platform_fee_fixed ?? 0.30);
-    const appFeeCents = Math.round((chargeAmount * (feePercent / 100) + feeFixed) * 100);
-
-    const appendQuery = (baseUrl: string | undefined, params: string) => {
-      const target = baseUrl || 'https://bookit.app/my-bookings';
-      return `${target}${target.includes('?') ? '&' : '?'}${params}`;
-    };
-
-    // Handle direct transfer channels (GCash, Maya, Bank Transfer) independently of Stripe keys
-    if (payment_method && payment_method !== 'stripe_card') {
-      const remainingDue = Math.max(0, Number((totalAmount - chargeAmount).toFixed(2)));
-      const paymentStatus = chargeAmount <= 0
-        ? 'unpaid'
-        : (remainingDue === 0 ? 'paid_in_full' : 'deposit_paid');
-      const effectiveRef = reference_number || `${payment_method.toUpperCase()}-${Date.now()}`;
-      const confirmedStatus = business?.settings?.requires_approval === true ? 'pending' : 'confirmed';
-
-      await supabaseAdmin
-        .from('bookings')
-        .update({
-          status: confirmedStatus,
-          payment_status: paymentStatus,
-          amount_paid: chargeAmount,
-          amount_due: remainingDue,
-          hold_expires_at: null,
-          payment_method,
-          payment_reference: effectiveRef,
-          payment_sender: sender_account || null,
-        })
-        .eq('id', booking_id);
-
-      await supabaseAdmin.from('payments').insert({
-        booking_id,
-        business_id: business.id,
-        client_id: booking.client_id,
-        gross_amount: chargeAmount,
-        application_fee_amount: Number(((chargeAmount * (feePercent / 100)) + feeFixed).toFixed(2)),
-        stripe_fee_amount: 0,
-        net_amount: chargeAmount,
-        currency,
-        payment_status: 'succeeded',
-        payment_method,
-        reference_number: effectiveRef,
-        sender_account: sender_account || null,
-      });
-
-      return new Response(
-        JSON.stringify({
-          url: appendQuery(return_url, `booking_id=${booking_id}&method=${payment_method}&ref=${encodeURIComponent(effectiveRef)}`),
-          session_id: effectiveRef,
-          is_mock: true,
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-      );
-    }
-
-    // Mock fallback if Stripe keys are not set or running offline
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeKey || stripeKey === 'mock') {
-      return new Response(
-        JSON.stringify({
-          url: appendQuery(return_url, `booking_id=${booking_id}&mock=true`),
-          session_id: `mock_cs_${Date.now()}`,
-          is_mock: true,
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
-      );
-    }
-
-    // Create Stripe Checkout Session
-    const sessionConfig: any = {
-      payment_method_types: ['card'],
-      line_items: [{
-        price_data: {
-          currency,
-          product_data: {
-            name: `${service?.name || 'Booking'} ${isDepositPolicy ? '(Booking Deposit)' : ''}`.trim(),
-            description: `Reservation at ${business.name}`,
-          },
-          unit_amount: chargeAmountCents,
-        },
-        quantity: 1,
-      }],
-      mode: 'payment',
-      client_reference_id: booking_id,
-      success_url: appendQuery(return_url, `booking_id=${booking_id}&session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: appendQuery(cancel_url, `booking_id=${booking_id}`),
-    };
-
-    if (business.stripe_account_id) {
-      sessionConfig.payment_intent_data = {
-        application_fee_amount: appFeeCents,
-        transfer_data: { destination: business.stripe_account_id },
-      };
-    }
-
-    const session = await stripe.checkout.sessions.create(sessionConfig);
-
+  } catch (err) {
+    console.error('[create-checkout-session] Error:', err);
     return new Response(
-      JSON.stringify({ url: session.url, session_id: session.id, is_mock: false }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 }
+      JSON.stringify({ error: 'Unable to create checkout session.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
     );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: 400,
-    });
   }
 });

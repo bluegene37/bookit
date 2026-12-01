@@ -14,7 +14,9 @@ void main() {
       const feePercent = 2.50;
       const feeFixed = 0.30;
 
-      final appFee = double.parse(((gross * (feePercent / 100)) + feeFixed).toStringAsFixed(2));
+      final appFee = double.parse(
+        ((gross * (feePercent / 100)) + feeFixed).toStringAsFixed(2),
+      );
       final net = double.parse((gross - appFee).toStringAsFixed(2));
 
       expect(appFee, 1.05);
@@ -48,8 +50,13 @@ void main() {
       expect(holdDiffMinutes, inInclusiveRange(14, 15));
 
       // Verify notifier state contains the created booking
-      expect(notifier.state.any((b) => b.id == 'test-booking-payment-1'), isTrue);
-      final stored = notifier.state.firstWhere((b) => b.id == 'test-booking-payment-1');
+      expect(
+        notifier.state.any((b) => b.id == 'test-booking-payment-1'),
+        isTrue,
+      );
+      final stored = notifier.state.firstWhere(
+        (b) => b.id == 'test-booking-payment-1',
+      );
       expect(stored.status, 'awaiting_payment');
       expect(stored.paymentStatus, 'unpaid');
     });
@@ -78,7 +85,10 @@ void main() {
     });
 
     test('PaymentService offline/mock fallback executes simulateMockPaymentSuccess and calls onSuccess', () async {
-      final dummyClient = SupabaseClient('https://mock.supabase.co', 'mock-key');
+      final dummyClient = SupabaseClient(
+        'https://mock.supabase.co',
+        'mock-key',
+      );
       final paymentService = PaymentService(dummyClient);
 
       bool callbackCalled = false;
@@ -120,9 +130,14 @@ void main() {
       final initialNotifCount = SupabaseService.mockNotifications.length;
 
       // Simulate partial deposit payment of $30
-      await paymentService.simulateMockPaymentSuccess('bk-mock-deposit-test', amount: 30.00);
+      await paymentService.simulateMockPaymentSuccess(
+        'bk-mock-deposit-test',
+        amount: 30.00,
+      );
 
-      final updatedBooking = SupabaseService.mockBookings.firstWhere((b) => b.id == 'bk-mock-deposit-test');
+      final updatedBooking = SupabaseService.mockBookings.firstWhere(
+        (b) => b.id == 'bk-mock-deposit-test',
+      );
       expect(updatedBooking.status, 'confirmed');
       expect(updatedBooking.paymentStatus, 'deposit_paid');
       expect(updatedBooking.amountPaid, 30.00);
@@ -142,18 +157,24 @@ void main() {
       expect(newNotif.title, contains('Deposit Payment Confirmed'));
     });
 
-    test('PaymentService getConnectOnboardingUrl alias returns URL successfully', () async {
-      final dummyClient = SupabaseClient('https://mock.supabase.co', 'mock-key');
-      final paymentService = PaymentService(dummyClient);
+    test(
+      'PaymentService getConnectOnboardingUrl alias returns URL successfully',
+      () async {
+        final dummyClient = SupabaseClient(
+          'https://mock.supabase.co',
+          'mock-key',
+        );
+        final paymentService = PaymentService(dummyClient);
 
-      final url = await paymentService.getConnectOnboardingUrl(
-        businessId: 'mock-biz-id',
-        returnUrl: 'https://bookit.dev/admin/payments',
-      );
+        final url = await paymentService.getConnectOnboardingUrl(
+          businessId: 'mock-biz-id',
+          returnUrl: 'https://bookit.dev/admin/payments',
+        );
 
-      expect(url, contains('stripe_connected=true'));
-      expect(url, contains('mock=true'));
-    });
+        expect(url, contains('stripe_connected=true'));
+        expect(url, contains('mock=true'));
+      },
+    );
 
     test('businessPaymentsProvider returns mock payments without network in unconfigured mode', () async {
       final container = ProviderContainer();
@@ -165,7 +186,12 @@ void main() {
 
       final payments = await paymentsStream;
       expect(payments, isNotEmpty);
-      expect(payments.every((p) => p.businessId == '11111111-1111-1111-1111-111111111111'), isTrue);
+      expect(
+        payments.every(
+          (p) => p.businessId == '11111111-1111-1111-1111-111111111111',
+        ),
+        isTrue,
+      );
     });
 
     test('Riverpod paymentServiceProvider initializes cleanly', () {
@@ -202,7 +228,9 @@ void main() {
         senderAccount: 'Juan Dela Cruz (0917-882-1045)',
       );
 
-      final updatedBooking = SupabaseService.mockBookings.firstWhere((b) => b.id == 'bk-gcash-test-1');
+      final updatedBooking = SupabaseService.mockBookings.firstWhere(
+        (b) => b.id == 'bk-gcash-test-1',
+      );
       expect(updatedBooking.status, 'confirmed');
       expect(updatedBooking.paymentStatus, 'paid_in_full');
       expect(updatedBooking.paymentMethod, 'gcash');

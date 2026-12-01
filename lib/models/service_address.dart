@@ -42,7 +42,8 @@ class ServiceAddress {
       landmark.trim().isNotEmpty;
 
   bool get isCondoOrHotel =>
-      propertyType == 'Condominium' || propertyType == 'Hotel / Serviced Residence';
+      propertyType == 'Condominium' ||
+      propertyType == 'Hotel / Serviced Residence';
 
   String get singleLineSummary {
     final parts = [
@@ -56,7 +57,8 @@ class ServiceAddress {
 
   factory ServiceAddress.fromJson(Map<String, dynamic> json) {
     return ServiceAddress(
-      propertyType: (json['property_type'] as String?)?.trim().isNotEmpty == true
+      propertyType:
+          (json['property_type'] as String?)?.trim().isNotEmpty == true
           ? (json['property_type'] as String).trim()
           : 'House / Subdivision',
       unitOrHouseNo: json['unit_or_house_no'] as String? ?? '',
@@ -102,7 +104,8 @@ class ServiceAddress {
     return ServiceAddress(
       propertyType: propertyType ?? this.propertyType,
       unitOrHouseNo: unitOrHouseNo ?? this.unitOrHouseNo,
-      buildingOrSubdivision: buildingOrSubdivision ?? this.buildingOrSubdivision,
+      buildingOrSubdivision:
+          buildingOrSubdivision ?? this.buildingOrSubdivision,
       barangay: barangay ?? this.barangay,
       city: city ?? this.city,
       landmark: landmark ?? this.landmark,
@@ -125,7 +128,8 @@ class HomeServiceGeoHelper {
   static double distanceKm(double lat1, double lng1, double lat2, double lng2) {
     final dLat = _degToRad(lat2 - lat1);
     final dLng = _degToRad(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
         math.cos(_degToRad(lat1)) *
             math.cos(_degToRad(lat2)) *
             math.sin(dLng / 2) *
@@ -139,11 +143,16 @@ class HomeServiceGeoHelper {
     required double? distanceKm,
     required Map<String, dynamic> serviceAreaConfig,
   }) {
-    final freeRadius = (serviceAreaConfig['free_radius_km'] as num?)?.toDouble() ?? 3.0;
-    final baseFee = (serviceAreaConfig['base_travel_fee'] as num?)?.toDouble() ?? 0.0;
-    final perKmFee = (serviceAreaConfig['per_km_fee'] as num?)?.toDouble() ?? 25.0;
-    final maxFee = (serviceAreaConfig['max_travel_fee'] as num?)?.toDouble() ?? 350.0;
-    final defaultFee = (serviceAreaConfig['default_travel_fee'] as num?)?.toDouble() ?? 100.0;
+    final freeRadius =
+        (serviceAreaConfig['free_radius_km'] as num?)?.toDouble() ?? 3.0;
+    final baseFee =
+        (serviceAreaConfig['base_travel_fee'] as num?)?.toDouble() ?? 0.0;
+    final perKmFee =
+        (serviceAreaConfig['per_km_fee'] as num?)?.toDouble() ?? 25.0;
+    final maxFee =
+        (serviceAreaConfig['max_travel_fee'] as num?)?.toDouble() ?? 350.0;
+    final defaultFee =
+        (serviceAreaConfig['default_travel_fee'] as num?)?.toDouble() ?? 100.0;
 
     if (distanceKm == null) {
       return defaultFee.clamp(0.0, maxFee).toDouble();
@@ -163,9 +172,13 @@ class HomeServiceGeoHelper {
   }) {
     final rawCities = serviceAreaConfig['covered_cities'];
     final coveredCities = rawCities is List
-        ? rawCities.map((e) => e.toString().trim().toLowerCase()).where((e) => e.isNotEmpty).toList()
+        ? rawCities
+              .map((e) => e.toString().trim().toLowerCase())
+              .where((e) => e.isNotEmpty)
+              .toList()
         : const <String>[];
-    final maxRadiusKm = (serviceAreaConfig['max_radius_km'] as num?)?.toDouble();
+    final maxRadiusKm = (serviceAreaConfig['max_radius_km'] as num?)
+        ?.toDouble();
 
     final hasCitiesConfig = coveredCities.isNotEmpty;
     final hasRadiusConfig = maxRadiusKm != null && maxRadiusKm > 0;
@@ -174,6 +187,7 @@ class HomeServiceGeoHelper {
       return true;
     }
 
+    /*
     final normalizedCity = city.trim().toLowerCase();
     final cityMatched = hasCitiesConfig &&
         normalizedCity.isNotEmpty &&
@@ -186,6 +200,37 @@ class HomeServiceGeoHelper {
     if (hasCitiesConfig && hasRadiusConfig) {
       if (distanceKm == null && normalizedCity.isEmpty) return true;
       return cityMatched || radiusMatched;
+    }
+    */
+    // Gene - December, 2, 2026: Require word-boundary/exact city token match (blocks single-letter matches like 'a') and enforce max_radius_km whenever GPS distance is known
+    final normalizedCity = city.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    bool matchesCoveredCity(String candidate, String covered) {
+      if (candidate.length < 2 || covered.isEmpty) return false;
+      if (candidate == covered) return true;
+      final wordPattern = RegExp(
+        r'(^|[\s,\-])' + RegExp.escape(covered) + r'($|[\s,\-])',
+      );
+      return wordPattern.hasMatch(candidate);
+    }
+
+    final cityMatched =
+        hasCitiesConfig &&
+        normalizedCity.length >= 2 &&
+        coveredCities.any((c) => matchesCoveredCity(normalizedCity, c));
+
+    final radiusMatched =
+        hasRadiusConfig && distanceKm != null && distanceKm <= maxRadiusKm;
+
+    if (hasCitiesConfig && hasRadiusConfig) {
+      if (distanceKm == null && normalizedCity.isEmpty) return true;
+      if (distanceKm != null) {
+        if (!radiusMatched) return false;
+        return normalizedCity.isEmpty ? true : (cityMatched || radiusMatched);
+      }
+      return cityMatched;
     }
     if (hasCitiesConfig) {
       return normalizedCity.isEmpty ? true : cityMatched;

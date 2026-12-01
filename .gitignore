@@ -88,4 +88,15 @@ supabase/.temp/
 # Gene - Nov, 08, 2026: Ignore Vercel CLI project link and build output directories
 .vercel/
 
-
+# Gene - December, 2, 2026: Ignore Android signing credentials, certificates, keystores, and extra AI caches
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.crt
+graphify-out/
+.omg/

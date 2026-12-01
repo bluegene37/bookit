@@ -1,5 +1,6 @@
 // Gene - Nov 07, 2026: Scalability upgrades TDD test suite covering pagination, date-windowing, RPC slot parsing, CRM dossier pagination, geocoding coalescing/LRU cache, and structured error telemetry
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -22,23 +23,32 @@ void main() {
     AppErrorLogger.clear();
   });
 
-  group('1. Paginated Business Discovery (BusinessService & PaginatedResult)', () {
-    test('getBusinessesPaginated slices pages accurately and reports hasMore and totalCount', () async {
-      final service = BusinessService();
+  group(
+    '1. Paginated Business Discovery (BusinessService & PaginatedResult)',
+    () {
+      test('getBusinessesPaginated slices pages accurately and reports hasMore and totalCount', () async {
+        final service = BusinessService();
 
-      final page0 = await service.getBusinessesPaginated(page: 0, pageSize: 2);
-      expect(page0, isA<PaginatedResult<Business>>());
-      expect(page0.items.length, 2);
-      expect(page0.page, 0);
-      expect(page0.pageSize, 2);
-      expect(page0.totalCount, greaterThanOrEqualTo(6));
-      expect(page0.hasMore, isTrue);
+        final page0 = await service.getBusinessesPaginated(
+          page: 0,
+          pageSize: 2,
+        );
+        expect(page0, isA<PaginatedResult<Business>>());
+        expect(page0.items.length, 2);
+        expect(page0.page, 0);
+        expect(page0.pageSize, 2);
+        expect(page0.totalCount, greaterThanOrEqualTo(6));
+        expect(page0.hasMore, isTrue);
 
-      final page1 = await service.getBusinessesPaginated(page: 1, pageSize: 2);
-      expect(page1.items.length, 2);
-      expect(page1.items.first.id, isNot(equals(page0.items.first.id)));
-    });
-  });
+        final page1 = await service.getBusinessesPaginated(
+          page: 1,
+          pageSize: 2,
+        );
+        expect(page1.items.length, 2);
+        expect(page1.items.first.id, isNot(equals(page0.items.first.id)));
+      });
+    },
+  );
 
   group('2. Date-Windowed Bookings & RPC Slot Calculation', () {
     test('SlotCalculator.filterBookingsForDate narrows global bookings to target day and business', () {
@@ -192,82 +202,101 @@ void main() {
 
       final dossier = crm.getDossierSnapshot('client-scale-1');
       expect(dossier['medical_flags'], contains('Lidocaine Sensitivity'));
-      expect((dossier['internal_staff_notes'] as List).first, contains('Prefers morning appointments.'));
+      expect(
+        (dossier['internal_staff_notes'] as List).first,
+        contains('Prefers morning appointments.'),
+      );
     });
   });
 
-  group('4. LocationGeocodingService In-Flight Coalescing & Bounded LRU Cache', () {
-    test('coalesces concurrent identical searchAddress requests into a single HTTP call', () async {
-      int httpCallCount = 0;
-      final mockClient = MockClient((request) async {
-        httpCallCount++;
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        return http.Response(
-          jsonEncode([
-            {
-              'lat': '37.7879',
-              'lon': '-122.4074',
-              'display_name': '450 Sutter St, San Francisco, CA',
-              'address': {'house_number': '450', 'road': 'Sutter St', 'city': 'San Francisco'},
-            }
-          ]),
-          200,
+  group(
+    '4. LocationGeocodingService In-Flight Coalescing & Bounded LRU Cache',
+    () {
+      test('coalesces concurrent identical searchAddress requests into a single HTTP call', () async {
+        int httpCallCount = 0;
+        final mockClient = MockClient((request) async {
+          httpCallCount++;
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          return http.Response(
+            jsonEncode([
+              {
+                'lat': '37.7879',
+                'lon': '-122.4074',
+                'display_name': '450 Sutter St, San Francisco, CA',
+                'address': {
+                  'house_number': '450',
+                  'road': 'Sutter St',
+                  'city': 'San Francisco',
+                },
+              },
+            ]),
+            200,
+          );
+        });
+
+        final service = LocationGeocodingService(client: mockClient);
+
+        final futures = List.generate(
+          5,
+          (_) => service.searchAddress('450 Sutter St'),
         );
+        final results = await Future.wait(futures);
+
+        expect(httpCallCount, 1);
+        for (final res in results) {
+          expect(res.first.city, 'San Francisco');
+        }
       });
 
-      final service = LocationGeocodingService(client: mockClient);
+      test(
+        'evicts oldest entry when search cache exceeds maxCacheEntries',
+        () async {
+          int httpCallCount = 0;
+          final mockClient = MockClient((request) async {
+            httpCallCount++;
+            final q = request.url.queryParameters['q'] ?? 'unknown';
+            return http.Response(
+              jsonEncode([
+                {
+                  'lat': '37.77',
+                  'lon': '-122.41',
+                  'display_name': 'Address $q',
+                  'address': {'road': 'Road $q', 'city': 'City $q'},
+                },
+              ]),
+              200,
+            );
+          });
 
-      final futures = List.generate(5, (_) => service.searchAddress('450 Sutter St'));
-      final results = await Future.wait(futures);
+          final service = LocationGeocodingService(
+            client: mockClient,
+            maxCacheEntries: 2,
+          );
 
-      expect(httpCallCount, 1);
-      for (final res in results) {
-        expect(res.first.city, 'San Francisco');
-      }
-    });
+          await service.searchAddress('Query A');
+          await service.searchAddress('Query B');
+          expect(httpCallCount, 2);
 
-    test('evicts oldest entry when search cache exceeds maxCacheEntries', () async {
-      int httpCallCount = 0;
-      final mockClient = MockClient((request) async {
-        httpCallCount++;
-        final q = request.url.queryParameters['q'] ?? 'unknown';
-        return http.Response(
-          jsonEncode([
-            {
-              'lat': '37.77',
-              'lon': '-122.41',
-              'display_name': 'Address $q',
-              'address': {'road': 'Road $q', 'city': 'City $q'},
-            }
-          ]),
-          200,
-        );
-      });
+          // Cached hit for Query A (refreshes LRU order so Query B becomes oldest)
+          await service.searchAddress('Query A');
+          expect(httpCallCount, 2);
 
-      final service = LocationGeocodingService(client: mockClient, maxCacheEntries: 2);
+          // Adding Query C should evict Query B (since maxCacheEntries == 2)
+          await service.searchAddress('Query C');
+          expect(httpCallCount, 3);
+          expect(service.searchCacheSize, 2);
 
-      await service.searchAddress('Query A');
-      await service.searchAddress('Query B');
-      expect(httpCallCount, 2);
+          // Query A should still be cached
+          await service.searchAddress('Query A');
+          expect(httpCallCount, 3);
 
-      // Cached hit for Query A (refreshes LRU order so Query B becomes oldest)
-      await service.searchAddress('Query A');
-      expect(httpCallCount, 2);
-
-      // Adding Query C should evict Query B (since maxCacheEntries == 2)
-      await service.searchAddress('Query C');
-      expect(httpCallCount, 3);
-      expect(service.searchCacheSize, 2);
-
-      // Query A should still be cached
-      await service.searchAddress('Query A');
-      expect(httpCallCount, 3);
-
-      // Query B was evicted, so querying it again triggers HTTP call #4
-      await service.searchAddress('Query B');
-      expect(httpCallCount, 4);
-    });
-  });
+          // Query B was evicted, so querying it again triggers HTTP call #4
+          await service.searchAddress('Query B');
+          expect(httpCallCount, 4);
+        },
+      );
+    },
+  );
 
   group('5. AppErrorLogger Structured Telemetry Ring Buffer', () {
     test('records structured error events and enforces maxBufferSize', () {

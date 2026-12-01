@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Semantic status badge with neumorphic inset styling
 import 'package:flutter/material.dart';
+
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
@@ -121,7 +122,9 @@ class StatusBadge extends StatelessWidget {
         icon = Icons.directions_car_rounded;
         break;
       case 'arrived':
-        color = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+        color = isDark
+            ? NeumorphicColors.tealLight
+            : NeumorphicColors.tealPrimary;
         label = 'Arrived';
         icon = Icons.location_on_rounded;
         break;
@@ -132,7 +135,9 @@ class StatusBadge extends StatelessWidget {
         break;
       case 'in_service':
       case 'in_session':
-        color = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+        color = isDark
+            ? NeumorphicColors.tealLight
+            : NeumorphicColors.tealPrimary;
         label = 'In Service';
         icon = Icons.play_circle_outline_rounded;
         break;
@@ -164,7 +169,9 @@ class StatusBadge extends StatelessWidget {
         icon = Icons.check_circle_rounded;
         break;
       case 'deposit_paid':
-        color = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+        color = isDark
+            ? NeumorphicColors.tealLight
+            : NeumorphicColors.tealPrimary;
         label = 'Deposit Paid';
         icon = Icons.payments_rounded;
         break;
@@ -187,7 +194,9 @@ class StatusBadge extends StatelessWidget {
       case 'pending':
       default:
         color = NeumorphicColors.warningFor(isDark);
-        label = status.isNotEmpty ? '${status[0].toUpperCase()}${status.substring(1)}' : 'Pending';
+        label = status.isNotEmpty
+            ? '${status[0].toUpperCase()}${status.substring(1)}'
+            : 'Pending';
         icon = Icons.hourglass_top_rounded;
         break;
     }

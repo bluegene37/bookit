@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_button.dart';
@@ -127,13 +128,17 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       return;
     }
 
-    final success = await ref.read(authProvider.notifier).signUp(
-      email: email,
-      password: password,
-      fullName: name,
-      role: _selectedRole,
-      phone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
-    );
+    final success = await ref
+        .read(authProvider.notifier)
+        .signUp(
+          email: email,
+          password: password,
+          fullName: name,
+          role: _selectedRole,
+          phone: _phoneController.text.trim().isNotEmpty
+              ? _phoneController.text.trim()
+              : null,
+        );
 
     /*
     // Gene - Nov, 03, 2026: Sign up without explicit failure SnackBar feedback
@@ -228,7 +233,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         context.go('/');
       }
     } else if (mounted) {
-      final errorMsg = ref.read(authProvider).error ??
+      final errorMsg =
+          ref.read(authProvider).error ??
           'Unable to create your account right now. Please check your details and try again.';
       showErrorSnack(errorMsg);
     }
@@ -238,7 +244,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _handleResendConfirmation(String email) async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await ref.read(authProvider.notifier).resendConfirmationEmail(email);
+    final ok = await ref
+        .read(authProvider.notifier)
+        .resendConfirmationEmail(email);
     if (!mounted) return;
     messenger.hideCurrentSnackBar();
     final latest = ref.read(authProvider);
@@ -257,8 +265,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            latest.error ??
-                'Unable to resend confirmation email right now. Please try again.',
+            latest.error ?? 'Unable to resend confirmation email right now. Please try again.',
           ),
           backgroundColor: NeumorphicColors.errorFor(isDark),
           behavior: SnackBarBehavior.floating,
@@ -275,10 +282,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     Color accent,
   ) {
     final pendingEmail = authState.pendingConfirmationEmail ?? '';
-    final textPrimary =
-        isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return Column(
       children: [
@@ -318,10 +327,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.1),
+                    color: NeumorphicColors.errorFor(isDark)
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.3),
+                      color: NeumorphicColors.errorFor(isDark)
+                          .withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(
@@ -424,11 +435,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Create Account',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         /*
         // Gene - Nov, 03, 2026: Leading back button without tooltip or deep-link GoRouter.canPop() safety
         leading: IconButton(
@@ -461,34 +477,43 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               */
               // Gene - Nov, 22, 2026: Switch to Check Your Email card when signup requires email confirmation
               child: authState.needsEmailConfirmation
-                  ? _buildPendingConfirmationCard(context, authState, isDark, accent)
+                  ? _buildPendingConfirmationCard(
+                      context,
+                      authState,
+                      isDark,
+                      accent,
+                    )
                   : Column(
-                children: [
-                  // Gene - Nov, 08, 2026: Added minimalist Geometric 'B' + Checkmark BookItLogo above Join BookIt heading
-                  const BookItLogo(size: 60),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Join BookIt',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Seamless booking for medical, dental, and specialty care',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                      children: [
+                        // Gene - Nov, 08, 2026: Added minimalist Geometric 'B' + Checkmark BookItLogo above Join BookIt heading
+                        const BookItLogo(size: 60),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Join BookIt',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Seamless booking for medical, dental, and specialty care',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
 
-                  // Role Selection Pills
-                  /*
+                        // Role Selection Pills
+                        /*
                   // Gene - Nov, 03, 2026: Fixed 2-column Row clipped role chip labels at 320px/375px 1.5x text scale
                   Row(
                     children: [
@@ -512,124 +537,155 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     ],
                   ),
                   */
-                  // Gene - Nov, 14, 2026: Stack role chips vertically on narrow/scaled viewports to eliminate horizontal clipping and vertical overflow
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                      final stackChips = constraints.maxWidth < 360 * textScale;
-                      final clientChip = NeumorphicChip(
-                        label: 'Patient / Client',
-                        icon: Icons.person_outline,
-                        isSelected: _selectedRole == 'client',
-                        onTap: () => setState(() => _selectedRole = 'client'),
-                      );
-                      final clinicChip = NeumorphicChip(
-                        label: 'Clinic / Business',
-                        icon: Icons.storefront_outlined,
-                        isSelected: _selectedRole == 'business_owner',
-                        onTap: () => setState(() => _selectedRole = 'business_owner'),
-                      );
-                      if (stackChips) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            clientChip,
-                            const SizedBox(height: 10),
-                            clinicChip,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: clientChip),
-                          const SizedBox(width: 12),
-                          Expanded(child: clinicChip),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
+                        // Gene - Nov, 14, 2026: Stack role chips vertically on narrow/scaled viewports to eliminate horizontal clipping and vertical overflow
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textScale = MediaQuery.textScalerOf(context)
+                                .scale(1.0);
+                            final stackChips =
+                                constraints.maxWidth < 360 * textScale;
+                            final clientChip = NeumorphicChip(
+                              label: 'Patient / Client',
+                              icon: Icons.person_outline,
+                              isSelected: _selectedRole == 'client',
+                              onTap: () =>
+                                  setState(() => _selectedRole = 'client'),
+                            );
+                            final clinicChip = NeumorphicChip(
+                              label: 'Clinic / Business',
+                              icon: Icons.storefront_outlined,
+                              isSelected: _selectedRole == 'business_owner',
+                              onTap: () => setState(
+                                () => _selectedRole = 'business_owner',
+                              ),
+                            );
+                            if (stackChips) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  clientChip,
+                                  const SizedBox(height: 10),
+                                  clinicChip,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: clientChip),
+                                const SizedBox(width: 12),
+                                Expanded(child: clinicChip),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 24),
 
-                  // Form Container
-                  NeumorphicContainer(
-                    borderRadius: 24.0,
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (authState.error != null) ...[
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.3)),
-                            ),
-                            /*
+                        // Form Container
+                        NeumorphicContainer(
+                          borderRadius: 24.0,
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (authState.error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: NeumorphicColors.errorFor(isDark)
+                                        .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: NeumorphicColors.errorFor(isDark)
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  /*
                             // Gene - Nov, 05, 2026: Plain Text-only signup error banner without leading icon
                             child: Text(
                               authState.error!,
                               style: TextStyle(color: NeumorphicColors.errorFor(isDark), fontSize: 13),
                             ),
                             */
-                            // Gene - Nov, 22, 2026: Added clear error icon alongside friendly inline signup error banner text
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.error_outline_rounded,
-                                  size: 18,
-                                  color: NeumorphicColors.errorFor(isDark),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    authState.error!,
-                                    style: TextStyle(
-                                      color: NeumorphicColors.errorFor(isDark),
-                                      fontSize: 13,
-                                    ),
+                                  // Gene - Nov, 22, 2026: Added clear error icon alongside friendly inline signup error banner text
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.error_outline_rounded,
+                                        size: 18,
+                                        color: NeumorphicColors.errorFor(
+                                          isDark,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          authState.error!,
+                                          style: TextStyle(
+                                            color: NeumorphicColors.errorFor(
+                                              isDark,
+                                            ),
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
+                                const SizedBox(height: 16),
                               ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
 
-                        NeumorphicTextField(
-                          controller: _nameController,
-                          labelText: 'Full Name',
-                          hintText: 'e.g. Michael Chen or Dr. Sarah Lin',
-                          prefixIcon: Icon(Icons.person_outline, size: 18, color: accent),
-                        ),
-                        const SizedBox(height: 14),
+                              NeumorphicTextField(
+                                controller: _nameController,
+                                labelText: 'Full Name',
+                                hintText: 'e.g. Michael Chen or Dr. Sarah Lin',
+                                prefixIcon: Icon(
+                                  Icons.person_outline,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
 
-                        NeumorphicTextField(
-                          controller: _emailController,
-                          labelText: 'Email Address',
-                          hintText: 'e.g. michael@example.com',
-                          keyboardType: TextInputType.emailAddress,
-                          prefixIcon: Icon(Icons.email_outlined, size: 18, color: accent),
-                        ),
-                        const SizedBox(height: 14),
+                              NeumorphicTextField(
+                                controller: _emailController,
+                                labelText: 'Email Address',
+                                hintText: 'e.g. michael@example.com',
+                                keyboardType: TextInputType.emailAddress,
+                                prefixIcon: Icon(
+                                  Icons.email_outlined,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
 
-                        NeumorphicTextField(
-                          controller: _phoneController,
-                          labelText: 'Phone Number (Optional)',
-                          hintText: 'e.g. +1 (555) 000-0000',
-                          keyboardType: TextInputType.phone,
-                          prefixIcon: Icon(Icons.phone_outlined, size: 18, color: accent),
-                        ),
-                        const SizedBox(height: 14),
+                              NeumorphicTextField(
+                                controller: _phoneController,
+                                labelText: 'Phone Number (Optional)',
+                                hintText: 'e.g. +1 (555) 000-0000',
+                                keyboardType: TextInputType.phone,
+                                prefixIcon: Icon(
+                                  Icons.phone_outlined,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
 
-                        NeumorphicTextField(
-                          controller: _passwordController,
-                          labelText: 'Password',
-                          hintText: 'Create a password (min 6 characters)',
-                          obscureText: _obscurePassword,
-                          prefixIcon: Icon(Icons.lock_outline, size: 18, color: accent),
-                          /*
+                              NeumorphicTextField(
+                                controller: _passwordController,
+                                labelText: 'Password',
+                                hintText:
+                                    'Create a password (min 6 characters)',
+                                obscureText: _obscurePassword,
+                                prefixIcon: Icon(
+                                  Icons.lock_outline,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                                /*
                           // Gene - Nov, 03, 2026: Password visibility IconButton missing semantic tooltip
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -640,57 +696,71 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
                           */
-                          // Gene - Nov, 14, 2026: Added accessible tooltip and WCAG-compliant icon color
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                              size: 18,
-                              color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
-                            ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+                                // Gene - Nov, 14, 2026: Added accessible tooltip and WCAG-compliant icon color
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Show password'
+                                      : 'Hide password',
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    size: 18,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextMuted
+                                        : NeumorphicColors.lightTextMuted,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
 
-                        NeumorphicTextField(
-                          controller: _confirmPasswordController,
-                          labelText: 'Confirm Password',
-                          hintText: 'Repeat password',
-                          obscureText: _obscurePassword,
-                          prefixIcon: Icon(Icons.lock_outline, size: 18, color: accent),
+                              NeumorphicTextField(
+                                controller: _confirmPasswordController,
+                                labelText: 'Confirm Password',
+                                hintText: 'Repeat password',
+                                obscureText: _obscurePassword,
+                                prefixIcon: Icon(
+                                  Icons.lock_outline,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+
+                              NeumorphicButton(
+                                isPrimary: true,
+                                isLoading: authState.isLoading,
+                                onPressed: _handleSignUp,
+                                child: const Text('Create Account'),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 24),
 
-                        NeumorphicButton(
-                          isPrimary: true,
-                          isLoading: authState.isLoading,
-                          onPressed: _handleSignUp,
-                          child: const Text('Create Account'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Gene - Nov, 03, 2026: Wrapped sign-in footer link in Wrap to eliminate mobile flex overflows
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Already registered?',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                        ),
-                      ),
-                      /*
+                        // Gene - Nov, 03, 2026: Wrapped sign-in footer link in Wrap to eliminate mobile flex overflows
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Already registered?',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextSecondary
+                                    : NeumorphicColors.lightTextSecondary,
+                              ),
+                            ),
+                            /*
                       // Gene - Nov, 03, 2026: Navigated to /login without clearing stale signup error banner
                       TextButton(
                         onPressed: () => context.push('/login'),
                       */
-                      /*
+                            /*
                       // Gene - Nov, 22, 2026: Clear stale auth error banner before navigating to /login
                       TextButton(
                         onPressed: () {
@@ -698,24 +768,26 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           context.push('/login');
                         },
                       */
-                      // Gene - Nov, 22, 2026: Clear both stale auth error and pending confirmation state before navigating to /login
-                      TextButton(
-                        onPressed: () {
-                          ref.read(authProvider.notifier).clearPendingConfirmation();
-                          context.push('/login');
-                        },
-                        child: Text(
-                          'Sign In',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
+                            // Gene - Nov, 22, 2026: Clear both stale auth error and pending confirmation state before navigating to /login
+                            TextButton(
+                              onPressed: () {
+                                ref
+                                    .read(authProvider.notifier)
+                                    .clearPendingConfirmation();
+                                context.push('/login');
+                              },
+                              child: Text(
+                                'Sign In',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  /*
+                        /*
                   // Gene - Nov, 03, 2026: Previous Row widget that caused overflow on narrow widths
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -725,8 +797,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     ],
                   ),
                   */
-                ],
-              ),
+                      ],
+                    ),
             ),
           ),
         ),

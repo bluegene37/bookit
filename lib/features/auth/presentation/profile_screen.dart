@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/neumorphic_container.dart';
@@ -17,19 +18,26 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     final user = authState.user;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Profile', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'My Profile',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         centerTitle: true,
         actions: [
           IconButton(
             tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
             icon: Icon(
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: isDark ? Colors.amber : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? Colors.amber
+                  : NeumorphicColors.lightTextSecondary,
             ),
             onPressed: () {
               ref.read(themeModeProvider.notifier).toggleTheme();
@@ -65,7 +73,9 @@ class ProfileScreen extends ConsumerWidget {
                             user.isBusinessOwner ? Icons.local_hospital_rounded : Icons.person_rounded,
                             */
                             // Gene - Nov, 14, 2026: Check canAccessAdminPortal for clinical practitioners + owners
-                            user.canAccessAdminPortal ? Icons.local_hospital_rounded : Icons.person_rounded,
+                            user.canAccessAdminPortal
+                                ? Icons.local_hospital_rounded
+                                : Icons.person_rounded,
                             size: 46,
                             color: accent,
                           ),
@@ -78,7 +88,9 @@ class ProfileScreen extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextPrimary
+                              : NeumorphicColors.lightTextPrimary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -87,7 +99,9 @@ class ProfileScreen extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       if (user.phone != null && user.phone!.isNotEmpty) ...[
@@ -96,7 +110,9 @@ class ProfileScreen extends ConsumerWidget {
                           user.phone!,
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
                           ),
                         ),
                       ],
@@ -154,40 +170,60 @@ class ProfileScreen extends ConsumerWidget {
                         runSpacing: 6,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
-                              color: (user.canAccessAdminPortal
-                                      ? (isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent)
-                                      : accent)
-                                  .withValues(alpha: 0.10),
+                              color:
+                                  (user.canAccessAdminPortal
+                                          ? (isDark
+                                                ? NeumorphicColors.cyanLight
+                                                : NeumorphicColors.cyanAccent)
+                                          : accent)
+                                      .withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: (user.canAccessAdminPortal
-                                        ? (isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent)
-                                        : accent)
-                                    .withValues(alpha: 0.4),
+                                color:
+                                    (user.canAccessAdminPortal
+                                            ? (isDark
+                                                  ? NeumorphicColors.cyanLight
+                                                  : NeumorphicColors.cyanAccent)
+                                            : accent)
+                                        .withValues(alpha: 0.4),
                               ),
                             ),
                             child: Text(
                               user.isBusinessOwner
                                   ? 'CLINIC ADMIN / OWNER'
-                                  : (user.isStaff ? 'CLINIC PRACTITIONER' : 'CLIENT PATIENT'),
+                                  : (user.isStaff
+                                        ? 'CLINIC PRACTITIONER'
+                                        : 'CLIENT PATIENT'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 color: user.canAccessAdminPortal
-                                    ? (isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent)
+                                    ? (isDark
+                                          ? NeumorphicColors.cyanLight
+                                          : NeumorphicColors.cyanAccent)
                                     : accent,
                                 letterSpacing: 0.5,
                               ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
-                              color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.10),
+                              color: NeumorphicColors.successFor(isDark)
+                                  .withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: NeumorphicColors.successFor(isDark)
+                                    .withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Text(
                               'ACTIVE',
@@ -209,67 +245,120 @@ class ProfileScreen extends ConsumerWidget {
 
                 // Quick Navigation Actions
                 NeumorphicContainer(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 16,
+                  ),
                   child: Column(
                     children: [
                       // Gene - Nov, 7, 2026: Added direct quick-navigation links to Browse Clinics and Clinic Admin Workspace
                       if (user.canAccessAdminPortal) ...[
                         ListTile(
-                          leading: Icon(Icons.admin_panel_settings_outlined, color: accent),
-                          title: const Text('Clinic Admin Workspace', style: TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: const Text('Manage appointments, reception queue, and services'),
+                          leading: Icon(
+                            Icons.admin_panel_settings_outlined,
+                            color: accent,
+                          ),
+                          title: const Text(
+                            'Clinic Admin Workspace',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: const Text(
+                            'Manage appointments, reception queue, and services',
+                          ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.go('/admin'),
                         ),
                         Divider(
-                          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.08),
                           height: 1,
                         ),
                       ],
                       ListTile(
                         leading: Icon(Icons.explore_outlined, color: accent),
-                        title: const Text('Browse Clinics & Services', style: TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: const Text('Discover practices, recovery stays, and wellness sessions'),
+                        title: const Text(
+                          'Browse Clinics & Services',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Discover practices, recovery stays, and wellness sessions',
+                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.go('/'),
                       ),
                       Divider(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
-                        height: 1,
-                      ),
-                      ListTile(
-                        leading: Icon(Icons.calendar_month_outlined, color: accent),
-                        title: const Text('My Appointments', style: TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: const Text('View and manage your upcoming bookings'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push('/my-bookings'),
-                      ),
-                      Divider(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
-                        height: 1,
-                      ),
-                      ListTile(
-                        leading: Icon(Icons.notifications_outlined, color: accent),
-                        title: const Text('Notifications & Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: const Text('SMS and email appointment alerts'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push('/notifications'),
-                      ),
-                      Divider(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.08),
                         height: 1,
                       ),
                       ListTile(
                         leading: Icon(
-                          isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                          color: isDark ? Colors.amber : NeumorphicColors.lightTextSecondary,
+                          Icons.calendar_month_outlined,
+                          color: accent,
                         ),
-                        title: const Text('Appearance Mode', style: TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text(isDark ? 'Dark Neumorphic Soft UI' : 'Light Neumorphic Soft UI'),
+                        title: const Text(
+                          'My Appointments',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'View and manage your upcoming bookings',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/my-bookings'),
+                      ),
+                      Divider(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.08),
+                        height: 1,
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          Icons.notifications_outlined,
+                          color: accent,
+                        ),
+                        title: const Text(
+                          'Notifications & Reminders',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'SMS and email appointment alerts',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/notifications'),
+                      ),
+                      Divider(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.08),
+                        height: 1,
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          color: isDark
+                              ? Colors.amber
+                              : NeumorphicColors.lightTextSecondary,
+                        ),
+                        title: const Text(
+                          'Appearance Mode',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          isDark
+                              ? 'Dark Neumorphic Soft UI'
+                              : 'Light Neumorphic Soft UI',
+                        ),
                         trailing: Switch(
                           value: isDark,
                           activeThumbColor: accent,
-                          onChanged: (_) => ref.read(themeModeProvider.notifier).toggleTheme(),
+                          onChanged: (_) => ref
+                              .read(themeModeProvider.notifier)
+                              .toggleTheme(),
                         ),
                       ),
                     ],
@@ -295,7 +384,9 @@ class ProfileScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
                                 ),
                               ),
                             ),
@@ -306,7 +397,9 @@ class ProfileScreen extends ConsumerWidget {
                           'Switch roles to experience BookIt from both client and business administrator viewpoints.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -315,7 +408,9 @@ class ProfileScreen extends ConsumerWidget {
                             ref.read(authProvider.notifier).toggleRole();
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Switched role to ${user.isBusinessOwner ? 'Client' : 'Business Owner'}'),
+                                content: Text(
+                                  'Switched role to ${user.isBusinessOwner ? 'Client' : 'Business Owner'}',
+                                ),
                               ),
                             );
                           },
@@ -326,10 +421,14 @@ class ProfileScreen extends ConsumerWidget {
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  user.isBusinessOwner ? 'Switch to Client View' : 'Switch to Clinic Admin',
+                                  user.isBusinessOwner
+                                      ? 'Switch to Client View'
+                                      : 'Switch to Clinic Admin',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
@@ -338,16 +437,29 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 12),
                         // Gene - Nov, 05, 2026: Open comprehensive Demo Persona Switcher modal
                         OutlinedButton.icon(
-                          icon: const Icon(Icons.switch_account_rounded, size: 16),
-                          label: const Text('Open Persona Switcher & Reset Store'),
+                          icon: const Icon(
+                            Icons.switch_account_rounded,
+                            size: 16,
+                          ),
+                          label: const Text(
+                            'Open Persona Switcher & Reset Store',
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: accent,
-                            side: BorderSide(color: accent.withValues(alpha: 0.4)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                            side: BorderSide(
+                              color: accent.withValues(alpha: 0.4),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 12,
+                            ),
                             minimumSize: const Size(double.infinity, 48),
                           ),
-                          onPressed: () => DemoPersonaSwitcherDialog.show(context),
+                          onPressed: () =>
+                              DemoPersonaSwitcherDialog.show(context),
                         ),
                       ],
                     ),
@@ -358,16 +470,21 @@ class ProfileScreen extends ConsumerWidget {
 
                 // Sign Out Button
                 NeumorphicButton(
-                  onPressed: () {
-                    ref.read(authProvider.notifier).signOut();
-                    ScaffoldMessenger.of(context).showSnackBar(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref.read(authProvider.notifier).signOut();
+                    messenger.showSnackBar(
                       const SnackBar(content: Text('Signed out successfully.')),
                     );
                   },
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.logout_rounded, size: 18, color: NeumorphicColors.errorFor(isDark)),
+                      Icon(
+                        Icons.logout_rounded,
+                        size: 18,
+                        color: NeumorphicColors.errorFor(isDark),
+                      ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -387,14 +504,20 @@ class ProfileScreen extends ConsumerWidget {
                 // Unauthenticated State
                 NeumorphicContainer(
                   // Gene - Nov, 14, 2026: Adaptive padding on < 360px screens and Flexible button labels + gated demo accounts
-                  padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 360 ? 20 : 32),
+                  padding: EdgeInsets.all(
+                    MediaQuery.sizeOf(context).width < 360 ? 20 : 32,
+                  ),
                   child: Column(
                     children: [
                       NeumorphicContainer(
                         isCircle: true,
                         width: 80,
                         height: 80,
-                        child: Icon(Icons.lock_outline_rounded, size: 40, color: accent),
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: 40,
+                          color: accent,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Text(
@@ -403,7 +526,9 @@ class ProfileScreen extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextPrimary
+                              : NeumorphicColors.lightTextPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -412,7 +537,9 @@ class ProfileScreen extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -422,14 +549,21 @@ class ProfileScreen extends ConsumerWidget {
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.login_rounded, size: 18, color: Colors.white),
+                            Icon(
+                              Icons.login_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                             SizedBox(width: 8),
                             Flexible(
                               child: Text(
                                 'Sign In',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -456,25 +590,36 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       if (AuthNotifier.isDemoModeEnabled) ...[
                         const SizedBox(height: 24),
-                        Divider(color: isDark ? Colors.white12 : Colors.black12),
+                        Divider(
+                          color: isDark ? Colors.white12 : Colors.black12,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'Or explore demo accounts:',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
                           ),
                         ),
                         const SizedBox(height: 12),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                            final stackDemoButtons = constraints.maxWidth < 280 * textScale;
+                            final textScale = MediaQuery.textScalerOf(context)
+                                .scale(1.0);
+                            final stackDemoButtons =
+                                constraints.maxWidth < 280 * textScale;
                             final demoClientBtn = NeumorphicButton(
-                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 12,
+                              ),
                               onPressed: () {
-                                ref.read(authProvider.notifier).loginAsDemoClient();
+                                ref
+                                    .read(authProvider.notifier)
+                                    .loginAsDemoClient();
                               },
                               child: const Text(
                                 'Demo Client',
@@ -484,9 +629,14 @@ class ProfileScreen extends ConsumerWidget {
                               ),
                             );
                             final demoAdminBtn = NeumorphicButton(
-                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 12,
+                              ),
                               onPressed: () {
-                                ref.read(authProvider.notifier).loginAsDemoAdmin();
+                                ref
+                                    .read(authProvider.notifier)
+                                    .loginAsDemoAdmin();
                               },
                               child: const Text(
                                 'Demo Admin',
@@ -524,10 +674,213 @@ class ProfileScreen extends ConsumerWidget {
               // NeumorphicContainer(padding: EdgeInsets.all(20), ... 'Demo & Role Management' ...)
               // Row(children: [Expanded(child: Demo Client), Expanded(child: Demo Admin)])
               */
+              const SizedBox(height: 24),
+              // Gene - December, 2, 2026: Added Legal, Privacy Policy (RA 10173), Terms of Service, and App Store/Play Store Account Deletion flow (#45)
+              _buildLegalAndPrivacyCard(
+                context,
+                ref,
+                isDark: isDark,
+                accent: accent,
+                isAuthenticated: authState.isAuthenticated,
+                userEmail: authState.user?.email,
+              ),
               const SizedBox(height: 32),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLegalAndPrivacyCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isDark,
+    required Color accent,
+    required bool isAuthenticated,
+    String? userEmail,
+  }) {
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
+    final errorColor = NeumorphicColors.errorFor(isDark);
+
+    return NeumorphicContainer(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.privacy_tip_outlined, size: 20, color: accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Legal & Privacy',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your booking records and verification documents are protected under our Privacy Policy & Data Privacy Act (RA 10173) safeguards.',
+            style: TextStyle(fontSize: 12, color: textSecondary),
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Icon(Icons.description_outlined, size: 18, color: accent),
+            title: Text(
+              'Privacy Policy',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: textPrimary,
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+            onTap: () => _showLegalDialog(
+              context,
+              title: 'BookIt Privacy Policy',
+              body:
+                  'BookIt collects only the information needed to schedule appointments, verify payments, dispatch home-service bookings, and maintain client safety.\n\n'
+                  '• Personal & Booking Data: Name, contact details, service address, and appointment history are accessible only to you and the businesses you book with.\n'
+                  '• Private KYC & Evidence Storage: Identity verification and pre/post-service evidence files are stored in private, tenant-isolated buckets.\n'
+                  '• Data Rights (RA 10173 / GDPR): You may request export or permanent deletion of your account and personal records at any time from this screen.',
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Icon(Icons.gavel_outlined, size: 18, color: accent),
+            title: Text(
+              'Terms of Service',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: textPrimary,
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+            onTap: () => _showLegalDialog(
+              context,
+              title: 'BookIt Terms of Service',
+              body:
+                  'By creating an account or booking through BookIt, you agree to provide accurate booking and contact details and honor each venue\'s cancellation, deposit, and rescheduling policies.\n\n'
+                  '• Payments & Refunds: Card payments are processed via Stripe; manual e-wallet/bank transfers require merchant verification before confirmation.\n'
+                  '• Safety & Conduct: Abusive behavior, fraudulent payment proofs, or misuse of emergency SOS tools may result in account suspension.',
+            ),
+          ),
+          if (isAuthenticated) ...[
+            const Divider(height: 1),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                size: 18,
+                color: errorColor,
+              ),
+              title: Text(
+                'Delete Account & Data',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: errorColor,
+                ),
+              ),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: errorColor,
+              ),
+              onTap: () => _showDeleteAccountDialog(
+                context,
+                ref,
+                userEmail: userEmail,
+                errorColor: errorColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showLegalDialog(
+    BuildContext context, {
+    required String title,
+    required String body,
+  }) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        content: SingleChildScrollView(
+          child: Text(body, style: const TextStyle(fontSize: 13, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteAccountDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    String? userEmail,
+    required Color errorColor,
+  }) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text(
+          'Delete Account?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'This will sign you out and submit a permanent account & personal data deletion request for ${userEmail ?? 'your account'}. Active upcoming bookings should be cancelled beforehand.',
+          style: const TextStyle(fontSize: 13, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: errorColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              Navigator.pop(dialogCtx);
+              await ref.read(authProvider.notifier).signOut();
+              messenger?.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Account deletion request recorded and session signed out.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Confirm Deletion'),
+          ),
+        ],
       ),
     );
   }

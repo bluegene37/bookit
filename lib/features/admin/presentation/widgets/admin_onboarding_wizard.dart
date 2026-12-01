@@ -1,8 +1,10 @@
 // Gene - Nov, 04, 2026: Admin Onboarding Wizard for business registration & template inheritance
 // Gene - Nov, 14, 2026: Added dart:math for text-scaled responsive grid extent calculations
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly onboarding error messages
 import '../../../../core/utils/app_error_formatter.dart';
@@ -21,10 +23,13 @@ import '../../../../models/service_item.dart';
 import '../../../../models/business_staff.dart';
 import '../../../../services/business_service.dart';
 import '../../../../services/auth_service.dart';
+
 // Gene - Nov, 05, 2026: Added Uuid import for PostgreSQL UUID compliant IDs
 import 'package:uuid/uuid.dart';
+
 // Gene - Nov 06, 2026: Added location geocoding service and interactive map pin-picker widget
 import 'dart:async';
+
 import '../../../../services/location_geocoding_service.dart';
 import 'location_pin_picker.dart';
 
@@ -34,7 +39,8 @@ class AdminOnboardingWizard extends ConsumerStatefulWidget {
   const AdminOnboardingWizard({super.key, this.onCompleted});
 
   @override
-  ConsumerState<AdminOnboardingWizard> createState() => _AdminOnboardingWizardState();
+  ConsumerState<AdminOnboardingWizard> createState() =>
+      _AdminOnboardingWizardState();
 }
 
 class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
@@ -58,7 +64,8 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
   // Gene - Nov 06, 2026: Coordinates and debouncer for interactive map pin-picker
   double? _latitude;
   double? _longitude;
-  final GlobalKey<LocationPinPickerState> _pinPickerKey = GlobalKey<LocationPinPickerState>();
+  final GlobalKey<LocationPinPickerState> _pinPickerKey =
+      GlobalKey<LocationPinPickerState>();
   Timer? _addressDebounce;
 
   @override
@@ -74,7 +81,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
   void _onAddressChanged() {
     _addressDebounce?.cancel();
     _addressDebounce = Timer(const Duration(milliseconds: 600), () async {
-      final query = '${_addressController.text.trim()}, ${_cityController.text.trim()}'.trim();
+      final query =
+          '${_addressController.text.trim()}, ${_cityController.text.trim()}'
+              .trim();
       if (query.length > 5) {
         final geocoder = ref.read(locationGeocodingServiceProvider);
         final results = await geocoder.searchAddress(query);
@@ -84,7 +93,11 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
             _latitude = loc.latitude;
             _longitude = loc.longitude;
           });
-          _pinPickerKey.currentState?.moveToLocation(loc.latitude, loc.longitude, addressLabel: loc.formattedAddress);
+          _pinPickerKey.currentState?.moveToLocation(
+            loc.latitude,
+            loc.longitude,
+            addressLabel: loc.formattedAddress,
+          );
         }
       }
     });
@@ -225,7 +238,8 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
       );
       */
       // Gene - Dec, 01, 2026: Propagate template fulfillment_mode and service_area onto provisioned business
-      final rawTplServiceArea = _selectedTemplate!.defaultSettings['service_area'];
+      final rawTplServiceArea =
+          _selectedTemplate!.defaultSettings['service_area'];
       final newBusiness = Business(
         id: businessId,
         ownerId: ownerId,
@@ -237,20 +251,29 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         description: _descriptionController.text.trim().isNotEmpty
             ? _descriptionController.text.trim()
             : _selectedTemplate!.description,
-        address: _addressController.text.trim().isNotEmpty ? _addressController.text.trim() : null,
-        city: _cityController.text.trim().isNotEmpty ? _cityController.text.trim() : null,
+        address: _addressController.text.trim().isNotEmpty
+            ? _addressController.text.trim()
+            : null,
+        city: _cityController.text.trim().isNotEmpty
+            ? _cityController.text.trim()
+            : null,
         latitude: _latitude,
         longitude: _longitude,
-        contactPhone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
-        contactEmail: _emailController.text.trim().isNotEmpty ? _emailController.text.trim() : null,
+        contactPhone: _phoneController.text.trim().isNotEmpty
+            ? _phoneController.text.trim()
+            : null,
+        contactEmail: _emailController.text.trim().isNotEmpty
+            ? _emailController.text.trim()
+            : null,
         settings: {
           ..._selectedTemplate!.defaultSettings,
           'currency': _selectedCurrency,
         },
         uiConfig: _selectedTemplate!.uiConfig,
         fulfillmentMode:
-            (_selectedTemplate!.defaultSettings['fulfillment_mode'] as String?) ??
-                'in_venue',
+            (_selectedTemplate!.defaultSettings['fulfillment_mode']
+                as String?) ??
+            'in_venue',
         serviceArea: rawTplServiceArea is Map
             ? Map<String, dynamic>.from(rawTplServiceArea)
             : const {},
@@ -305,20 +328,40 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         );
       }
 
-      // Provision via business service
-      await ref.read(businessServiceProvider).createBusiness(
-        business: newBusiness,
-        services: servicesToInsert,
-        staff: staffToInsert,
-      );
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      // Gene - December, 2, 2026: Retry once with unique suffix if slug collides (23505) and invalidate both business list providers
+      try {
+        await ref
+            .read(businessServiceProvider)
+            .createBusiness(
+              business: newBusiness,
+              services: servicesToInsert,
+              staff: staffToInsert,
+            );
+      } catch (e) {
+        final msg = e.toString().toLowerCase();
+        if (msg.contains('23505') && msg.contains('slug')) {
+          final uniqueSlug =
+              '$slug-${DateTime.now().millisecondsSinceEpoch % 10000}';
+          await ref
+              .read(businessServiceProvider)
+              .createBusiness(
+                business: newBusiness.copyWith(slug: uniqueSlug),
+                services: servicesToInsert,
+                staff: staffToInsert,
+              );
+        } else {
+          rethrow;
+        }
+      }
 
-      // Invalidate list provider so admin dashboard refreshes
       ref.invalidate(businessListProvider);
+      ref.invalidate(adminBusinessListProvider);
 
       if (mounted) {
         Navigator.of(context).pop(newBusiness.id);
         widget.onCompleted?.call();
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           SnackBar(
             content: Text('${newBusiness.name} registered successfully!'),
             backgroundColor: NeumorphicColors.tealPrimary,
@@ -399,7 +442,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     // Gene - Nov, 14, 2026: Compact modal insets/padding, Expanded header, Close tooltip, and responsive action footer
     final isNarrowViewport = MediaQuery.sizeOf(context).width < 600;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
@@ -407,7 +452,8 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
     final screenHeight = MediaQuery.sizeOf(context).height;
     // final isShortViewport = screenHeight < 680 || (screenHeight / textScale) < 520;
     // Gene - Nov, 14, 2026: Tighten short-viewport threshold so 800x600 MediaQuery test surfaces keep standard layout
-    final isShortViewport = screenHeight < 580 || (screenHeight / textScale) < 480;
+    final isShortViewport =
+        screenHeight < 580 || (screenHeight / textScale) < 480;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -425,7 +471,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         child: NeumorphicContainer(
           borderRadius: 20,
           // padding: EdgeInsets.all(isNarrowViewport ? 16 : 24),
-          padding: EdgeInsets.all(isShortViewport ? 12 : (isNarrowViewport ? 16 : 24)),
+          padding: EdgeInsets.all(
+            isShortViewport ? 12 : (isNarrowViewport ? 16 : 24),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -440,7 +488,11 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                           isCircle: true,
                           width: 40,
                           height: 40,
-                          child: Icon(Icons.storefront_rounded, color: accent, size: 22),
+                          child: Icon(
+                            Icons.storefront_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -454,7 +506,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                 style: TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -464,7 +518,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextSecondary
+                                      : NeumorphicColors.lightTextSecondary,
                                 ),
                               ),
                             ],
@@ -483,15 +539,17 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
               SizedBox(height: isShortViewport ? 8 : 16),
 
               // Progress Nodes
-              _buildProgressNodes(isDark, accent, isCompactVertical: isShortViewport),
+              _buildProgressNodes(
+                isDark,
+                accent,
+                isCompactVertical: isShortViewport,
+              ),
               SizedBox(height: isShortViewport ? 8 : 16),
               const Divider(height: 1),
               SizedBox(height: isShortViewport ? 8 : 16),
 
               // Body content
-              Expanded(
-                child: _buildCurrentStepView(isDark, accent),
-              ),
+              Expanded(child: _buildCurrentStepView(isDark, accent)),
 
               SizedBox(height: isShortViewport ? 8 : 16),
               const Divider(height: 1),
@@ -502,20 +560,30 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                 builder: (context, constraints) {
                   final backBtn = _currentStep > 0
                       ? NeumorphicButton(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
                           onPressed: () => setState(() => _currentStep--),
                           child: const Text('Back'),
                         )
                       : null;
                   final nextBtn = NeumorphicButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 12,
+                    ),
                     onPressed: _isSubmitting
                         ? null
                         : () {
                             if (_currentStep == 0) {
                               if (_selectedTemplate == null) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Please select an industry template to continue.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Please select an industry template to continue.',
+                                    ),
+                                  ),
                                 );
                                 return;
                               }
@@ -523,7 +591,11 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                             } else if (_currentStep == 1) {
                               if (_nameController.text.trim().isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Please enter your business name.')),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Please enter your business name.',
+                                    ),
+                                  ),
                                 );
                                 return;
                               }
@@ -555,19 +627,13 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                       runAlignment: WrapAlignment.center,
                       spacing: 12,
                       runSpacing: 8,
-                      children: [
-                        ?backBtn,
-                        nextBtn,
-                      ],
+                      children: [?backBtn, nextBtn],
                     );
                   }
 
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      backBtn ?? const SizedBox.shrink(),
-                      nextBtn,
-                    ],
+                    children: [backBtn ?? const SizedBox.shrink(), nextBtn],
                   );
                 },
               ),
@@ -593,7 +659,11 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
   }
 
   // Gene - Nov, 14, 2026: Responsive Wrap progress nodes when modal width/scale is narrow and accessible dot contrast
-  Widget _buildProgressNodes(bool isDark, Color accent, {bool isCompactVertical = false}) {
+  Widget _buildProgressNodes(
+    bool isDark,
+    Color accent, {
+    bool isCompactVertical = false,
+  }) {
     if (isCompactVertical) {
       // // Gene - Nov, 14, 2026: Previous horizontal SingleChildScrollView caused multiple Scrollable ambiguity in scrollUntilVisible tests
       // return SingleChildScrollView(
@@ -640,11 +710,32 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         return Row(
           children: [
             _buildProgressDot(0, 'Template', isDark, accent),
-            Expanded(child: Container(height: 2, color: _currentStep > 0 ? accent : Colors.grey.withValues(alpha: 0.3))),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: _currentStep > 0
+                    ? accent
+                    : Colors.grey.withValues(alpha: 0.3),
+              ),
+            ),
             _buildProgressDot(1, 'Profile', isDark, accent),
-            Expanded(child: Container(height: 2, color: _currentStep > 1 ? accent : Colors.grey.withValues(alpha: 0.3))),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: _currentStep > 1
+                    ? accent
+                    : Colors.grey.withValues(alpha: 0.3),
+              ),
+            ),
             _buildProgressDot(2, 'Catalog', isDark, accent),
-            Expanded(child: Container(height: 2, color: _currentStep > 2 ? accent : Colors.grey.withValues(alpha: 0.3))),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: _currentStep > 2
+                    ? accent
+                    : Colors.grey.withValues(alpha: 0.3),
+              ),
+            ),
             _buildProgressDot(3, 'Launch', isDark, accent),
           ],
         );
@@ -664,7 +755,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           height: 24,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isCurrent || isDone ? NeumorphicColors.tealPrimary : (isDark ? Colors.grey[800] : Colors.grey[300]),
+            color: isCurrent || isDone
+                ? NeumorphicColors.tealPrimary
+                : (isDark ? Colors.grey[800] : Colors.grey[300]),
           ),
           child: Center(
             child: isDone
@@ -676,7 +769,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                       fontWeight: FontWeight.w700,
                       color: isCurrent
                           ? Colors.white
-                          : (isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary),
+                          : (isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary),
                     ),
                   ),
           ),
@@ -689,7 +784,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
             fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
             color: isCurrent
                 ? accent
-                : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                : (isDark
+                      ? NeumorphicColors.darkTextSecondary
+                      : NeumorphicColors.lightTextSecondary),
           ),
         ),
         const SizedBox(width: 6),
@@ -944,12 +1041,15 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           'Select your business vertical to automatically configure your client booking UI, scheduling engine, intake form, and starter catalog.',
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+            color: isDark
+                ? NeumorphicColors.darkTextSecondary
+                : NeumorphicColors.lightTextSecondary,
           ),
         );
 
         final categoryStrip = categoriesAsync.when(
-          loading: () => const SizedBox(height: 36, child: LinearProgressIndicator()),
+          loading: () =>
+              const SizedBox(height: 36, child: LinearProgressIndicator()),
           error: (_, _) => const SizedBox.shrink(),
           data: (categories) {
             return SingleChildScrollView(
@@ -961,7 +1061,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     isSelected: _selectedCategoryId == null,
                     onTap: () {
                       setState(() => _selectedCategoryId = null);
-                      ref.read(selectedTemplateCategoryIdProvider.notifier).state = null;
+                      ref
+                              .read(selectedTemplateCategoryIdProvider.notifier)
+                              .state =
+                          null;
                     },
                   ),
                   const SizedBox(width: 8),
@@ -975,7 +1078,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                         isSelected: isSelected,
                         onTap: () {
                           setState(() => _selectedCategoryId = cat.id);
-                          ref.read(selectedTemplateCategoryIdProvider.notifier).state = cat.id;
+                          ref
+                              .read(selectedTemplateCategoryIdProvider.notifier)
+                              .state = cat
+                              .id;
                         },
                       ),
                     );
@@ -1008,10 +1114,14 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           data: (templates) {
             return GridView.builder(
               shrinkWrap: isShortStep,
-              physics: isShortStep ? const NeverScrollableScrollPhysics() : null,
+              physics: isShortStep
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: isSingleCol ? 1 : 2,
-                mainAxisExtent: (isSingleCol ? 124.0 : 130.0) * math.max(1.0, textScale * 0.95),
+                mainAxisExtent:
+                    (isSingleCol ? 124.0 : 130.0) *
+                    math.max(1.0, textScale * 0.95),
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
               ),
@@ -1028,7 +1138,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     onTap: () => _onTemplateSelected(template),
                     child: NeumorphicContainer(
                       borderRadius: 14,
-                      border: isSelected ? Border.all(color: accent, width: 2) : null,
+                      border: isSelected
+                          ? Border.all(color: accent, width: 2)
+                          : null,
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1042,8 +1154,8 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                               color: isSelected
                                   ? accent
                                   : (isDark
-                                      ? NeumorphicColors.darkTextSecondary
-                                      : NeumorphicColors.lightTextSecondary),
+                                        ? NeumorphicColors.darkTextSecondary
+                                        : NeumorphicColors.lightTextSecondary),
                               size: 22,
                             ),
                           ),
@@ -1063,8 +1175,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                           color: isSelected
                                               ? accent
                                               : (isDark
-                                                  ? NeumorphicColors.darkTextPrimary
-                                                  : NeumorphicColors.lightTextPrimary),
+                                                    ? NeumorphicColors
+                                                          .darkTextPrimary
+                                                    : NeumorphicColors
+                                                          .lightTextPrimary),
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -1074,13 +1188,19 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                     Flexible(
                                       flex: 0,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: accent.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                         child: Text(
-                                          template.bookingModel.name.toUpperCase(),
+                                          template.bookingModel.name
+                                              .toUpperCase(),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1111,7 +1231,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                 Row(
                                   children: [
                                     Icon(
-                                      template.showStaffSelection ? Icons.person_rounded : Icons.home_work_rounded,
+                                      template.showStaffSelection
+                                          ? Icons.person_rounded
+                                          : Icons.home_work_rounded,
                                       size: 13,
                                       color: isDark
                                           ? NeumorphicColors.darkTextMuted
@@ -1198,7 +1320,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final nameField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Business Name *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Business Name *',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _nameController,
@@ -1212,7 +1337,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final slugField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Slug (URL Handle)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Slug (URL Handle)',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _slugController,
@@ -1223,7 +1351,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final phoneField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Contact Phone', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Contact Phone',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _phoneController,
@@ -1234,7 +1365,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final emailField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Contact Email', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Contact Email',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _emailController,
@@ -1245,7 +1379,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final addressField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Street Address', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Street Address',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _addressController,
@@ -1256,18 +1393,21 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         final cityField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('City / Region', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            const SizedBox(height: 6),
-            NeumorphicTextField(
-              controller: _cityController,
-              hintText: 'City',
+            const Text(
+              'City / Region',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
+            const SizedBox(height: 6),
+            NeumorphicTextField(controller: _cityController, hintText: 'City'),
           ],
         );
         final currencyField = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Billing Currency', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            const Text(
+              'Billing Currency',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 6),
             NeumorphicContainer(
               borderRadius: 14,
@@ -1279,10 +1419,15 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                       : currencies.first.code,
                   isExpanded: true,
                   items: currencies
-                      .map((c) => DropdownMenuItem(
-                            value: c.code,
-                            child: Text('${c.code} (${c.symbol}) — ${c.name}', style: const TextStyle(fontSize: 13)),
-                          ))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.code,
+                          child: Text(
+                            '${c.code} (${c.symbol}) — ${c.name}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedCurrency = val);
@@ -1343,8 +1488,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
               const SizedBox(height: 16),
               LocationPinPicker(
                 key: _pinPickerKey,
-                initialLatitude: _latitude ?? platformConfig.branding.defaultLatitude,
-                initialLongitude: _longitude ?? platformConfig.branding.defaultLongitude,
+                initialLatitude:
+                    _latitude ?? platformConfig.branding.defaultLatitude,
+                initialLongitude:
+                    _longitude ?? platformConfig.branding.defaultLongitude,
                 height: 200,
                 label: '$venueLabel Map Location (Drag or tap map to set pin)',
                 onLocationChanged: (loc) {
@@ -1362,7 +1509,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
               ),
               const SizedBox(height: 16),
 
-              const Text('Short Description', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const Text(
+                'Short Description',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
               const SizedBox(height: 6),
               NeumorphicTextField(
                 controller: _descriptionController,
@@ -1423,7 +1573,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1431,7 +1583,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     'Pre-filled from "${_selectedTemplate?.name}". Toggle or adjust pricing before launch.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                 ],
@@ -1453,32 +1607,48 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                   final srv = _customServices[index];
                   final isIncluded = srv['is_included'] as bool;
                   final durationBadge = Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: isDark ? Colors.grey[800] : Colors.grey[200],
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '${srv['duration_minutes']} min',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   );
                   final policyBadge = Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     // Gene - Nov, 22, 2026: Accurate fixed vs percentage deposit preview badge + multi-currency formatting
                     child: Text(
-                      (srv['payment_policy'] == 'deposit_required' || srv['payment_policy'] == 'deposit')
+                      (srv['payment_policy'] == 'deposit_required' ||
+                              srv['payment_policy'] == 'deposit')
                           ? (srv['deposit_type'] == 'percentage'
-                              ? 'Deposit ${srv['deposit_amount']}%'
-                              : 'Deposit ${PlatformConfig.formatCurrency((srv['deposit_amount'] as num?)?.toDouble() ?? 0.0, currencyCode: _selectedCurrency, decimals: 0)}')
+                                ? 'Deposit ${srv['deposit_amount']}%'
+                                : 'Deposit ${PlatformConfig.formatCurrency((srv['deposit_amount'] as num?)?.toDouble() ?? 0.0, currencyCode: _selectedCurrency, decimals: 0)}')
                           : (srv['payment_policy'] == 'free_consultation'
-                              ? 'Free Session'
-                              : (srv['payment_policy'] == 'full_upfront' ? 'Full Upfront' : 'Pay at Venue')),
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accent),
+                                ? 'Free Session'
+                                : (srv['payment_policy'] == 'full_upfront'
+                                      ? 'Full Upfront'
+                                      : 'Pay at Venue')),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
                     ),
                   );
                   final priceText = Text(
@@ -1489,7 +1659,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary,
+                      color: isDark
+                          ? NeumorphicColors.tealLight
+                          : NeumorphicColors.tealPrimary,
                     ),
                   );
                   final checkboxAndTitle = Row(
@@ -1514,8 +1686,12 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                                 color: isIncluded
-                                    ? (isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary)
-                                    : (isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted),
+                                    ? (isDark
+                                          ? NeumorphicColors.darkTextPrimary
+                                          : NeumorphicColors.lightTextPrimary)
+                                    : (isDark
+                                          ? NeumorphicColors.darkTextMuted
+                                          : NeumorphicColors.lightTextMuted),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1523,7 +1699,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                               srv['description'] as String,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextMuted
+                                    : NeumorphicColors.lightTextMuted,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1538,7 +1716,10 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: NeumorphicContainer(
                       borderRadius: 12,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       child: isNarrow
                           ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1550,7 +1731,8 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                                   child: Wrap(
                                     spacing: 10,
                                     runSpacing: 6,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       durationBadge,
                                       policyBadge,
@@ -1586,7 +1768,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           style: TextStyle(
             fontSize: 12,
             fontStyle: FontStyle.italic,
-            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+            color: isDark
+                ? NeumorphicColors.darkTextSecondary
+                : NeumorphicColors.lightTextSecondary,
           ),
         ),
       ],
@@ -1620,7 +1804,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextPrimary
+                              : NeumorphicColors.lightTextPrimary,
                         ),
                       ),
                     ),
@@ -1631,14 +1817,35 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
                 const SizedBox(height: 12),
 
                 // Settings Breakdown
-                _buildSummaryRow('Chosen Template', _selectedTemplate?.name ?? 'Generic'),
+                _buildSummaryRow(
+                  'Chosen Template',
+                  _selectedTemplate?.name ?? 'Generic',
+                ),
                 _buildSummaryRow('Currency', _selectedCurrency),
-                _buildSummaryRow('Booking Model', _selectedTemplate?.bookingModel.displayName ?? ''),
-                _buildSummaryRow('Resource Archetype', '${uiConfig['resource_type']} (${uiConfig['resource_label']})'),
-                _buildSummaryRow('Time Slot Interval', '${settings['slot_interval_minutes'] ?? 30} minutes'),
-                _buildSummaryRow('Buffer Interval', '${settings['buffer_minutes'] ?? 10} minutes'),
-                _buildSummaryRow('Services to Provision', '${_customServices.where((s) => s['is_included'] == true).length} active services'),
-                _buildSummaryRow('Dynamic Intake Fields', '${intakeFields.length} custom intake questions'),
+                _buildSummaryRow(
+                  'Booking Model',
+                  _selectedTemplate?.bookingModel.displayName ?? '',
+                ),
+                _buildSummaryRow(
+                  'Resource Archetype',
+                  '${uiConfig['resource_type']} (${uiConfig['resource_label']})',
+                ),
+                _buildSummaryRow(
+                  'Time Slot Interval',
+                  '${settings['slot_interval_minutes'] ?? 30} minutes',
+                ),
+                _buildSummaryRow(
+                  'Buffer Interval',
+                  '${settings['buffer_minutes'] ?? 10} minutes',
+                ),
+                _buildSummaryRow(
+                  'Services to Provision',
+                  '${_customServices.where((s) => s['is_included'] == true).length} active services',
+                ),
+                _buildSummaryRow(
+                  'Dynamic Intake Fields',
+                  '${intakeFields.length} custom intake questions',
+                ),
               ],
             ),
           ),
@@ -1649,7 +1856,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -1699,7 +1908,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
             label,
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(width: 8),
@@ -1715,7 +1926,13 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
     );
   }
 
-  Widget _buildNextStepItem(IconData icon, String title, String subtitle, bool isDark, Color accent) {
+  Widget _buildNextStepItem(
+    IconData icon,
+    String title,
+    String subtitle,
+    bool isDark,
+    Color accent,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1725,13 +1942,21 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                  color: isDark
+                      ? NeumorphicColors.darkTextSecondary
+                      : NeumorphicColors.lightTextSecondary,
                 ),
               ),
             ],

@@ -33,32 +33,37 @@ void main() {
       expect(isOccupied, isTrue);
     });
 
-    test('Expired awaiting_payment booking releases slot for other customers', () {
-      final now = DateTime.now();
-      final targetSlotStart = DateTime(now.year, now.month, now.day, 10, 0);
-      final targetSlotEnd = DateTime(now.year, now.month, now.day, 10, 30);
+    test(
+      'Expired awaiting_payment booking releases slot for other customers',
+      () {
+        final now = DateTime.now();
+        final targetSlotStart = DateTime(now.year, now.month, now.day, 10, 0);
+        final targetSlotEnd = DateTime(now.year, now.month, now.day, 10, 30);
 
-      final expiredBooking = Booking(
-        id: 'bk-lock-2',
-        businessId: 'biz-1',
-        clientId: 'usr-2',
-        bookingModel: 'slot_based',
-        startTime: targetSlotStart,
-        endTime: targetSlotEnd,
-        status: 'awaiting_payment',
-        holdExpiresAt: now.subtract(const Duration(minutes: 5)), // Expired 5 mins ago
-        totalPrice: 100.0,
-        createdAt: now.subtract(const Duration(minutes: 20)),
-      );
+        final expiredBooking = Booking(
+          id: 'bk-lock-2',
+          businessId: 'biz-1',
+          clientId: 'usr-2',
+          bookingModel: 'slot_based',
+          startTime: targetSlotStart,
+          endTime: targetSlotEnd,
+          status: 'awaiting_payment',
+          holdExpiresAt: now.subtract(
+            const Duration(minutes: 5),
+          ), // Expired 5 mins ago
+          totalPrice: 100.0,
+          createdAt: now.subtract(const Duration(minutes: 20)),
+        );
 
-      final isOccupied = SlotCalculator.isSlotOccupied(
-        slotStart: targetSlotStart,
-        slotEnd: targetSlotEnd,
-        bookings: [expiredBooking],
-      );
+        final isOccupied = SlotCalculator.isSlotOccupied(
+          slotStart: targetSlotStart,
+          slotEnd: targetSlotEnd,
+          bookings: [expiredBooking],
+        );
 
-      expect(isOccupied, isFalse);
-    });
+        expect(isOccupied, isFalse);
+      },
+    );
 
     test('Deposit math calculates correctly for percentage and fixed', () {
       const srvPercentage = ServiceItem(
@@ -86,38 +91,41 @@ void main() {
       expect(srvFixed.calculateDepositAmount(), 35.00);
     });
 
-    test('BookingWizardState calculates deposit and balance amounts correctly', () {
-      const srvPercentage = ServiceItem(
-        id: 's1',
-        businessId: 'b1',
-        name: 'Auto Detail',
-        price: 120.00,
-        durationMinutes: 60,
-        paymentPolicy: 'deposit',
-        depositType: 'percentage',
-        depositAmount: 25.00,
-      );
+    test(
+      'BookingWizardState calculates deposit and balance amounts correctly',
+      () {
+        const srvPercentage = ServiceItem(
+          id: 's1',
+          businessId: 'b1',
+          name: 'Auto Detail',
+          price: 120.00,
+          durationMinutes: 60,
+          paymentPolicy: 'deposit',
+          depositType: 'percentage',
+          depositAmount: 25.00,
+        );
 
-      final stateDeposit = BookingWizardState(selectedService: srvPercentage);
-      expect(stateDeposit.dueTodayAmount, 30.00);
-      expect(stateDeposit.dueAtVenueAmount, 90.00);
-      expect(stateDeposit.isDepositOnly, isTrue);
-      expect(stateDeposit.isPayAtVenue, isFalse);
+        final stateDeposit = BookingWizardState(selectedService: srvPercentage);
+        expect(stateDeposit.dueTodayAmount, 30.00);
+        expect(stateDeposit.dueAtVenueAmount, 90.00);
+        expect(stateDeposit.isDepositOnly, isTrue);
+        expect(stateDeposit.isPayAtVenue, isFalse);
 
-      const srvPayAtVenue = ServiceItem(
-        id: 's3',
-        businessId: 'b1',
-        name: 'Consultation',
-        price: 80.00,
-        durationMinutes: 30,
-        paymentPolicy: 'pay_at_venue',
-      );
+        const srvPayAtVenue = ServiceItem(
+          id: 's3',
+          businessId: 'b1',
+          name: 'Consultation',
+          price: 80.00,
+          durationMinutes: 30,
+          paymentPolicy: 'pay_at_venue',
+        );
 
-      final stateVenue = BookingWizardState(selectedService: srvPayAtVenue);
-      expect(stateVenue.dueTodayAmount, 0.0);
-      expect(stateVenue.dueAtVenueAmount, 80.0);
-      expect(stateVenue.isDepositOnly, isFalse);
-      expect(stateVenue.isPayAtVenue, isTrue);
-    });
+        final stateVenue = BookingWizardState(selectedService: srvPayAtVenue);
+        expect(stateVenue.dueTodayAmount, 0.0);
+        expect(stateVenue.dueAtVenueAmount, 80.0);
+        expect(stateVenue.isDepositOnly, isFalse);
+        expect(stateVenue.isPayAtVenue, isTrue);
+      },
+    );
   });
 }

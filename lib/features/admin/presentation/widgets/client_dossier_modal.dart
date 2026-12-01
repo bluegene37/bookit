@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
+import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -36,150 +38,163 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
     _profile = widget.client;
   }
 
-  // Gene - Nov, 22, 2026: Load flag presets & flag section title dynamically from Business ui_config or PlatformConfig category presets
+  // Gene - December, 2, 2026: Delegate Add Flag & Add Note dialogs to dedicated StatefulWidgets with controller disposal & awaited try/catch error reporting (#18, #36)
   void _showAddFlagDialog() {
-    final flagController = TextEditingController();
-    final business = ref.read(businessDetailProvider(widget.businessId)).valueOrNull;
+    final business = ref
+        .read(businessDetailProvider(widget.businessId))
+        .valueOrNull;
     final platformConfig = ref.read(activePlatformConfigProvider);
     final flagLabel = business?.crmFlagLabel ?? 'Client Alerts & Flags';
     final presets = (business != null && business.crmFlagPresets.isNotEmpty)
         ? business.crmFlagPresets
         : platformConfig.crmFlagPresetsForCategory(business?.category);
 
-    void addFlagValue(String rawFlag, BuildContext dialogCtx) {
-      final text = rawFlag.trim();
-      if (text.isEmpty) return;
-      if (_profile.medicalFlags.any((f) => f.toLowerCase() == text.toLowerCase())) {
-        Navigator.pop(dialogCtx);
-        return;
-      }
-      ref.read(crmServiceProvider).addMedicalFlag(_profile.id, text, businessId: widget.businessId);
-      setState(() {
-        _profile = _profile.copyWith(
-          medicalFlags: [..._profile.medicalFlags, text],
-        );
-      });
-      ref.invalidate(businessClientsProvider(widget.businessId));
-      Navigator.pop(dialogCtx);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Flag "$text" added to ${business?.clientLabel.toLowerCase() ?? 'client'} record.'),
-          backgroundColor: NeumorphicColors.error,
-        ),
-      );
-    }
-
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Add $flagLabel'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Quick Presets:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: presets.map((preset) {
-                  return ActionChip(
-                    avatar: const Icon(Icons.warning_amber_rounded, size: 14, color: NeumorphicColors.error),
-                    label: Text(preset, style: const TextStyle(fontSize: 11)),
-                    onPressed: () => addFlagValue(preset, ctx),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: flagController,
-                decoration: const InputDecoration(
-                  labelText: 'Custom Clinical Alert / Contraindication',
-                  hintText: 'e.g. Pacemaker, Sulfa Allergy, Glaucoma...',
-                  border: OutlineInputBorder(),
+      builder: (_) => _AddCrmFlagDialog(
+        flagLabel: flagLabel,
+        presets: presets,
+        onSubmit: (rawFlag) async {
+          final text = rawFlag.trim();
+          if (text.isEmpty) return true;
+          if (_profile.medicalFlags.any(
+            (f) => f.toLowerCase() == text.toLowerCase(),
+          )) {
+            return true;
+          }
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await ref
+                .read(crmServiceProvider)
+                .addMedicalFlag(
+                  _profile.id,
+                  text,
+                  businessId: widget.businessId,
+                );
+            if (mounted) {
+              setState(() {
+                _profile = _profile.copyWith(
+                  medicalFlags: [..._profile.medicalFlags, text],
+                );
+              });
+            }
+            ref.invalidate(businessClientsProvider(widget.businessId));
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Flag "$text" added to ${business?.clientLabel.toLowerCase() ?? 'client'} record.',
                 ),
+                backgroundColor: NeumorphicColors.error,
               ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: NeumorphicColors.error),
-            onPressed: () => addFlagValue(flagController.text, ctx),
-            child: const Text('Add Alert Flag', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+            );
+            return true;
+          } catch (e) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppErrorFormatter.format(
+                    e,
+                    fallback: 'Could not save client alert flag.',
+                  ),
+                ),
+                backgroundColor: NeumorphicColors.error,
+              ),
+            );
+            return false;
+          }
+        },
       ),
     );
   }
 
-  void _removeFlag(String flag) {
-    /*
-    ref.read(crmServiceProvider).removeMedicalFlag(_profile.id, flag);
-    */
-    // Gene - Nov 07, 2026: Pass businessId to sync flag removal in Supabase `client_crm_dossiers`
-    ref.read(crmServiceProvider).removeMedicalFlag(_profile.id, flag, businessId: widget.businessId);
+  Future<void> _removeFlag(String flag) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final previousFlags = _profile.medicalFlags;
     setState(() {
       _profile = _profile.copyWith(
         medicalFlags: _profile.medicalFlags.where((f) => f != flag).toList(),
       );
     });
-    ref.invalidate(businessClientsProvider(widget.businessId));
+    try {
+      await ref
+          .read(crmServiceProvider)
+          .removeMedicalFlag(_profile.id, flag, businessId: widget.businessId);
+      ref.invalidate(businessClientsProvider(widget.businessId));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _profile = _profile.copyWith(medicalFlags: previousFlags);
+        });
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppErrorFormatter.format(
+              e,
+              fallback: 'Could not remove client alert flag.',
+            ),
+          ),
+          backgroundColor: NeumorphicColors.error,
+        ),
+      );
+    }
   }
 
   void _showAddNoteDialog() {
-    final noteController = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        // title: const Text('Add Clinical / Internal Note'),
-        // Gene - Nov, 22, 2026: Industry-neutral staff note dialog title & placeholder
-        title: const Text('Add Staff / Internal Note'),
-        content: TextField(
-          controller: noteController,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            // hintText: 'e.g. Prefers morning appointments, sensitive to numbing agents, advised on post-op care...',
-            hintText: 'e.g. Prefers morning bookings, VIP requests, special accommodation notes...',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              final text = noteController.text.trim();
-              if (text.isNotEmpty) {
-                /*
-                ref.read(crmServiceProvider).addInternalNote(_profile.id, text);
-                */
-                // Gene - Nov 07, 2026: Pass businessId to persist clinical note in Supabase `client_crm_dossiers`
-                ref.read(crmServiceProvider).addInternalNote(_profile.id, text, businessId: widget.businessId);
-                setState(() {
-                  final timestamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                  _profile = _profile.copyWith(
-                    internalStaffNotes: ['[$timestamp] $text', ..._profile.internalStaffNotes],
-                  );
-                });
-                ref.invalidate(businessClientsProvider(widget.businessId));
-                Navigator.pop(ctx);
-                // final msg = 'Clinical note added to patient record!';
-                // Gene - Nov, 22, 2026: Use business clientLabel in confirmation message
-                final msgLabel = (ref.read(businessDetailProvider(widget.businessId)).valueOrNull?.clientLabel ?? 'client').toLowerCase();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Staff note added to $msgLabel record!')),
+      builder: (_) => _AddCrmNoteDialog(
+        onSubmit: (rawNote) async {
+          final text = rawNote.trim();
+          if (text.isEmpty) return false;
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await ref
+                .read(crmServiceProvider)
+                .addInternalNote(
+                  _profile.id,
+                  text,
+                  businessId: widget.businessId,
                 );
-              }
-            },
-            child: const Text('Save Note'),
-          ),
-        ],
+            if (mounted) {
+              setState(() {
+                final timestamp = DateFormat('yyyy-MM-dd')
+                    .format(DateTime.now());
+                _profile = _profile.copyWith(
+                  internalStaffNotes: [
+                    '[$timestamp] $text',
+                    ..._profile.internalStaffNotes,
+                  ],
+                );
+              });
+            }
+            ref.invalidate(businessClientsProvider(widget.businessId));
+            final msgLabel =
+                (ref
+                            .read(businessDetailProvider(widget.businessId))
+                            .valueOrNull
+                            ?.clientLabel ??
+                        'client')
+                    .toLowerCase();
+            messenger.showSnackBar(
+              SnackBar(content: Text('Staff note added to $msgLabel record!')),
+            );
+            return true;
+          } catch (e) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppErrorFormatter.format(
+                    e,
+                    fallback: 'Could not save staff note.',
+                  ),
+                ),
+                backgroundColor: NeumorphicColors.error,
+              ),
+            );
+            return false;
+          }
+        },
       ),
     );
   }
@@ -187,9 +202,13 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     // Gene - Nov, 22, 2026: Resolve dynamic business labels and currency from businessDetailProvider
-    final business = ref.watch(businessDetailProvider(widget.businessId)).valueOrNull;
+    final business = ref
+        .watch(businessDetailProvider(widget.businessId))
+        .valueOrNull;
     final currencyCode = business?.currency ?? 'USD';
     final flagLabel = business?.crmFlagLabel ?? 'Client Alerts & Flags';
     final clientLabel = business?.clientLabel ?? 'Client';
@@ -215,8 +234,14 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                     child: Text(
                       // _profile.name.isNotEmpty ? _profile.name[0].toUpperCase() : 'P',
                       // Gene - Nov, 22, 2026: Industry-neutral fallback initial
-                      _profile.name.isNotEmpty ? _profile.name[0].toUpperCase() : 'C',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: accent),
+                      _profile.name.isNotEmpty
+                          ? _profile.name[0].toUpperCase()
+                          : 'C',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -232,7 +257,9 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -247,7 +274,9 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           '${_profile.email ?? 'No email on file'} • ${_profile.phone ?? 'No phone on file'}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
                           ),
                         ),
                       ],
@@ -275,13 +304,21 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: _KpiMiniTile(title: 'Total Visits', value: '${_profile.totalVisits}', color: Colors.blueAccent)),
+                  Expanded(
+                    child: _KpiMiniTile(
+                      title: 'Total Visits',
+                      value: '${_profile.totalVisits}',
+                      color: Colors.blueAccent,
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: _KpiMiniTile(
                       title: 'No-Show Rate',
                       value: '${_profile.noShowRate.toStringAsFixed(0)}%',
-                      color: _profile.noShowRate > 20 ? NeumorphicColors.error : Colors.green,
+                      color: _profile.noShowRate > 20
+                          ? NeumorphicColors.error
+                          : Colors.green,
                     ),
                   ),
                 ],
@@ -345,12 +382,18 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary,
                           ),
                         ),
                         TextButton.icon(
                           onPressed: _showAddFlagDialog,
-                          icon: const Icon(Icons.add_moderator_outlined, size: 15, color: NeumorphicColors.error),
+                          icon: const Icon(
+                            Icons.add_moderator_outlined,
+                            size: 15,
+                            color: NeumorphicColors.error,
+                          ),
                           label: const Text(
                             'Add Flag',
                             style: TextStyle(
@@ -366,7 +409,10 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                     if (_profile.medicalFlags.isEmpty)
                       Text(
                         'No $flagLabel recorded on file.',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                       )
                     else
                       Wrap(
@@ -374,16 +420,29 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                         runSpacing: 6,
                         children: _profile.medicalFlags.map((flag) {
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
-                              color: NeumorphicColors.error.withValues(alpha: 0.12),
+                              color: NeumorphicColors.error.withValues(
+                                alpha: 0.12,
+                              ),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: NeumorphicColors.error.withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: NeumorphicColors.error.withValues(
+                                  alpha: 0.4,
+                                ),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.warning_amber_rounded, size: 14, color: NeumorphicColors.error),
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 14,
+                                  color: NeumorphicColors.error,
+                                ),
                                 const SizedBox(width: 5),
                                 Text(
                                   flag,
@@ -396,7 +455,11 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                 const SizedBox(width: 6),
                                 GestureDetector(
                                   onTap: () => _removeFlag(flag),
-                                  child: const Icon(Icons.close, size: 13, color: NeumorphicColors.error),
+                                  child: const Icon(
+                                    Icons.close,
+                                    size: 13,
+                                    color: NeumorphicColors.error,
+                                  ),
                                 ),
                               ],
                             ),
@@ -414,13 +477,24 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                            color: isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary,
                           ),
                         ),
                         TextButton.icon(
                           onPressed: _showAddNoteDialog,
-                          icon: const Icon(Icons.add_comment_outlined, size: 15),
-                          label: const Text('Add Note', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          icon: const Icon(
+                            Icons.add_comment_outlined,
+                            size: 15,
+                          ),
+                          label: const Text(
+                            'Add Note',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -428,7 +502,10 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                     if (_profile.internalStaffNotes.isEmpty)
                       Text(
                         'No internal notes recorded for this ${clientLabel.toLowerCase()}.',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                       )
                     else
                       ..._profile.internalStaffNotes.map((note) {
@@ -436,9 +513,13 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2330) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF1E2330)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: accent.withValues(alpha: 0.15)),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.15),
+                            ),
                           ),
                           child: Text(
                             note,
@@ -458,14 +539,19 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                        color: isDark
+                            ? NeumorphicColors.darkTextPrimary
+                            : NeumorphicColors.lightTextPrimary,
                       ),
                     ),
                     const SizedBox(height: 10),
                     if (_profile.appointmentHistory.isEmpty)
                       Text(
                         'No appointments recorded.',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                       )
                     else
                       ..._profile.appointmentHistory.map((appt) {
@@ -473,10 +559,14 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2330) : Colors.white,
+                            color: isDark
+                                ? const Color(0xFF1E2330)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF2D3748) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? const Color(0xFF2D3748)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Row(
@@ -487,7 +577,11 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                   color: accent.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Icon(Icons.calendar_today_rounded, size: 16, color: accent),
+                                child: Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                  color: accent,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -499,7 +593,9 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextPrimary
+                                            : NeumorphicColors.lightTextPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -507,14 +603,23 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                       '${appt.formattedSchedule} • Specialist: ${appt.staffName ?? 'Staff'}',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextSecondary
+                                            : NeumorphicColors
+                                                  .lightTextSecondary,
                                       ),
                                     ),
                                     if (appt.clientNotes != null) ...[
                                       const SizedBox(height: 4),
                                       Text(
                                         'Note: ${appt.clientNotes}',
-                                        style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: isDark ? Colors.white38 : Colors.black45),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontStyle: FontStyle.italic,
+                                          color: isDark
+                                              ? Colors.white38
+                                              : Colors.black45,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -529,7 +634,11 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                       appt.totalPrice,
                                       currencyCode: appt.currency,
                                     ),
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accent),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: accent,
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   StatusBadge(status: appt.status),
@@ -550,7 +659,10 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                 children: [
                   NeumorphicButton(
                     onPressed: () => Navigator.pop(context),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
                     child: const Text('Close Dossier'),
                   ),
                 ],
@@ -636,7 +748,9 @@ class _KpiMiniTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 4),
@@ -650,6 +764,164 @@ class _KpiMiniTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// Gene - December, 2, 2026: StatefulWidget dialog for CRM Alert Flag creation ensuring controller disposal (#36)
+class _AddCrmFlagDialog extends StatefulWidget {
+  final String flagLabel;
+  final List<String> presets;
+  final Future<bool> Function(String rawFlag) onSubmit;
+
+  const _AddCrmFlagDialog({
+    required this.flagLabel,
+    required this.presets,
+    required this.onSubmit,
+  });
+
+  @override
+  State<_AddCrmFlagDialog> createState() => _AddCrmFlagDialogState();
+}
+
+class _AddCrmFlagDialogState extends State<_AddCrmFlagDialog> {
+  final TextEditingController _flagController = TextEditingController();
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _flagController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(String value) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    final ok = await widget.onSubmit(value);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Add ${widget.flagLabel}'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Quick Presets:',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: widget.presets.map((preset) {
+                return ActionChip(
+                  avatar: const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 14,
+                    color: NeumorphicColors.error,
+                  ),
+                  label: Text(preset, style: const TextStyle(fontSize: 11)),
+                  onPressed: _isSaving ? null : () => _submit(preset),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _flagController,
+              decoration: const InputDecoration(
+                labelText: 'Custom Clinical Alert / Contraindication',
+                hintText: 'e.g. Pacemaker, Sulfa Allergy, Glaucoma...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: NeumorphicColors.error,
+          ),
+          onPressed: _isSaving ? null : () => _submit(_flagController.text),
+          child: const Text(
+            'Add Alert Flag',
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// Gene - December, 2, 2026: StatefulWidget dialog for CRM Staff Note creation ensuring controller disposal (#36)
+class _AddCrmNoteDialog extends StatefulWidget {
+  final Future<bool> Function(String rawNote) onSubmit;
+
+  const _AddCrmNoteDialog({required this.onSubmit});
+
+  @override
+  State<_AddCrmNoteDialog> createState() => _AddCrmNoteDialogState();
+}
+
+class _AddCrmNoteDialogState extends State<_AddCrmNoteDialog> {
+  final TextEditingController _noteController = TextEditingController();
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving || _noteController.text.trim().isEmpty) return;
+    setState(() => _isSaving = true);
+    final ok = await widget.onSubmit(_noteController.text);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add Staff / Internal Note'),
+      content: TextField(
+        controller: _noteController,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          hintText: 'e.g. Prefers morning bookings, VIP requests, special accommodation notes...',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _isSaving ? null : _submit,
+          child: const Text('Save Note'),
+        ),
+      ],
     );
   }
 }

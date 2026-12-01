@@ -1,12 +1,14 @@
 // Gene - Nov, 04, 2026: Refund modal dialog supporting full and partial refunds with Stripe Connect integration
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly refund error messages
 import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
 import '../../../../models/payment.dart';
+import '../../../../models/platform_config.dart';
 import '../../../../services/payment_service.dart';
 
 class RefundDialog extends StatefulWidget {
@@ -68,9 +70,13 @@ class _RefundDialogState extends State<RefundDialog> {
         });
         return;
       }
+      final currency = widget.payment.currency.toUpperCase();
       if (refundAmount > widget.payment.grossAmount) {
         setState(() {
-          _errorMessage = 'Refund amount cannot exceed \$${widget.payment.grossAmount.toStringAsFixed(2)}.';
+          // _errorMessage = 'Refund amount cannot exceed \$${widget.payment.grossAmount.toStringAsFixed(2)}.';
+          // Gene - December, 2, 2026: Format refund validation ceiling using payment's actual currency (#39)
+          _errorMessage =
+              'Refund amount cannot exceed ${PlatformConfig.formatCurrency(widget.payment.grossAmount, currencyCode: currency)}.';
         });
         return;
       }
@@ -95,17 +101,29 @@ class _RefundDialogState extends State<RefundDialog> {
           reason: reason,
         );
       } else {
-        // Attempt Riverpod container lookup safely
+        /*
+        // Legacy nested try/catch swallowed live processRefund() errors as simulated success (#12)
         try {
           final container = ProviderScope.containerOf(context, listen: false);
-          await container.read(paymentServiceProvider).processRefund(
-            paymentId: widget.payment.id,
-            bookingId: widget.payment.bookingId,
-            amount: refundAmount,
-            reason: reason,
-          );
+          await container.read(paymentServiceProvider).processRefund(...);
+        } catch (_) {}
+        */
+        // Gene - December, 2, 2026: Isolate ProviderScope lookup from processRefund() so live Stripe/Edge Function refund errors always surface to admin (#12)
+        ProviderContainer? container;
+        try {
+          container = ProviderScope.containerOf(context, listen: false);
         } catch (_) {
-          // If no provider scope in test environment, simulate success
+          container = null;
+        }
+        if (container != null) {
+          await container
+              .read(paymentServiceProvider)
+              .processRefund(
+                paymentId: widget.payment.id,
+                bookingId: widget.payment.bookingId,
+                amount: refundAmount,
+                reason: reason,
+              );
         }
       }
 
@@ -115,7 +133,7 @@ class _RefundDialogState extends State<RefundDialog> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              'Successfully refunded \$${refundAmount.toStringAsFixed(2)} to client.',
+              'Successfully refunded ${PlatformConfig.formatCurrency(refundAmount, currencyCode: widget.payment.currency.toUpperCase())} to client.',
             ),
             backgroundColor: NeumorphicColors.success,
           ),
@@ -129,7 +147,10 @@ class _RefundDialogState extends State<RefundDialog> {
           _errorMessage = 'Refund failed: $e';
           */
           // Gene - Nov, 22, 2026: Format refund error cleanly for users without status codes
-          _errorMessage = AppErrorFormatter.format(e, context: AppErrorContext.refund);
+          _errorMessage = AppErrorFormatter.format(
+            e,
+            context: AppErrorContext.refund,
+          );
           _isLoading = false;
         });
       }
@@ -139,12 +160,18 @@ class _RefundDialogState extends State<RefundDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     // Gene - Nov, 14, 2026: Compact modal insets/padding, WCAG AA error/muted tokens, and responsive summary card
     final isNarrowViewport = MediaQuery.sizeOf(context).width < 600;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final secondaryText = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
-    final mutedText = isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted;
+    final secondaryText = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
+    final mutedText = isDark
+        ? NeumorphicColors.darkTextMuted
+        : NeumorphicColors.lightTextMuted;
     final errorColor = NeumorphicColors.errorFor(isDark);
 
     return Dialog(
@@ -185,12 +212,16 @@ class _RefundDialogState extends State<RefundDialog> {
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Stripe Connect Transaction #${widget.payment.id}',
+                            // 'Stripe Connect Transaction #${widget.payment.id}'
+                            // Gene - December, 2, 2026: Display actual payment channel label instead of hardcoded Stripe (#39)
+                            '${widget.payment.paymentMethodLabel} Transaction #${widget.payment.id}',
                             style: TextStyle(
                               fontSize: 12,
                               color: secondaryText,
@@ -227,11 +258,17 @@ class _RefundDialogState extends State<RefundDialog> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '\$${widget.payment.grossAmount.toStringAsFixed(2)}',
+                            PlatformConfig.formatCurrency(
+                              widget.payment.grossAmount,
+                              currencyCode: widget.payment.currency
+                                  .toUpperCase(),
+                            ),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                         ],
@@ -248,7 +285,11 @@ class _RefundDialogState extends State<RefundDialog> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '\$${widget.payment.netAmount.toStringAsFixed(2)}',
+                            PlatformConfig.formatCurrency(
+                              widget.payment.netAmount,
+                              currencyCode: widget.payment.currency
+                                  .toUpperCase(),
+                            ),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -294,7 +335,9 @@ class _RefundDialogState extends State<RefundDialog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextPrimary
+                        : NeumorphicColors.lightTextPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -304,7 +347,8 @@ class _RefundDialogState extends State<RefundDialog> {
                   onTap: () {
                     setState(() {
                       _isFullRefund = true;
-                      _amountController.text = widget.payment.grossAmount.toStringAsFixed(2);
+                      _amountController.text = widget.payment.grossAmount
+                          .toStringAsFixed(2);
                     });
                   },
                   borderRadius: BorderRadius.circular(12),
@@ -323,18 +367,25 @@ class _RefundDialogState extends State<RefundDialog> {
                             if (val != null) {
                               setState(() {
                                 _isFullRefund = true;
-                                _amountController.text = widget.payment.grossAmount.toStringAsFixed(2);
+                                _amountController.text = widget
+                                    .payment
+                                    .grossAmount
+                                    .toStringAsFixed(2);
                               });
                             }
                           },
                         ),
                         Expanded(
                           child: Text(
-                            'Full Refund (\$${widget.payment.grossAmount.toStringAsFixed(2)})',
+                            'Full Refund (${PlatformConfig.formatCurrency(widget.payment.grossAmount, currencyCode: widget.payment.currency.toUpperCase())})',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: _isFullRefund ? FontWeight.w700 : FontWeight.w500,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              fontWeight: _isFullRefund
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                         ),
@@ -375,8 +426,12 @@ class _RefundDialogState extends State<RefundDialog> {
                             'Custom Partial Refund',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: !_isFullRefund ? FontWeight.w700 : FontWeight.w500,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              fontWeight: !_isFullRefund
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                         ),
@@ -391,13 +446,19 @@ class _RefundDialogState extends State<RefundDialog> {
                   NeumorphicContainer(
                     isInset: true,
                     borderRadius: 12.0,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: InputDecoration(
                         border: InputBorder.none,
-                        prefixText: '\$ ',
+                        prefixText:
+                            '${PlatformConfig.symbolFor(widget.payment.currency.toUpperCase())} ',
                         labelText: 'Partial Refund Amount',
                         labelStyle: TextStyle(
                           color: secondaryText,
@@ -416,23 +477,25 @@ class _RefundDialogState extends State<RefundDialog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextPrimary
+                        : NeumorphicColors.lightTextPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 NeumorphicContainer(
                   isInset: true,
                   borderRadius: 12.0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
                   child: TextField(
                     controller: _reasonController,
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: 'e.g. Client requested cancellation or scheduling conflict',
-                      hintStyle: TextStyle(
-                        color: mutedText,
-                        fontSize: 13,
-                      ),
+                      hintStyle: TextStyle(color: mutedText, fontSize: 13),
                     ),
                   ),
                 ),
@@ -445,7 +508,9 @@ class _RefundDialogState extends State<RefundDialog> {
                     decoration: BoxDecoration(
                       color: errorColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: errorColor.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: errorColor.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -469,8 +534,12 @@ class _RefundDialogState extends State<RefundDialog> {
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final cancelBtn = TextButton(
-                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                      onPressed: _isLoading ? null : () => Navigator.of(context).pop(false),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.of(context).pop(false),
                       child: Text(
                         'Cancel',
                         style: TextStyle(

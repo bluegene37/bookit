@@ -1,90 +1,91 @@
-// Gene - Nov, 04, 2026: Shared Stripe client and Supabase admin client initialization
-import Stripe from 'https://esm.sh/stripe@14.14.0?target=deno';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+// Gene - Nov, 04, 2026: Shared Stripe SDK initialization and helper utilities for BookIt Edge Functions
+// Gene - Nov, 08, 2026: Hardened dynamic CORS allowlist & redirect origin validator for Vercel Web Beta
+// Gene - December, 2, 2026: Removed wildcard *.vercel.app / *.supabase.co trust; enforce explicit ALLOWED_ORIGINS allowlist
+import Stripe from 'https://esm.sh/stripe@14.25.0?target=deno';
 
-/*
-export const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-*/
+const DEFAULT_PUBLIC_ORIGIN = 'https://bookit.genexis.dev';
 
-// Gene - Nov, 08, 2026: Added origin-validated CORS headers and shared redirect URL validator for Vercel & mobile deep-link security
-export const corsHeaders = {
-  'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') || '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
-  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-};
+export function getAllowedOrigins(): string[] {
+  const configured = new Set<string>();
+  const single = Deno.env.get('ALLOWED_ORIGIN')?.trim();
+  const multi = Deno.env.get('ALLOWED_ORIGINS')?.trim();
+  const publicUrl = Deno.env.get('PUBLIC_APP_URL')?.trim();
 
-export function isTrustedHostname(hostname: string): boolean {
-  const customOrigin = Deno.env.get('ALLOWED_ORIGIN');
-  if (customOrigin) {
-    try {
-      if (new URL(customOrigin).hostname === hostname) return true;
-    } catch {
-      // ignore malformed ALLOWED_ORIGIN
+  if (single && single !== '*') configured.add(single.replace(/\/+$/, ''));
+  if (publicUrl && publicUrl !== '*') configured.add(publicUrl.replace(/\/+$/, ''));
+  if (multi) {
+    for (const entry of multi.split(',')) {
+      const cleaned = entry.trim().replace(/\/+$/, '');
+      if (cleaned && cleaned !== '*') configured.add(cleaned);
     }
   }
-  /*
-  // Gene - Nov, 08, 2026: Initial trusted hostnames before bookit.genexis.dev custom domain
-  return (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === 'bookit.app' ||
-    hostname.endsWith('.bookit.app') ||
-    hostname.endsWith('.vercel.app') ||
-    hostname.endsWith('.supabase.co')
-  );
-  */
-  // Gene - Nov, 22, 2026: Trust bookit.genexis.dev and *.genexis.dev origins alongside Vercel & BookIt domains
-  return (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === 'bookit.genexis.dev' ||
-    hostname.endsWith('.genexis.dev') ||
-    hostname === 'bookit.app' ||
-    hostname.endsWith('.bookit.app') ||
-    hostname.endsWith('.vercel.app') ||
-    hostname.endsWith('.supabase.co')
-  );
+
+  if (configured.size === 0) {
+    configured.add(DEFAULT_PUBLIC_ORIGIN);
+  }
+  return Array.from(configured);
 }
 
-export function isAllowedRedirectUrl(urlStr: string): boolean {
+export function getPublicAppUrl(): string {
+  const raw = Deno.env.get('PUBLIC_APP_URL')?.trim() || Deno.env.get('ALLOWED_ORIGIN')?.trim() || DEFAULT_PUBLIC_ORIGIN;
+  if (raw === '*') return DEFAULT_PUBLIC_ORIGIN;
+  return raw.replace(/\/+$/, '');
+}
+
+export function isTrustedOrigin(originOrUrl: string): boolean {
   try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol === 'bookit:') return true;
+    const parsed = new URL(originOrUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    return isTrustedHostname(parsed.hostname);
+
+    const allowLocal = Deno.env.get('ALLOW_LOCALHOST_REDIRECTS') === 'true';
+    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (isLocal) return allowLocal;
+
+    if (parsed.protocol !== 'https:') return false;
+
+    const normalizedOrigin = `${parsed.protocol}//${parsed.host}`.toLowerCase();
+    const allowlist = getAllowedOrigins().map((o) => o.toLowerCase());
+    if (allowlist.includes(normalizedOrigin)) return true;
+
+    return parsed.hostname === 'bookit.genexis.dev' || parsed.hostname.endsWith('.genexis.dev');
   } catch {
     return false;
   }
 }
 
-export function getCorsHeaders(req?: Request): Record<string, string> {
-  const origin = req?.headers.get('Origin');
-  if (origin) {
-    try {
-      const parsed = new URL(origin);
-      if (isTrustedHostname(parsed.hostname)) {
-        return {
-          ...corsHeaders,
-          'Access-Control-Allow-Origin': origin,
-          'Vary': 'Origin',
-        };
-      }
-    } catch {
-      // fall through
-    }
-  }
-  return corsHeaders;
+export function isAllowedRedirectUrl(rawUrl?: string | null): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  return isTrustedOrigin(rawUrl);
 }
 
-export const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
-  apiVersion: '2023-10-16',
-  httpClient: Stripe.createFetchHttpClient(),
-});
+export function getCorsHeaders(req?: Request): Record<string, string> {
+  const requestOrigin = req?.headers.get('origin') ?? '';
+  const fallbackOrigin = getAllowedOrigins()[0] ?? DEFAULT_PUBLIC_ORIGIN;
+  const allowOrigin = requestOrigin && isTrustedOrigin(requestOrigin) ? requestOrigin : fallbackOrigin;
 
-export const supabaseAdmin = createClient(
-  Deno.env.get('SUPABASE_URL') ?? '',
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-);
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, stripe-signature',
+    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+
+// Legacy constant preserved for backwards compatibility (defaults to primary trusted origin, never '*')
+export const corsHeaders = getCorsHeaders();
+
+export function getStripeClient(): Stripe {
+  const apiKey = Deno.env.get('STRIPE_SECRET_KEY');
+  if (!apiKey) {
+    throw new Error('STRIPE_SECRET_KEY is not configured in Supabase Edge Function secrets.');
+  }
+  return new Stripe(apiKey, {
+    apiVersion: '2024-06-20',
+    httpClient: Stripe.createFetchHttpClient(),
+  });
+}
+
+export function calculatePlatformFee(grossAmountCents: number, feePercent = 2.5, feeFixedCents = 30): number {
+  const percentFee = Math.round(grossAmountCents * (feePercent / 100));
+  return percentFee + feeFixedCents;
+}

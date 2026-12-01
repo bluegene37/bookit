@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../core/constants/supabase_config.dart';
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly payments load error display
 import '../../../../core/utils/app_error_formatter.dart';
@@ -30,7 +32,9 @@ class PaymentsInvoicesTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final paymentsAsync = ref.watch(businessPaymentsProvider(business.id));
     final bookings = ref.watch(adminBookingsProvider(business.id));
-    final stripeConnected = (business.stripeAccountId != null && business.stripeAccountId!.isNotEmpty) ||
+    final stripeConnected =
+        (business.stripeAccountId != null &&
+            business.stripeAccountId!.isNotEmpty) ||
         business.stripeChargesEnabled;
 
     return paymentsAsync.when(
@@ -110,11 +114,13 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
   double get _balancesDue {
     if (widget.bookings != null) {
       return widget.bookings!
-          .where((b) =>
-              b.status != 'cancelled' &&
-              b.status != 'rejected' &&
-              b.status != 'no_show' &&
-              b.amountDue > 0)
+          .where(
+            (b) =>
+                b.status != 'cancelled' &&
+                b.status != 'rejected' &&
+                b.status != 'no_show' &&
+                b.amountDue > 0,
+          )
           .fold(0.0, (sum, b) => sum + b.amountDue);
     }
     return widget.payments
@@ -122,10 +128,35 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
         .fold(0.0, (sum, p) => sum + (p.grossAmount * 0.5));
   }
 
+  /*
   double get _refundsTotal {
     return widget.payments
         .where((p) => p.paymentStatus == 'refunded' || p.paymentStatus == 'partially_refunded')
         .fold(0.0, (sum, p) => sum + p.grossAmount);
+  }
+  */
+  // Gene - December, 2, 2026: Compute partial refund totals accurately using remaining booking amountPaid when available
+  double get _refundsTotal {
+    final bookingById = {
+      for (final b in (widget.bookings ?? const <Booking>[])) b.id: b,
+    };
+    return widget.payments
+        .where(
+          (p) =>
+              p.paymentStatus == 'refunded' ||
+              p.paymentStatus == 'partially_refunded',
+        )
+        .fold(0.0, (sum, p) {
+          if (p.paymentStatus == 'partially_refunded') {
+            final bk = bookingById[p.bookingId];
+            if (bk != null &&
+                bk.amountPaid >= 0 &&
+                bk.amountPaid < p.grossAmount) {
+              return sum + (p.grossAmount - bk.amountPaid);
+            }
+          }
+          return sum + p.grossAmount;
+        });
   }
 
   void _openRefundDialog(Payment payment) {
@@ -135,32 +166,49 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
     );
   }
 
+  String _resolveAdminReturnUrl() {
+    if (kIsWeb && Uri.base.origin.startsWith('http')) {
+      return '${Uri.base.origin}/admin';
+    }
+    return '${SupabaseConfig.normalizedAppBaseUrl}/admin';
+  }
+
+  // Gene - December, 2, 2026: Send canonical action 'login_link' (#26), use configured app base URL, and surface errors to users instead of silent catch
   Future<void> _handleStripeDashboard() async {
     if (widget.onOpenStripeDashboard != null) {
       widget.onOpenStripeDashboard!();
       return;
     }
 
+    ProviderContainer? container;
     try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      /*
-      await container.read(paymentServiceProvider).launchConnectOnboarding(
-        businessId: widget.businessId,
-        returnUrl: '/admin',
-        action: 'dashboard',
-      );
-      */
-      // Gene - Nov, 08, 2026: Pass full origin URL on Web so Edge Function URL validation succeeds without relative-URL errors
-      final returnUrl = kIsWeb && Uri.base.origin.startsWith('http')
-          ? '${Uri.base.origin}/admin'
-          : 'https://bookit.app/admin';
-      await container.read(paymentServiceProvider).launchConnectOnboarding(
-        businessId: widget.businessId,
-        returnUrl: returnUrl,
-        action: 'dashboard',
-      );
+      container = ProviderScope.containerOf(context, listen: false);
     } catch (_) {
-      // Fallback in tests
+      return;
+    }
+
+    try {
+      await container
+          .read(paymentServiceProvider)
+          .launchConnectOnboarding(
+            businessId: widget.businessId,
+            returnUrl: _resolveAdminReturnUrl(),
+            action: 'login_link',
+          );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.format(
+                e,
+                fallback: 'Unable to open Stripe Express dashboard right now. Please try again.',
+              ),
+            ),
+            backgroundColor: NeumorphicColors.error,
+          ),
+        );
+      }
     }
   }
 
@@ -170,33 +218,44 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
       return;
     }
 
+    ProviderContainer? container;
     try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      /*
-      await container.read(paymentServiceProvider).launchConnectOnboarding(
-        businessId: widget.businessId,
-        returnUrl: '/admin',
-        action: 'onboard',
-      );
-      */
-      // Gene - Nov, 08, 2026: Pass full origin URL on Web so Edge Function URL validation succeeds without relative-URL errors
-      final returnUrl = kIsWeb && Uri.base.origin.startsWith('http')
-          ? '${Uri.base.origin}/admin'
-          : 'https://bookit.app/admin';
-      await container.read(paymentServiceProvider).launchConnectOnboarding(
-        businessId: widget.businessId,
-        returnUrl: returnUrl,
-        action: 'onboard',
-      );
+      container = ProviderScope.containerOf(context, listen: false);
     } catch (_) {
-      // Fallback in tests
+      return;
+    }
+
+    try {
+      await container
+          .read(paymentServiceProvider)
+          .launchConnectOnboarding(
+            businessId: widget.businessId,
+            returnUrl: _resolveAdminReturnUrl(),
+            action: 'onboard',
+          );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.format(
+                e,
+                fallback: 'Unable to start Stripe Connect onboarding right now. Please try again.',
+              ),
+            ),
+            backgroundColor: NeumorphicColors.error,
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -216,7 +275,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                        color: isDark
+                            ? NeumorphicColors.darkTextPrimary
+                            : NeumorphicColors.lightTextPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -233,16 +294,25 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
               if (widget.stripeConnected) ...[
                 const SizedBox(width: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: NeumorphicColors.success.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: NeumorphicColors.success.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: NeumorphicColors.success.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, color: NeumorphicColors.success, size: 16),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: NeumorphicColors.success,
+                        size: 16,
+                      ),
                       SizedBox(width: 6),
                       Text(
                         'Stripe Express Active',
@@ -283,7 +353,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       ),
                       icon: Icons.monetization_on_rounded,
                       accentColor: accent,
-                      subtitle: '${widget.payments.length} transactions processed',
+                      subtitle:
+                          '${widget.payments.length} transactions processed',
                     ),
                   ),
                   SizedBox(
@@ -347,7 +418,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  color: isDark
+                      ? NeumorphicColors.darkTextPrimary
+                      : NeumorphicColors.lightTextPrimary,
                 ),
               ),
               Text(
@@ -386,7 +459,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             isCircle: true,
                             width: 44,
                             height: 44,
-                            child: const Icon(Icons.shield_outlined, color: NeumorphicColors.tealPrimary, size: 22),
+                            child: const Icon(
+                              Icons.shield_outlined,
+                              color: NeumorphicColors.tealPrimary,
+                              size: 22,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -395,7 +472,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                             ),
                           ),
@@ -404,7 +483,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       const SizedBox(height: 8),
                       Text(
                         'Your business is authorized to collect card charges and deposits directly to your bank account.',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.black54),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       NeumorphicButton(
@@ -418,7 +500,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             SizedBox(width: 8),
                             Text(
                               'Open Stripe Express Dashboard',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -431,7 +516,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         isCircle: true,
                         width: 48,
                         height: 48,
-                        child: const Icon(Icons.shield_outlined, color: NeumorphicColors.tealPrimary, size: 24),
+                        child: const Icon(
+                          Icons.shield_outlined,
+                          color: NeumorphicColors.tealPrimary,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 18),
                       Expanded(
@@ -443,7 +532,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -469,7 +560,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             SizedBox(width: 8),
                             Text(
                               'Open Stripe Express Dashboard',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -491,7 +585,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             isCircle: true,
                             width: 44,
                             height: 44,
-                            child: const Icon(Icons.account_balance_rounded, color: NeumorphicColors.warning, size: 22),
+                            child: const Icon(
+                              Icons.account_balance_rounded,
+                              color: NeumorphicColors.warning,
+                              size: 22,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -500,7 +598,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                             ),
                           ),
@@ -509,7 +609,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       const SizedBox(height: 8),
                       Text(
                         'Set up your Stripe Connect account to enable credit card deposits and automatic client invoicing.',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.black54),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       NeumorphicButton(
@@ -523,7 +626,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             SizedBox(width: 8),
                             Text(
                               'Connect Stripe Express',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -536,7 +642,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         isCircle: true,
                         width: 48,
                         height: 48,
-                        child: const Icon(Icons.account_balance_rounded, color: NeumorphicColors.warning, size: 24),
+                        child: const Icon(
+                          Icons.account_balance_rounded,
+                          color: NeumorphicColors.warning,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 18),
                       Expanded(
@@ -548,7 +658,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -574,7 +686,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             SizedBox(width: 8),
                             Text(
                               'Connect Stripe Express',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -607,7 +722,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  color: isDark
+                      ? NeumorphicColors.darkTextPrimary
+                      : NeumorphicColors.lightTextPrimary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -655,25 +772,81 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                 */
                 // Gene - Nov 07, 2026: Added Method / Ref # column to Transaction Ledger for GCash, Maya, Bank Transfer, and Stripe auditing
                 columns: const [
-                  DataColumn(label: Text('Date', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Client', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Service / Booking', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Method / Ref #', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Total', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Paid', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Due', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w800))),
-                  DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800))),
+                  DataColumn(
+                    label: Text(
+                      'Date',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Client',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Service / Booking',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Method / Ref #',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Total',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Paid',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Due',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Status',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Actions',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 ],
                 rows: widget.payments.map((p) {
-                  final clientDisplay = p.clientId.length > 8
-                      ? 'Client #${p.clientId.substring(0, 8)}'
-                      : 'Client #${p.clientId}';
-                  final bookingDisplay = p.bookingId.length > 8
-                      ? 'Booking #${p.bookingId.substring(0, 8)}'
-                      : 'Booking #${p.bookingId}';
+                  final linkedBooking = widget.bookings
+                      ?.where((b) => b.id == p.bookingId)
+                      .firstOrNull;
+                  final clientDisplay =
+                      linkedBooking?.clientName ??
+                      (p.clientId.length > 8
+                          ? 'Client #${p.clientId.substring(0, 8)}'
+                          : 'Client #${p.clientId}');
+                  final bookingDisplay =
+                      linkedBooking?.serviceName ??
+                      (p.bookingId.length > 8
+                          ? 'Booking #${p.bookingId.substring(0, 8)}'
+                          : 'Booking #${p.bookingId}');
                   final isRefunded = p.paymentStatus == 'refunded';
-                  final methodDisplay = p.referenceNumber != null && p.referenceNumber!.isNotEmpty
+                  final dueForRow = isRefunded
+                      ? 0.0
+                      : (linkedBooking?.amountDue ?? 0.0);
+                  final methodDisplay =
+                      p.referenceNumber != null && p.referenceNumber!.isNotEmpty
                       ? '${p.paymentMethodLabel} (${p.referenceNumber})'
                       : p.paymentMethodLabel;
 
@@ -682,13 +855,19 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       DataCell(
                         Text(
                           dateFormat.format(p.createdAt),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                       DataCell(
                         Text(
                           clientDisplay,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       DataCell(
@@ -709,8 +888,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             color: p.paymentMethod == 'gcash'
                                 ? const Color(0xFF007DFE)
                                 : (p.paymentMethod == 'maya'
-                                    ? const Color(0xFF00B14F)
-                                    : accent),
+                                      ? const Color(0xFF00B14F)
+                                      : accent),
                           ),
                         ),
                       ),
@@ -720,14 +899,23 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             p.grossAmount,
                             currencyCode: p.currency.toUpperCase(),
                           ),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       DataCell(
                         Text(
                           isRefunded
-                              ? PlatformConfig.formatCurrency(0.0, currencyCode: p.currency.toUpperCase())
-                              : PlatformConfig.formatCurrency(p.grossAmount, currencyCode: p.currency.toUpperCase()),
+                              ? PlatformConfig.formatCurrency(
+                                  0.0,
+                                  currencyCode: p.currency.toUpperCase(),
+                                )
+                              : PlatformConfig.formatCurrency(
+                                  p.grossAmount,
+                                  currencyCode: p.currency.toUpperCase(),
+                                ),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -735,38 +923,54 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                           ),
                         ),
                       ),
+                      // Gene - December, 2, 2026: Render actual linked booking balance due rather than hardcoded 0.0
                       DataCell(
                         Text(
-                          PlatformConfig.formatCurrency(0.0, currencyCode: p.currency.toUpperCase()),
+                          PlatformConfig.formatCurrency(
+                            dueForRow,
+                            currencyCode: p.currency.toUpperCase(),
+                          ),
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontWeight: dueForRow > 0
+                                ? FontWeight.w700
+                                : FontWeight.normal,
+                            color: dueForRow > 0
+                                ? NeumorphicColors.warningFor(isDark)
+                                : (isDark ? Colors.white60 : Colors.black54),
                           ),
                         ),
                       ),
-                      DataCell(
-                        StatusBadge(status: p.paymentStatus),
-                      ),
+                      DataCell(StatusBadge(status: p.paymentStatus)),
                       DataCell(
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (!isRefunded)
                               IconButton(
-                                icon: const Icon(Icons.replay_rounded, size: 18),
+                                icon: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 18,
+                                ),
                                 tooltip: 'Issue Refund',
                                 color: NeumorphicColors.error,
                                 onPressed: () => _openRefundDialog(p),
                               ),
                             if (p.receiptUrl != null)
                               IconButton(
-                                icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                                icon: const Icon(
+                                  Icons.receipt_long_rounded,
+                                  size: 18,
+                                ),
                                 tooltip: 'View Stripe Receipt',
                                 color: accent,
                                 onPressed: () async {
                                   final uri = Uri.parse(p.receiptUrl!);
                                   if (await canLaunchUrl(uri)) {
-                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                    await launchUrl(
+                                      uri,
+                                      mode: LaunchMode.externalApplication,
+                                    );
                                   }
                                 },
                               ),

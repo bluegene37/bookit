@@ -10,17 +10,26 @@ import 'package:bookit/features/admin/presentation/widgets/admin_onboarding_wiza
 
 void main() {
   group('BusinessService Template & Category Tests', () {
-    test('getCategories returns 6 sweet-spot categories in offline fallback', () async {
-      final service = BusinessService();
-      final categories = await service.getCategories();
-      expect(categories.length, greaterThanOrEqualTo(6));
-      expect(categories.any((c) => c.name.contains('Healthcare')), isTrue);
-      expect(categories.any((c) => c.name.contains('Wellness')), isTrue);
-      expect(categories.any((c) => c.name.contains('Beauty')), isTrue);
-      expect(categories.any((c) => c.name.contains('Fitness')), isTrue);
-      expect(categories.any((c) => c.name.contains('Professional Consulting')), isTrue);
-      expect(categories.any((c) => c.name.contains('Studios & Space')), isTrue);
-    });
+    test(
+      'getCategories returns 6 sweet-spot categories in offline fallback',
+      () async {
+        final service = BusinessService();
+        final categories = await service.getCategories();
+        expect(categories.length, greaterThanOrEqualTo(6));
+        expect(categories.any((c) => c.name.contains('Healthcare')), isTrue);
+        expect(categories.any((c) => c.name.contains('Wellness')), isTrue);
+        expect(categories.any((c) => c.name.contains('Beauty')), isTrue);
+        expect(categories.any((c) => c.name.contains('Fitness')), isTrue);
+        expect(
+          categories.any((c) => c.name.contains('Professional Consulting')),
+          isTrue,
+        );
+        expect(
+          categories.any((c) => c.name.contains('Studios & Space')),
+          isTrue,
+        );
+      },
+    );
 
     test('getTemplates returns sweet-spot templates with starter services and intake fields', () async {
       final service = BusinessService();
@@ -34,7 +43,9 @@ void main() {
       expect(dentalTpl.starterStaffRoles.isNotEmpty, isTrue);
       expect(dentalTpl.intakeFields.isNotEmpty, isTrue);
 
-      final recoveryTpl = templates.firstWhere((t) => t.slug == 'recovery-suites');
+      final recoveryTpl = templates.firstWhere(
+        (t) => t.slug == 'recovery-suites',
+      );
       expect(recoveryTpl.bookingModel, BookingModelType.dateRange);
       expect(recoveryTpl.showStaffSelection, isFalse);
     });
@@ -103,49 +114,51 @@ void main() {
   });
 
   group('AdminOnboardingWizard Widget Tests', () {
-    testWidgets('AdminOnboardingWizard renders category chips and template cards', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 900));
+    testWidgets(
+      'AdminOnboardingWizard renders category chips and template cards',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 900));
 
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: AdminOnboardingWizard(),
-              ),
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(body: Center(child: AdminOnboardingWizard())),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // Verify header and step 1 title
-      expect(find.text('Business Onboarding & Setup'), findsOneWidget);
-      expect(find.text('Step 1 of 4: Choose Industry Template'), findsOneWidget);
+        // Verify header and step 1 title
+        expect(find.text('Business Onboarding & Setup'), findsOneWidget);
+        expect(
+          find.text('Step 1 of 4: Choose Industry Template'),
+          findsOneWidget,
+        );
 
-      // Verify category chips render
-      expect(find.text('All Verticals'), findsOneWidget);
-      expect(find.text('Healthcare & Clinics'), findsOneWidget);
+        // Verify category chips render
+        expect(find.text('All Verticals'), findsOneWidget);
+        expect(find.text('Healthcare & Clinics'), findsOneWidget);
 
-      // Verify template card exists
-      expect(find.text('Dental Care Clinic'), findsOneWidget);
+        // Verify template card exists
+        expect(find.text('Dental Care Clinic'), findsOneWidget);
 
-      // Tap on template card to select it
-      await tester.tap(find.text('Dental Care Clinic'));
-      await tester.pumpAndSettle();
+        // Tap on template card to select it
+        await tester.tap(find.text('Dental Care Clinic'));
+        await tester.pumpAndSettle();
 
-      // Tap continue to go to Step 2
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
+        // Tap continue to go to Step 2
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
 
-      // Step 2: Business Profile
-      expect(find.text('Step 2 of 4: Business Information'), findsOneWidget);
-      expect(find.text('Business Name *'), findsOneWidget);
-      expect(find.text('Slug (URL Handle)'), findsOneWidget);
+        // Step 2: Business Profile
+        expect(find.text('Step 2 of 4: Business Information'), findsOneWidget);
+        expect(find.text('Business Name *'), findsOneWidget);
+        expect(find.text('Slug (URL Handle)'), findsOneWidget);
 
-      // Reset surface size
-      await tester.binding.setSurfaceSize(null);
-    });
+        // Reset surface size
+        await tester.binding.setSurfaceSize(null);
+      },
+    );
   });
 }

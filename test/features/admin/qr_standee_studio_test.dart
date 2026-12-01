@@ -17,26 +17,31 @@ void main() {
     bookingModel: BookingModelType.slotBased,
   );
 
-  testWidgets('QrStandeeStudioCard renders live preview, headline selector, and copy link button', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: QrStandeeStudioCard(business: business),
+  testWidgets(
+    'QrStandeeStudioCard renders live preview, headline selector, and copy link button',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: QrStandeeStudioCard(business: business),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Storefront QR & Marketing Standee'), findsOneWidget);
-    expect(find.text('Downtown Dental Studio'), findsWidgets);
-    expect(find.text('Scan to Book in 30 Seconds'), findsWidgets);
-    expect(find.text('Copy Link'), findsOneWidget);
-  });
+      expect(find.text('Storefront QR & Marketing Standee'), findsOneWidget);
+      expect(find.text('Downtown Dental Studio'), findsWidgets);
+      expect(find.text('Scan to Book in 30 Seconds'), findsWidgets);
+      expect(find.text('Copy Link'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Switching headline presets updates preview text', (tester) async {
+  testWidgets('Switching headline presets updates preview text', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -50,43 +55,53 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap on second preset: "Walk-Ins Welcome — Check Today's Openings"
-    final secondPresetFinder = find.text("Walk-Ins Welcome — Check Today's Openings");
+    final secondPresetFinder = find.text(
+      "Walk-Ins Welcome — Check Today's Openings",
+    );
     expect(secondPresetFinder, findsOneWidget);
     await tester.ensureVisible(secondPresetFinder);
     await tester.tap(secondPresetFinder);
     await tester.pumpAndSettle();
 
     // Now it should appear both in the selector chip and in the standee card preview
-    expect(find.text("Walk-Ins Welcome — Check Today's Openings"), findsWidgets);
+    expect(
+      find.text("Walk-Ins Welcome — Check Today's Openings"),
+      findsWidgets,
+    );
   });
 
-  testWidgets('Format selector toggles between Desk Standee and Storefront Poster', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: QrStandeeStudioCard(business: business),
+  testWidgets(
+    'Format selector toggles between Desk Standee and Storefront Poster',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: QrStandeeStudioCard(business: business),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Acrylic Desk Standee (A5)'), findsOneWidget);
-    expect(find.text('Storefront Door Poster (A4)'), findsOneWidget);
+      expect(find.text('Acrylic Desk Standee (A5)'), findsOneWidget);
+      expect(find.text('Storefront Door Poster (A4)'), findsOneWidget);
 
-    final posterOption = find.text('Storefront Door Poster (A4)');
-    await tester.ensureVisible(posterOption);
-    await tester.tap(posterOption);
-    await tester.pumpAndSettle();
+      final posterOption = find.text('Storefront Door Poster (A4)');
+      await tester.ensureVisible(posterOption);
+      await tester.tap(posterOption);
+      await tester.pumpAndSettle();
 
-    final printPosterBtn = find.text('Print Poster');
-    await tester.ensureVisible(printPosterBtn);
-    expect(printPosterBtn, findsOneWidget);
-  });
+      final printPosterBtn = find.text('Print Poster');
+      await tester.ensureVisible(printPosterBtn);
+      expect(printPosterBtn, findsOneWidget);
+    },
+  );
 
-  testWidgets('Copy Link copies booking URL to clipboard and shows SnackBar', (tester) async {
+  testWidgets('Copy Link copies booking URL to clipboard and shows SnackBar', (
+    tester,
+  ) async {
     String? clipboardText;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -119,36 +134,37 @@ void main() {
     expect(find.text('Booking link copied to clipboard!'), findsOneWidget);
   });
 
-  testWidgets('Print Standee opens print preview dialog with full mockup and print action', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: QrStandeeStudioCard(business: business),
+  testWidgets(
+    'Print Standee opens print preview dialog with full mockup and print action',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: QrStandeeStudioCard(business: business),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    final printBtn = find.text('Print Standee');
-    await tester.ensureVisible(printBtn);
-    expect(printBtn, findsOneWidget);
-    await tester.tap(printBtn);
-    await tester.pumpAndSettle();
+      final printBtn = find.text('Print Standee');
+      await tester.ensureVisible(printBtn);
+      expect(printBtn, findsOneWidget);
+      await tester.tap(printBtn);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Print Preview'), findsOneWidget);
-    expect(find.text('Send to Printer'), findsOneWidget);
-  });
+      expect(find.text('Print Preview'), findsOneWidget);
+      expect(find.text('Send to Printer'), findsOneWidget);
+    },
+  );
 
   testWidgets('BusinessSettingsTab embeds QrStandeeStudioCard', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
-          home: Scaffold(
-            body: BusinessSettingsTab(business: business),
-          ),
+          home: Scaffold(body: BusinessSettingsTab(business: business)),
         ),
       ),
     );

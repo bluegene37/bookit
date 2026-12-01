@@ -35,9 +35,15 @@ class StaffUtilizationChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return NeumorphicContainer(
       borderRadius: 22.0,
@@ -103,7 +109,8 @@ class StaffUtilizationChart extends StatelessWidget {
             ...staffList.map((staff) {
               final pct = (staff.utilizationRate * 100).toInt();
               final isHigh = staff.utilizationRate >= 0.8;
-              final isOptimal = staff.utilizationRate >= 0.5 && staff.utilizationRate < 0.8;
+              final isOptimal =
+                  staff.utilizationRate >= 0.5 && staff.utilizationRate < 0.8;
               // Gene - Nov, 14, 2026: Use WCAG AA warningFor and light/dark-appropriate cyan tokens
               /*
               final statusColor = isHigh
@@ -112,13 +119,19 @@ class StaffUtilizationChart extends StatelessWidget {
               */
               final statusColor = isHigh
                   ? NeumorphicColors.warningFor(isDark)
-                  : (isOptimal ? accent : (isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent));
+                  : (isOptimal
+                        ? accent
+                        : (isDark
+                              ? NeumorphicColors.cyanLight
+                              : NeumorphicColors.cyanAccent));
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : Colors.black.withValues(alpha: 0.03),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -180,8 +193,10 @@ class StaffUtilizationChart extends StatelessWidget {
                     // Gene - Nov, 14, 2026: Stack staff metrics under identity below 280dp*scale to eliminate 320px @ 1.5x Row overflow
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                        final stackMetrics = constraints.maxWidth < 280 * textScale;
+                        final textScale = MediaQuery.textScalerOf(context)
+                            .scale(1.0);
+                        final stackMetrics =
+                            constraints.maxWidth < 280 * textScale;
                         final nameColumn = Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -199,7 +214,10 @@ class StaffUtilizationChart extends StatelessWidget {
                               staff.role,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: textSecondary),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: textSecondary,
+                              ),
                             ),
                           ],
                         );
@@ -230,10 +248,7 @@ class StaffUtilizationChart extends StatelessWidget {
                                 spacing: 8,
                                 runSpacing: 2,
                                 crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  revenueText,
-                                  visitsText,
-                                ],
+                                children: [revenueText, visitsText],
                               ),
                             ],
                           );
@@ -246,10 +261,7 @@ class StaffUtilizationChart extends StatelessWidget {
                             const SizedBox(width: 8),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                revenueText,
-                                visitsText,
-                              ],
+                              children: [revenueText, visitsText],
                             ),
                           ],
                         );

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 // Gene - Nov, 14, 2026: Added services import for keyboard activation shortcuts and 48dp touch targets
 import 'package:flutter/services.dart';
+
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
@@ -31,11 +32,15 @@ class NeumorphicChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     final textColor = isSelected
         ? accent
-        : (isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary);
+        : (isDark
+              ? NeumorphicColors.darkTextPrimary
+              : NeumorphicColors.lightTextPrimary);
 
     /*
     // Gene - Nov, 06, 2026: Previous GestureDetector + fixed height NeumorphicContainer without Semantics or keyboard support
@@ -47,7 +52,10 @@ class NeumorphicChip extends StatelessWidget {
         isInset: isSelected,
     */
     // Gene - Nov, 14, 2026: Wrapped chip in Semantics + FocusableActionDetector with flexible minHeight constraints (>= 48dp) so chips expand at 1.5x text scale without clipping
-    final minChipHeight = (subtitle != null ? height + 16 : height).clamp(48.0, double.infinity);
+    final minChipHeight = (subtitle != null ? height + 16 : height).clamp(
+      48.0,
+      double.infinity,
+    );
 
     return Semantics(
       button: true,
@@ -77,7 +85,7 @@ class NeumorphicChip extends StatelessWidget {
             ),
             borderRadius: 20.0,
             isInset: isSelected,
-        /*
+            /*
         // Original NeumorphicChip child layout
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         border: isSelected ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.5) : null,
@@ -117,53 +125,59 @@ class NeumorphicChip extends StatelessWidget {
           ],
         ),
         */
-        // Gene - Nov 06, 2026: Added Flexible container with text ellipsis to NeumorphicChip children to avoid RenderFlex overflow on mobile screens
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        border: isSelected ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.5) : null,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: textColor),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: 13,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
+            // Gene - Nov 06, 2026: Added Flexible container with text ellipsis to NeumorphicChip children to avoid RenderFlex overflow on mobile screens
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: isSelected
+                ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.5)
+                : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: textColor),
+                  const SizedBox(width: 6),
                 ],
-              ),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isDark
+                                ? NeumorphicColors.darkTextMuted
+                                : NeumorphicColors.lightTextMuted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-    ),
     );
   }
 }

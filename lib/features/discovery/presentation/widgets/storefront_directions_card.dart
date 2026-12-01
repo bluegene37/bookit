@@ -1,5 +1,6 @@
 // Gene - Nov 06, 2026: Implemented StorefrontDirectionsCard with interactive map preview, directions launcher, and clipboard copy
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -12,16 +13,27 @@ import 'package:bookit/core/constants/map_tile_config.dart';
 import 'package:bookit/core/widgets/neumorphic_container.dart';
 import 'package:bookit/core/widgets/neumorphic_button.dart';
 import 'package:bookit/models/business.dart';
+import 'package:bookit/models/platform_config.dart';
+import 'package:bookit/services/platform_config_service.dart';
 
 class StorefrontDirectionsCard extends StatelessWidget {
   final Business business;
 
   const StorefrontDirectionsCard({super.key, required this.business});
 
-  Future<void> _openDirections(BuildContext context, double lat, double lng, String address) async {
+  Future<void> _openDirections(
+    BuildContext context,
+    double lat,
+    double lng,
+    String address,
+  ) async {
     final destination = '$lat,$lng';
-    final googleMapsUrl = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$destination');
-    final appleMapsUrl = Uri.parse('https://maps.apple.com/?daddr=$destination');
+    final googleMapsUrl = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$destination',
+    );
+    final appleMapsUrl = Uri.parse(
+      'https://maps.apple.com/?daddr=$destination',
+    );
 
     try {
       if (await canLaunchUrl(googleMapsUrl)) {
@@ -40,7 +52,9 @@ class StorefrontDirectionsCard extends StatelessWidget {
             content: Text('Could not open map navigation: $e'),
             */
             // Gene - Nov, 22, 2026: Format map navigation error cleanly without technical noise
-            content: Text(AppErrorFormatter.format(e, context: AppErrorContext.map)),
+            content: Text(
+              AppErrorFormatter.format(e, context: AppErrorContext.map),
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -56,7 +70,9 @@ class StorefrontDirectionsCard extends StatelessWidget {
           children: const [
             Icon(Icons.check_circle, color: Colors.white, size: 16),
             SizedBox(width: 8),
-            Text('Clinic address copied to clipboard!'),
+            // Text('Clinic address copied to clipboard!'),
+            // Gene - December, 2, 2026: Use industry-neutral copy confirmation wording (#39)
+            Text('Address copied to clipboard!'),
           ],
         ),
         backgroundColor: NeumorphicColors.tealPrimary,
@@ -69,12 +85,29 @@ class StorefrontDirectionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
+    /*
     final lat = business.latitude ?? 37.7749;
     final lng = business.longitude ?? -122.4194;
+    */
+    // Gene - December, 2, 2026: Resolve fallback coordinates from PlatformConfig branding defaults (#39)
+    PlatformConfig cfg;
+    try {
+      cfg = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(activePlatformConfigProvider);
+    } catch (_) {
+      cfg = PlatformConfig.defaults();
+    }
+    final lat = business.latitude ?? cfg.branding.defaultLatitude;
+    final lng = business.longitude ?? cfg.branding.defaultLongitude;
     final position = LatLng(lat, lng);
-    final fullAddress = '${business.address ?? 'Address on file'}${business.city != null ? ', ${business.city}' : ''}';
+    final fullAddress =
+        '${business.address ?? 'Address on file'}${business.city != null ? ', ${business.city}' : ''}';
 
     /*
     // Gene - Nov 06, 2026: CARTO basemaps now return an "API KEY REQUIRED" watermark without a key
@@ -97,7 +130,11 @@ class StorefrontDirectionsCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.location_on_outlined, color: accent, size: 20),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  color: accent,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -109,7 +146,9 @@ class StorefrontDirectionsCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                        color: isDark
+                            ? NeumorphicColors.darkTextPrimary
+                            : NeumorphicColors.lightTextPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -117,7 +156,9 @@ class StorefrontDirectionsCard extends StatelessWidget {
                       fullAddress,
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                        color: isDark
+                            ? NeumorphicColors.darkTextSecondary
+                            : NeumorphicColors.lightTextSecondary,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -172,7 +213,10 @@ class StorefrontDirectionsCard extends StatelessWidget {
                         width: 44,
                         height: 44,
                         alignment: Alignment.topCenter,
-                        child: _DirectionsPinMarker(accent: accent, businessName: business.name),
+                        child: _DirectionsPinMarker(
+                          accent: accent,
+                          businessName: business.name,
+                        ),
                       ),
                     ],
                   ),
@@ -236,8 +280,12 @@ class StorefrontDirectionsCard extends StatelessWidget {
               final stackActions = constraints.maxWidth < 330 * textScale;
               final directionsBtn = NeumorphicButton(
                 isPrimary: true,
-                onPressed: () => _openDirections(context, lat, lng, fullAddress),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                onPressed: () =>
+                    _openDirections(context, lat, lng, fullAddress),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -249,7 +297,11 @@ class StorefrontDirectionsCard extends StatelessWidget {
                         'Get Directions',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -257,7 +309,10 @@ class StorefrontDirectionsCard extends StatelessWidget {
               );
               final copyBtn = NeumorphicButton(
                 onPressed: () => _copyAddress(context, fullAddress),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -269,7 +324,11 @@ class StorefrontDirectionsCard extends StatelessWidget {
                         'Copy',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: accent),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: accent,
+                        ),
                       ),
                     ),
                   ],
@@ -304,7 +363,10 @@ class _DirectionsPinMarker extends StatelessWidget {
   final Color accent;
   final String businessName;
 
-  const _DirectionsPinMarker({required this.accent, required this.businessName});
+  const _DirectionsPinMarker({
+    required this.accent,
+    required this.businessName,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -324,15 +386,16 @@ class _DirectionsPinMarker extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(Icons.storefront_rounded, size: 18, color: Colors.white),
+          child: const Icon(
+            Icons.storefront_rounded,
+            size: 18,
+            color: Colors.white,
+          ),
         ),
         Container(
           width: 6,
           height: 6,
-          decoration: BoxDecoration(
-            color: accent,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
         ),
       ],
     );

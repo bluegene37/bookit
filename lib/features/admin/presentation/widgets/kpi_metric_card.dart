@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: KPI metric card with Neumorphic extruded styling for admin dashboard
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 
@@ -22,7 +23,9 @@ class KpiMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = accentColor ?? (isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary);
+    final color =
+        accentColor ??
+        (isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary);
 
     // Gene - Nov, 03, 2026: Added Expanded to label and FittedBox to value to prevent RenderFlex overflow on mobile screens
     return NeumorphicContainer(
@@ -44,7 +47,9 @@ class KpiMetricCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                 ),
               ),
@@ -67,7 +72,9 @@ class KpiMetricCard extends StatelessWidget {
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
-                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                color: isDark
+                    ? NeumorphicColors.darkTextPrimary
+                    : NeumorphicColors.lightTextPrimary,
               ),
             ),
           ),
@@ -82,7 +89,9 @@ class KpiMetricCard extends StatelessWidget {
                 // style: TextStyle(fontSize: 10, color: isDark ? Colors.white38 : Colors.black38),
                 style: TextStyle(
                   fontSize: 10,
-                  color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                  color: isDark
+                      ? NeumorphicColors.darkTextMuted
+                      : NeumorphicColors.lightTextMuted,
                 ),
               ),
             ),

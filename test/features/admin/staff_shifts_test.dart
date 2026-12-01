@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,9 +118,7 @@ void main() {
             'break_start': '12:00',
             'break_end': '13:00',
           },
-          'tuesday': {
-            'is_working': false,
-          },
+          'tuesday': {'is_working': false},
         },
       );
     });
@@ -170,36 +169,39 @@ void main() {
       expect(slot1530.isAvailable, false);
     });
 
-    test('marks all slots unavailable if practitioner is off duty on that day', () {
-      final tuesdayClinic = Business(
-        id: 'clinic-apex',
-        ownerId: 'owner-1',
-        name: 'Apex Dental Care',
-        slug: 'apex-dental',
-        category: 'dental',
-        bookingModel: BookingModelType.slotBased,
-        settings: {
-          'slot_interval_minutes': 30,
-          'working_hours': {
-            'tuesday': {'open': '09:00', 'close': '17:00', 'is_open': true},
+    test(
+      'marks all slots unavailable if practitioner is off duty on that day',
+      () {
+        final tuesdayClinic = Business(
+          id: 'clinic-apex',
+          ownerId: 'owner-1',
+          name: 'Apex Dental Care',
+          slug: 'apex-dental',
+          category: 'dental',
+          bookingModel: BookingModelType.slotBased,
+          settings: {
+            'slot_interval_minutes': 30,
+            'working_hours': {
+              'tuesday': {'open': '09:00', 'close': '17:00', 'is_open': true},
+            },
           },
-        },
-      );
+        );
 
-      // Nov 10, 2026 is a Tuesday, which Dr. Vance has off
-      final tuesday = DateTime(2026, 11, 10);
+        // Nov 10, 2026 is a Tuesday, which Dr. Vance has off
+        final tuesday = DateTime(2026, 11, 10);
 
-      final slots = SlotCalculator.calculateAvailableSlots(
-        business: tuesdayClinic,
-        date: tuesday,
-        existingBookings: [],
-        filterStaffId: drVance.id,
-        staffMember: drVance,
-      );
+        final slots = SlotCalculator.calculateAvailableSlots(
+          business: tuesdayClinic,
+          date: tuesday,
+          existingBookings: [],
+          filterStaffId: drVance.id,
+          staffMember: drVance,
+        );
 
-      expect(slots.isNotEmpty, true);
-      expect(slots.every((s) => !s.isAvailable), true);
-    });
+        expect(slots.isNotEmpty, true);
+        expect(slots.every((s) => !s.isAvailable), true);
+      },
+    );
   });
 
   group('StaffShiftEditorDialog & StaffManagerTab Widget Tests', () {
@@ -225,7 +227,9 @@ void main() {
       );
     });
 
-    testWidgets('StaffShiftEditorDialog renders 7 days and handles save', (tester) async {
+    testWidgets('StaffShiftEditorDialog renders 7 days and handles save', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(1200, 900));
 
       await tester.pumpWidget(
@@ -266,57 +270,117 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('StaffManagerTab renders shift summary and opens editor dialog', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1400, 900));
+    testWidgets(
+      'StaffManagerTab renders shift summary and opens editor dialog',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1400, 900));
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            businessStaffProvider('biz-test-shift').overrideWith((ref) => [testStaff]),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: StaffManagerTab(business: testBusiness),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              businessStaffProvider('biz-test-shift')
+                  .overrideWith((ref) => [testStaff]),
+            ],
+            child: MaterialApp(
+              home: Scaffold(body: StaffManagerTab(business: testBusiness)),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // Check Staff list title
-      // expect(find.text('Doctors & Specialists Roster'), findsOneWidget);
-      // Gene - Nov, 22, 2026: Universal Business.resourceLabel defaults to Specialist
-      expect(find.text('Specialists Roster'), findsOneWidget);
-      expect(find.text('Elena Rostova'), findsOneWidget);
+        // Check Staff list title
+        // expect(find.text('Doctors & Specialists Roster'), findsOneWidget);
+        // Gene - Nov, 22, 2026: Universal Business.resourceLabel defaults to Specialist
+        expect(find.text('Specialists Roster'), findsOneWidget);
+        expect(find.text('Elena Rostova'), findsOneWidget);
 
-      // Check shift summary chip
-      expect(find.textContaining('Mon–Fri: 09:00–17:00'), findsOneWidget);
+        // Check shift summary chip
+        expect(find.textContaining('Mon–Fri: 09:00–17:00'), findsOneWidget);
 
-      // Check "Edit Shifts" button exists and tap it
-      final editBtn = find.text('Edit Shifts');
-      expect(editBtn, findsOneWidget);
-      await tester.tap(editBtn);
-      await tester.pumpAndSettle();
+        // Check "Edit Shifts" button exists and tap it
+        final editBtn = find.text('Edit Shifts');
+        expect(editBtn, findsOneWidget);
+        await tester.tap(editBtn);
+        await tester.pumpAndSettle();
 
-      // Verify StaffShiftEditorDialog is now visible
-      expect(find.byType(StaffShiftEditorDialog), findsOneWidget);
-      expect(find.text('Save Shift Schedule'), findsOneWidget);
-    });
+        // Verify StaffShiftEditorDialog is now visible
+        expect(find.byType(StaffShiftEditorDialog), findsOneWidget);
+        expect(find.text('Save Shift Schedule'), findsOneWidget);
+      },
+    );
   });
 }
 
 // Transparent 1x1 PNG data for mock HTTP responses
 final Uint8List _transparentPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-  0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 class _TestHttpOverrides extends HttpOverrides {
@@ -413,10 +477,12 @@ class _MockHttpClient extends Fake implements HttpClient {
   String? userAgent;
 
   @override
-  Future<HttpClientRequest> getUrl(Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _MockHttpClientRequest(url);
 
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _MockHttpClientRequest(url);
 
   @override
   void close({bool force = false}) {}
@@ -470,12 +536,15 @@ class _MockHttpHeaders extends Fake implements HttpHeaders {
   @override
   void forEach(void Function(String name, List<String> values) action) {
     if (isJson) {
-      action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+      action(HttpHeaders.contentTypeHeader, [
+        'application/json; charset=utf-8',
+      ]);
     }
   }
 }
 
-class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientResponse {
+class _MockHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
   final Uri url;
   late final List<int> _bodyBytes = _resolveMockBytes(url);
   late final bool _isJson = url.host.contains('nominatim');
@@ -531,8 +600,11 @@ class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientRes
       HttpClientResponseCompressionState.notCompressed;
 
   @override
-  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) =>
-      Future.value(this);
+  Future<HttpClientResponse> redirect([
+    String? method,
+    Uri? url,
+    bool? followLoops,
+  ]) => Future.value(this);
 
   @override
   Future<Socket> detachSocket() => throw UnsupportedError('detachSocket');

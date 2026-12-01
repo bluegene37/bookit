@@ -62,7 +62,9 @@ class ServiceItem {
   // Gene - Nov, 22, 2026: Format price with service currency symbol and support both 'deposit' and 'deposit_required' policies
   String get formattedPrice {
     final symbol = PlatformConfig.symbolFor(currency);
-    final display = price == price.roundToDouble() ? price.toStringAsFixed(0) : price.toStringAsFixed(2);
+    final display = price == price.roundToDouble()
+        ? price.toStringAsFixed(0)
+        : price.toStringAsFixed(2);
     return '$symbol$display';
   }
 
@@ -84,7 +86,8 @@ class ServiceItem {
   // Gene - Nov, 22, 2026: Accept optional totalOverride (e.g. multi-day bookings) when calculating required deposit
   double calculateDepositAmount({double? totalOverride}) {
     final base = totalOverride ?? price;
-    if (paymentPolicy == 'pay_at_venue' || paymentPolicy == 'free_consultation') return 0.0;
+    if (paymentPolicy == 'pay_at_venue' || paymentPolicy == 'free_consultation')
+      return 0.0;
     if (paymentPolicy == 'deposit' || paymentPolicy == 'deposit_required') {
       if (depositType == 'percentage') {
         return double.parse((base * (depositAmount / 100)).toStringAsFixed(2));
@@ -158,7 +161,9 @@ class ServiceItem {
   factory ServiceItem.fromJson(Map<String, dynamic> json) {
     return ServiceItem(
       id: json['id'] as String? ?? 'srv-fallback-0',
-      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      businessId:
+          json['business_id'] as String? ??
+          '00000000-0000-0000-0000-000000000000',
       name: json['name'] as String? ?? 'Standard Consultation',
       description: json['description'] as String?,
       durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 30,
@@ -236,7 +241,9 @@ class ServiceItem {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ServiceItem && runtimeType == other.runtimeType && id == other.id;
+      other is ServiceItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
 
   @override
   int get hashCode => id.hashCode;

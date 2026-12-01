@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,11 +84,21 @@ void main() {
       };
 
       // Makati Ayala (14.5547, 121.0244) -> BGC High Street (14.5502, 121.0507) ~ 2.9 km
-      final distBgc = HomeServiceGeoHelper.distanceKm(14.5547, 121.0244, 14.5502, 121.0507);
+      final distBgc = HomeServiceGeoHelper.distanceKm(
+        14.5547,
+        121.0244,
+        14.5502,
+        121.0507,
+      );
       expect(distBgc, inInclusiveRange(2.5, 3.2));
 
       // Makati -> Fairview QC (14.7145, 121.0598) ~ 18.2 km
-      final distFairview = HomeServiceGeoHelper.distanceKm(14.5547, 121.0244, 14.7145, 121.0598);
+      final distFairview = HomeServiceGeoHelper.distanceKm(
+        14.5547,
+        121.0244,
+        14.7145,
+        121.0598,
+      );
       expect(distFairview, greaterThan(17.5));
 
       expect(
@@ -146,9 +157,7 @@ void main() {
           'max_radius_km': 15.0,
           'travel_buffer_minutes': 30,
         },
-        'settings': {
-          'currency': 'PHP',
-        },
+        'settings': {'currency': 'PHP'},
       });
       expect(biz.isHomeService, isTrue);
       expect(biz.supportsHomeService, isTrue);
@@ -214,12 +223,19 @@ void main() {
     test('BusinessService exposes both PH home-service templates and demo storefronts', () async {
       final svc = BusinessService();
       final templates = await svc.getTemplates();
-      expect(templates.any((t) => t.slug == 'ph-home-service-car-wash'), isTrue);
+      expect(
+        templates.any((t) => t.slug == 'ph-home-service-car-wash'),
+        isTrue,
+      );
       expect(templates.any((t) => t.slug == 'ph-home-service-massage'), isTrue);
 
       final businesses = await svc.getBusinesses();
-      final kintab = businesses.firstWhere((b) => b.name == 'KintabGo Home Car Wash PH');
-      final alaga = businesses.firstWhere((b) => b.name == 'AlagaHome Massage & Hilot PH');
+      final kintab = businesses.firstWhere(
+        (b) => b.name == 'KintabGo Home Car Wash PH',
+      );
+      final alaga = businesses.firstWhere(
+        (b) => b.name == 'AlagaHome Massage & Hilot PH',
+      );
 
       expect(kintab.isHomeService, isTrue);
       expect(kintab.currency, 'PHP');
@@ -238,8 +254,12 @@ void main() {
 
   group('SlotCalculator Home Service Travel Buffer', () {
     test('Adds travelBufferMinutes on top of bufferMinutes for home-service bookings', () {
-      final alaga = DemoData.freshBusinesses.firstWhere((b) => b.slug == 'alagahome-massage-hilot-ph');
-      final staff = DemoData.freshStaff.firstWhere((s) => s.businessId == alaga.id);
+      final alaga = DemoData.freshBusinesses.firstWhere(
+        (b) => b.slug == 'alagahome-massage-hilot-ph',
+      );
+      final staff = DemoData.freshStaff.firstWhere(
+        (s) => s.businessId == alaga.id,
+      );
       final monday = DateTime(2026, 12, 7); // Monday (09:00-23:00)
 
       final existing = [
@@ -268,8 +288,12 @@ void main() {
       );
 
       // 10:00-11:00 + 15 min buffer + 30 min travel buffer = blocked until 11:45 -> 11:30 unavailable, 12:00 available
-      final slot1130 = slots.firstWhere((s) => s.startTime == DateTime(2026, 12, 7, 11, 30));
-      final slot1200 = slots.firstWhere((s) => s.startTime == DateTime(2026, 12, 7, 12, 0));
+      final slot1130 = slots.firstWhere(
+        (s) => s.startTime == DateTime(2026, 12, 7, 11, 30),
+      );
+      final slot1200 = slots.firstWhere(
+        (s) => s.startTime == DateTime(2026, 12, 7, 12, 0),
+      );
       expect(slot1130.isAvailable, isFalse);
       expect(slot1200.isAvailable, isTrue);
     });
@@ -280,9 +304,15 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final kintab = DemoData.freshBusinesses.firstWhere((b) => b.slug == 'kintabgo-home-car-wash-ph');
-      final washSrv = DemoData.freshServices.firstWhere((s) => s.businessId == kintab.id); // 380 PHP, 150 deposit
-      final crew = DemoData.freshStaff.firstWhere((s) => s.businessId == kintab.id);
+      final kintab = DemoData.freshBusinesses.firstWhere(
+        (b) => b.slug == 'kintabgo-home-car-wash-ph',
+      );
+      final washSrv = DemoData.freshServices.firstWhere(
+        (s) => s.businessId == kintab.id,
+      ); // 380 PHP, 150 deposit
+      final crew = DemoData.freshStaff.firstWhere(
+        (s) => s.businessId == kintab.id,
+      );
 
       final wizard = container.read(bookingWizardProvider(kintab).notifier);
       wizard.selectService(washSrv);
@@ -299,37 +329,52 @@ void main() {
       expect(container.read(bookingWizardProvider(kintab)).currentStep, 2);
 
       // Step 2 blocked until PH address is complete and within coverage
-      wizard.updateIntakeResponses({'valuables_and_inspection_waiver': true}, hasMissingRequired: false);
+      wizard.updateIntakeResponses({
+        'valuables_and_inspection_waiver': true,
+      }, hasMissingRequired: false);
       expect(wizard.canProceedToNextStep, isFalse);
 
       // Out of coverage address stays blocked
-      wizard.updateServiceAddress(const ServiceAddress(
-        propertyType: 'House / Subdivision',
-        unitOrHouseNo: 'Blk 1 Lot 2',
-        buildingOrSubdivision: 'Distant Estates',
-        barangay: 'Brgy. San Jose',
-        city: 'Davao City',
-        landmark: 'Near City Hall',
-        latitude: 7.1907,
-        longitude: 125.4553,
-      ));
-      expect(container.read(bookingWizardProvider(kintab)).isOutOfCoverage, isTrue);
+      wizard.updateServiceAddress(
+        const ServiceAddress(
+          propertyType: 'House / Subdivision',
+          unitOrHouseNo: 'Blk 1 Lot 2',
+          buildingOrSubdivision: 'Distant Estates',
+          barangay: 'Brgy. San Jose',
+          city: 'Davao City',
+          landmark: 'Near City Hall',
+          latitude: 7.1907,
+          longitude: 125.4553,
+        ),
+      );
+      expect(
+        container.read(bookingWizardProvider(kintab)).isOutOfCoverage,
+        isTrue,
+      );
       expect(wizard.canProceedToNextStep, isFalse);
 
       // Valid Makati address within 3km free radius -> travelFee = 0, total = 380
-      wizard.updateServiceAddress(const ServiceAddress(
-        propertyType: 'Condominium',
-        unitOrHouseNo: 'Unit 8A • Slot B2-10',
-        buildingOrSubdivision: 'Jazz Residences',
-        barangay: 'Brgy. Bel-Air',
-        city: 'Makati',
-        landmark: 'Beside Nicanor Garcia Gate',
-        latitude: 14.5600,
-        longitude: 121.0280,
-      ));
-      expect(container.read(bookingWizardProvider(kintab)).isOutOfCoverage, isFalse);
+      wizard.updateServiceAddress(
+        const ServiceAddress(
+          propertyType: 'Condominium',
+          unitOrHouseNo: 'Unit 8A • Slot B2-10',
+          buildingOrSubdivision: 'Jazz Residences',
+          barangay: 'Brgy. Bel-Air',
+          city: 'Makati',
+          landmark: 'Beside Nicanor Garcia Gate',
+          latitude: 14.5600,
+          longitude: 121.0280,
+        ),
+      );
+      expect(
+        container.read(bookingWizardProvider(kintab)).isOutOfCoverage,
+        isFalse,
+      );
       expect(container.read(bookingWizardProvider(kintab)).travelFee, 0.0);
-      expect(container.read(bookingWizardProvider(kintab)).calculateTotalPrice(), 380.0);
+      expect(
+        container.read(bookingWizardProvider(kintab)).calculateTotalPrice(),
+        380.0,
+      );
       expect(wizard.canProceedToNextStep, isTrue);
 
       // Submit via GCash -> requires verification -> status 'pending' & paymentStatus 'pending_verification'
@@ -340,7 +385,9 @@ void main() {
       final ok = await wizard.proceedToPaymentAndConfirm(paymentSvc);
       expect(ok, isTrue);
 
-      final created = container.read(bookingWizardProvider(kintab)).completedBooking!;
+      final created = container
+          .read(bookingWizardProvider(kintab))
+          .completedBooking!;
       expect(created.isHomeService, isTrue);
       expect(created.arrivalPin, isNotNull);
       expect(created.arrivalPin!.length, 4);
@@ -350,8 +397,13 @@ void main() {
       final bookingsNotifier = container.read(bookingsProvider.notifier);
 
       // 1. Owner verifies GCash ref
-      await bookingsNotifier.verifyManualPayment(bookingId: created.id, approve: true);
-      var latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      await bookingsNotifier.verifyManualPayment(
+        bookingId: created.id,
+        approve: true,
+      );
+      var latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.status, 'confirmed');
       expect(latest.paymentStatus, 'deposit_paid');
       expect(latest.amountPaid, 150.0);
@@ -359,12 +411,16 @@ void main() {
 
       // 2. Crew marks En Route & Arrived
       await bookingsNotifier.markEnRoute(created.id);
-      latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.status, 'en_route');
       expect(latest.enRouteAt, isNotNull);
 
       await bookingsNotifier.markArrived(created.id);
-      latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.status, 'arrived');
       expect(latest.arrivedAt, isNotNull);
 
@@ -374,7 +430,13 @@ void main() {
         enteredPin: '0000',
       );
       expect(wrongOk, isFalse);
-      expect(container.read(bookingsProvider).firstWhere((b) => b.id == created.id).status, 'arrived');
+      expect(
+        container
+            .read(bookingsProvider)
+            .firstWhere((b) => b.id == created.id)
+            .status,
+        'arrived',
+      );
 
       // 4. Correct Arrival PIN starts service with Safe Check-In & inspection note
       final rightOk = await bookingsNotifier.verifyPinAndStartHomeService(
@@ -384,17 +446,24 @@ void main() {
         beforePhotos: const {'before_note': '360° photos verified clean'},
       );
       expect(rightOk, isTrue);
-      latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.status, 'in_service');
       expect(latest.safetyStatus, 'checked_in_safe');
-      expect(latest.inspectionPhotos['before_note'], '360° photos verified clean');
+      expect(
+        latest.inspectionPhotos['before_note'],
+        '360° photos verified clean',
+      );
 
       // 5. Safe check-out completes booking
       await bookingsNotifier.completeHomeService(
         bookingId: created.id,
         afterPhotos: const {'after_note': 'Spotless finish verified'},
       );
-      latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.status, 'completed');
       expect(latest.safetyStatus, 'checked_out_safe');
       expect(latest.checkedOutAt, isNotNull);
@@ -405,170 +474,202 @@ void main() {
         reporterRole: 'staff',
         notes: 'Test safety escalation',
       );
-      latest = container.read(bookingsProvider).firstWhere((b) => b.id == created.id);
+      latest = container
+          .read(bookingsProvider)
+          .firstWhere((b) => b.id == created.id);
       expect(latest.safetyStatus, 'sos_triggered');
     });
   });
 
   group('Responsive Widget Tests (375x812 & 320x640 @ 1.5x)', () {
-    testWidgets('HomeServiceLocationSection renders condo advisory cleanly at 320px @ 1.5x without overflow', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 640));
-      addTearDown(() async => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'HomeServiceLocationSection renders condo advisory cleanly at 320px @ 1.5x without overflow',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() async => tester.binding.setSurfaceSize(null));
 
-      final kintab = DemoData.freshBusinesses.firstWhere((b) => b.slug == 'kintabgo-home-car-wash-ph');
-      ServiceAddress captured = const ServiceAddress(propertyType: 'Condominium');
+        final kintab = DemoData.freshBusinesses.firstWhere(
+          (b) => b.slug == 'kintabgo-home-car-wash-ph',
+        );
+        ServiceAddress captured = const ServiceAddress(
+          propertyType: 'Condominium',
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            home: MediaQuery(
-              data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-              child: Scaffold(
-                body: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: HomeServiceLocationSection(
-                    business: kintab,
-                    initialAddress: captured,
-                    travelFee: 100,
-                    isOutOfCoverage: false,
-                    distanceKm: 4.2,
-                    showMapPicker: true,
-                    onAddressChanged: (addr) => captured = addr,
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: MediaQuery(
+                data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: HomeServiceLocationSection(
+                      business: kintab,
+                      initialAddress: captured,
+                      travelFee: 100,
+                      isOutOfCoverage: false,
+                      distanceKm: 4.2,
+                      showMapPicker: true,
+                      onAddressChanged: (addr) => captured = addr,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.textContaining('Condo Parking Notice'), findsOneWidget);
-      expect(find.textContaining('Mobilization Fee'), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Condo Parking Notice'), findsOneWidget);
+        expect(find.textContaining('Mobilization Fee'), findsOneWidget);
+      },
+    );
 
-    testWidgets('SlotTimePickerStep filters massage therapists by gender preference cleanly', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(375, 812));
-      addTearDown(() async => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'SlotTimePickerStep filters massage therapists by gender preference cleanly',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(375, 812));
+        addTearDown(() async => tester.binding.setSurfaceSize(null));
 
-      final alaga = DemoData.freshBusinesses.firstWhere((b) => b.slug == 'alagahome-massage-hilot-ph');
-      final therapists = DemoData.freshStaff.where((s) => s.businessId == alaga.id).toList();
-      String? genderFilter;
+        final alaga = DemoData.freshBusinesses.firstWhere(
+          (b) => b.slug == 'alagahome-massage-hilot-ph',
+        );
+        final therapists = DemoData.freshStaff
+            .where((s) => s.businessId == alaga.id)
+            .toList();
+        String? genderFilter;
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: StatefulBuilder(
+                  builder: (context, setState) => Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SlotTimePickerStep(
+                      business: alaga,
+                      staffList: therapists,
+                      existingBookings: const [],
+                      selectedDate: DateTime(2026, 12, 7),
+                      selectedSlot: null,
+                      selectedStaff: null,
+                      genderFilter: genderFilter,
+                      onGenderFilterChanged: (g) =>
+                          setState(() => genderFilter = g),
+                      onDateSelected: (_) {},
+                      onSlotSelected: (_) {},
+                      onStaffSelected: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Therapist Gender Preference'), findsOneWidget);
+
+        // Scroll horizontal staff ListView past the "Any ..." chip to inspect therapist chips at 375px
+        // Gene - Dec, 01, 2026: Drag horizontal ListView viewport instead of off-screen chip center to avoid hit-test miss warnings when filter changes preserve scroll offset.
+        // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
+        // await tester.pumpAndSettle();
+        await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('Ate Marites Villanueva, LMT'), findsOneWidget);
+
+        await tester.tap(find.text('Female'));
+        await tester.pumpAndSettle();
+        // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
+        // await tester.pumpAndSettle();
+        if (find.text('Ate Marites Villanueva, LMT').evaluate().isEmpty) {
+          await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Ate Marites Villanueva, LMT'), findsOneWidget);
+        expect(find.text('Paolo Navarro, LMT'), findsNothing);
+
+        await tester.tap(find.text('Male'));
+        await tester.pumpAndSettle();
+        // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
+        // await tester.pumpAndSettle();
+        if (find.text('Paolo Navarro, LMT').evaluate().isEmpty) {
+          await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Paolo Navarro, LMT'), findsOneWidget);
+        expect(find.text('Ate Marites Villanueva, LMT'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'ClientIntakeStep enforces PH Massage contraindication blocker & non-sexual therapeutic waiver',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(900, 1200));
+        addTearDown(() async => tester.binding.setSurfaceSize(null));
+
+        final alaga = DemoData.freshBusinesses.firstWhere(
+          (b) => b.slug == 'alagahome-massage-hilot-ph',
+        );
+        final massageSrv = DemoData.freshServices.firstWhere(
+          (s) => s.businessId == alaga.id,
+        );
+        bool? latestBlocker;
+        String latestNotes = '';
+
+        await tester.pumpWidget(
+          MaterialApp(
             home: Scaffold(
-              body: StatefulBuilder(
-                builder: (context, setState) => Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SlotTimePickerStep(
-                    business: alaga,
-                    staffList: therapists,
-                    existingBookings: const [],
-                    selectedDate: DateTime(2026, 12, 7),
-                    selectedSlot: null,
-                    selectedStaff: null,
-                    genderFilter: genderFilter,
-                    onGenderFilterChanged: (g) => setState(() => genderFilter = g),
-                    onDateSelected: (_) {},
-                    onSlotSelected: (_) {},
-                    onStaffSelected: (_) {},
-                  ),
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ClientIntakeStep(
+                  business: alaga,
+                  service: massageSrv,
+                  initialNotes: '',
+                  onNotesChanged: (n) => latestNotes = n,
+                  onBlockerChanged: (b) => latestBlocker = b,
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('Therapist Gender Preference'), findsOneWidget);
-
-      // Scroll horizontal staff ListView past the "Any ..." chip to inspect therapist chips at 375px
-      // Gene - Dec, 01, 2026: Drag horizontal ListView viewport instead of off-screen chip center to avoid hit-test miss warnings when filter changes preserve scroll offset.
-      // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
-      // await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
-      await tester.pumpAndSettle();
-      expect(find.text('Ate Marites Villanueva, LMT'), findsOneWidget);
-
-      await tester.tap(find.text('Female'));
-      await tester.pumpAndSettle();
-      // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
-      // await tester.pumpAndSettle();
-      if (find.text('Ate Marites Villanueva, LMT').evaluate().isEmpty) {
-        await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
+        );
         await tester.pumpAndSettle();
-      }
-      expect(find.text('Ate Marites Villanueva, LMT'), findsOneWidget);
-      expect(find.text('Paolo Navarro, LMT'), findsNothing);
 
-      await tester.tap(find.text('Male'));
-      await tester.pumpAndSettle();
-      // await tester.drag(find.textContaining('Any Licensed Therapist'), const Offset(-450, 0));
-      // await tester.pumpAndSettle();
-      if (find.text('Paolo Navarro, LMT').evaluate().isEmpty) {
-        await tester.drag(find.byType(ListView).first, const Offset(-260, 0));
+        // Trigger fever/infection blocker
+        final blockerSwitch = find.byType(Switch).first;
+        await tester.ensureVisible(blockerSwitch);
+        await tester.tap(blockerSwitch);
         await tester.pumpAndSettle();
-      }
-      expect(find.text('Paolo Navarro, LMT'), findsOneWidget);
-      expect(find.text('Ate Marites Villanueva, LMT'), findsNothing);
-    });
+        expect(latestBlocker, isTrue);
 
-    testWidgets('ClientIntakeStep enforces PH Massage contraindication blocker & non-sexual therapeutic waiver', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(900, 1200));
-      addTearDown(() async => tester.binding.setSurfaceSize(null));
-
-      final alaga = DemoData.freshBusinesses.firstWhere((b) => b.slug == 'alagahome-massage-hilot-ph');
-      final massageSrv = DemoData.freshServices.firstWhere((s) => s.businessId == alaga.id);
-      bool? latestBlocker;
-      String latestNotes = '';
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ClientIntakeStep(
-                business: alaga,
-                service: massageSrv,
-                initialNotes: '',
-                onNotesChanged: (n) => latestNotes = n,
-                onBlockerChanged: (b) => latestBlocker = b,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Trigger fever/infection blocker
-      final blockerSwitch = find.byType(Switch).first;
-      await tester.ensureVisible(blockerSwitch);
-      await tester.tap(blockerSwitch);
-      await tester.pumpAndSettle();
-      expect(latestBlocker, isTrue);
-
-      // Sign therapeutic policy waiver
-      final waiverCheckbox = find.byType(Checkbox).first;
-      await tester.ensureVisible(waiverCheckbox);
-      await tester.tap(waiverCheckbox);
-      await tester.pumpAndSettle();
-      expect(latestNotes, contains('Acknowledged & Signed'));
-    });
+        // Sign therapeutic policy waiver
+        final waiverCheckbox = find.byType(Checkbox).first;
+        await tester.ensureVisible(waiverCheckbox);
+        await tester.tap(waiverCheckbox);
+        await tester.pumpAndSettle();
+        expect(latestNotes, contains('Acknowledged & Signed'));
+      },
+    );
   });
 
   group('SQL Migration & Master Setup Contracts (PH Home Service)', () {
     test('Migration and master_setup.sql include KYC vault, safety incidents, RPCs, timezone slots, and PH templates', () {
-      final migration = File('supabase/migrations/20261201000001_ph_home_service_carwash_massage.sql').readAsStringSync();
+      final migration = File(
+        'supabase/migrations/20261201000001_ph_home_service_carwash_massage.sql',
+      ).readAsStringSync();
       final masterSetup = File('supabase/master_setup.sql').readAsStringSync();
 
       for (final sql in [migration, masterSetup]) {
-        expect(sql, contains('CREATE TABLE IF NOT EXISTS public.staff_kyc_documents'));
-        expect(sql, contains('CREATE TABLE IF NOT EXISTS public.safety_incidents'));
+        expect(
+          sql,
+          contains('CREATE TABLE IF NOT EXISTS public.staff_kyc_documents'),
+        );
+        expect(
+          sql,
+          contains('CREATE TABLE IF NOT EXISTS public.safety_incidents'),
+        );
         expect(sql, contains('verify_manual_payment'));
         expect(sql, contains('trigger_safety_sos'));
         expect(sql, contains('AT TIME ZONE v_timezone'));
@@ -594,9 +695,11 @@ class _MockHttpClient extends Fake implements HttpClient {
   @override
   String? userAgent;
   @override
-  Future<HttpClientRequest> getUrl(Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _MockHttpClientRequest(url);
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) async => _MockHttpClientRequest(url);
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _MockHttpClientRequest(url);
   @override
   void close({bool force = false}) {}
 }
@@ -637,7 +740,9 @@ class _MockHttpHeaders extends Fake implements HttpHeaders {
   @override
   void forEach(void Function(String name, List<String> values) action) {
     if (isJson) {
-      action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+      action(HttpHeaders.contentTypeHeader, [
+        'application/json; charset=utf-8',
+      ]);
     }
   }
 }
@@ -649,15 +754,77 @@ final List<int> _searchJsonBytes = utf8.encode(
   '[{"lat":"14.5547","lon":"121.0244","display_name":"Makati, Metro Manila","address":{"city":"Makati","state":"Metro Manila"}}]',
 );
 const _transparentPngBytes = <int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ];
 
-class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientResponse {
+class _MockHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
   final Uri url;
   late final bool _isJson = url.host.contains('nominatim');
   late final List<int> _bodyBytes = _isJson
@@ -687,9 +854,14 @@ class _MockHttpClientResponse extends Stream<List<int>> implements HttpClientRes
   @override
   HttpConnectionInfo? get connectionInfo => null;
   @override
-  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
   @override
-  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) => Future.value(this);
+  Future<HttpClientResponse> redirect([
+    String? method,
+    Uri? url,
+    bool? followLoops,
+  ]) => Future.value(this);
   @override
   Future<Socket> detachSocket() => throw UnsupportedError('detachSocket');
   @override

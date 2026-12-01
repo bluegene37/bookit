@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Inset Neumorphic text field for search and form inputs
 import 'package:flutter/material.dart';
+
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
@@ -34,8 +35,12 @@ class NeumorphicTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hintColor = isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted;
-    final textColor = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
+    final hintColor = isDark
+        ? NeumorphicColors.darkTextMuted
+        : NeumorphicColors.lightTextMuted;
+    final textColor = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,7 +53,9 @@ class NeumorphicTextField extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                color: isDark
+                    ? NeumorphicColors.darkTextSecondary
+                    : NeumorphicColors.lightTextSecondary,
               ),
             ),
           ),
@@ -81,7 +88,10 @@ class NeumorphicTextField extends StatelessWidget {
             padding: const EdgeInsets.only(left: 8, top: 4),
             child: Text(
               errorText!,
-              style: const TextStyle(color: NeumorphicColors.error, fontSize: 12),
+              style: const TextStyle(
+                color: NeumorphicColors.error,
+                fontSize: 12,
+              ),
             ),
           ),
         ],

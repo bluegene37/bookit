@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_chip.dart';
@@ -74,6 +75,8 @@ class SlotTimePickerStep extends StatefulWidget {
 class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
   List<TimeSlot>? _liveSlots;
   bool _loadingLiveSlots = false;
+  // Gene - December, 2, 2026: Monotonic request counter to discard stale out-of-order RPC responses on rapid date clicks (#16)
+  int _fetchSeq = 0;
 
   @override
   void initState() {
@@ -94,49 +97,72 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
 
   Future<void> _maybeLoadLiveSlots() async {
     if (SupabaseService.client == null) return;
-    setState(() => _loadingLiveSlots = true);
+    final seq = ++_fetchSeq;
+    setState(() {
+      _loadingLiveSlots = true;
+      _liveSlots = null;
+    });
     try {
       final container = ProviderScope.containerOf(context, listen: false);
-      final slots = await container.read(bookingsProvider.notifier).fetchAvailableSlots(
+      final slots = await container
+          .read(bookingsProvider.notifier)
+          .fetchAvailableSlots(
             business: widget.business,
             date: widget.selectedDate,
             customDurationMinutes: widget.serviceDurationMinutes,
             filterStaffId: widget.selectedStaff?.id,
             staffMember: widget.selectedStaff,
           );
-      if (mounted) {
+      if (mounted && seq == _fetchSeq) {
         setState(() {
           _liveSlots = slots;
           _loadingLiveSlots = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _loadingLiveSlots = false);
+      if (mounted && seq == _fetchSeq) {
+        setState(() {
+          _liveSlots = null;
+          _loadingLiveSlots = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     final business = widget.business;
     // Gene - Dec, 01, 2026: Apply optional provider gender filter when enabled on business ui_config
-    final staffList = (widget.genderFilter != null && widget.genderFilter!.isNotEmpty)
+    final staffList =
+        (widget.genderFilter != null && widget.genderFilter!.isNotEmpty)
         ? widget.staffList
-            .where((st) =>
-                (st.gender?.toLowerCase() ?? '') ==
-                widget.genderFilter!.toLowerCase())
-            .toList()
+              .where(
+                (st) =>
+                    (st.gender?.toLowerCase() ?? '') ==
+                    widget.genderFilter!.toLowerCase(),
+              )
+              .toList()
         : widget.staffList;
     final selectedDate = widget.selectedDate;
     final selectedSlot = widget.selectedSlot;
     final selectedStaff = widget.selectedStaff;
 
-    final minNoticeCutoff = DateTime.now().add(Duration(hours: business.minNoticeHours));
-    final firstSelectableDay = DateTime(minNoticeCutoff.year, minNoticeCutoff.month, minNoticeCutoff.day);
+    final minNoticeCutoff = DateTime.now().add(
+      Duration(hours: business.minNoticeHours),
+    );
+    final firstSelectableDay = DateTime(
+      minNoticeCutoff.year,
+      minNoticeCutoff.month,
+      minNoticeCutoff.day,
+    );
     final advanceDays = business.advanceBookingDays;
 
-    final rawSlots = _liveSlots ??
+    final rawSlots =
+        _liveSlots ??
         SlotCalculator.calculateAvailableSlots(
           business: business,
           date: selectedDate,
@@ -198,13 +224,16 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
           */
           // Gene - Nov, 04, 2026: Dynamic resource selector driven by business template ui_config
           // Gene - Dec, 01, 2026: Added therapist gender filter chips and verified badge/condo-safe staff subtitles
-          if (business.showGenderFilter && widget.onGenderFilterChanged != null) ...[
+          if (business.showGenderFilter &&
+              widget.onGenderFilterChanged != null) ...[
             Text(
               'Therapist Gender Preference',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                color: isDark
+                    ? NeumorphicColors.darkTextPrimary
+                    : NeumorphicColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -237,7 +266,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                color: isDark
+                    ? NeumorphicColors.darkTextPrimary
+                    : NeumorphicColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -248,7 +279,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   'No ${business.resourceLabel.toLowerCase()} matches this gender filter. Select "All Verified" to view all.',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                 ),
               )
@@ -268,12 +301,13 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                       final isSelected = selectedStaff?.id == st.id;
                       final badgeNote = st.isVerified
                           ? (st.isCondoSafe
-                              ? 'Verified • Condo-Safe'
-                              : (st.verifiedBadges.isNotEmpty
-                                  ? 'Verified • ${st.verifiedBadges.first}'
-                                  : 'Verified'))
+                                ? 'Verified • Condo-Safe'
+                                : (st.verifiedBadges.isNotEmpty
+                                      ? 'Verified • ${st.verifiedBadges.first}'
+                                      : 'Verified'))
                           : st.specialty;
-                      final subtitle = (badgeNote != null &&
+                      final subtitle =
+                          (badgeNote != null &&
                               st.specialty != null &&
                               st.isVerified &&
                               !badgeNote.contains(st.specialty!))
@@ -301,7 +335,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -324,7 +360,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                       width: 60,
                       borderRadius: 16.0,
                       isInset: isSelected,
-                      border: isSelected ? Border.all(color: accent, width: 2) : null,
+                      border: isSelected
+                          ? Border.all(color: accent, width: 2)
+                          : null,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -334,7 +372,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isSelected ? accent : (isDark ? Colors.white60 : Colors.black54),
+                              color: isSelected
+                                  ? accent
+                                  : (isDark ? Colors.white60 : Colors.black54),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -343,7 +383,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                              color: isSelected
+                                  ? accent
+                                  : (isDark ? Colors.white : Colors.black87),
                             ),
                           ),
                         ],
@@ -390,12 +432,18 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextPrimary
+                        : NeumorphicColors.lightTextPrimary,
                   ),
                 ),
                 Text(
                   '${availableSlots.where((s) => s.isAvailable).length} slots open',
-                  style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: accent,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -414,7 +462,9 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                 child: Text(
                   'No available slots on ${DateFormat('EEEE, MMM d').format(selectedDate)}. This ${business.venueLabel.toLowerCase()} may be closed or outside its advance notice window.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: isDark ? Colors.white54 : Colors.black54),
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : Colors.black54,
+                  ),
                 ),
               ),
             ),
@@ -431,10 +481,16 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                     child: NeumorphicContainer(
                       borderRadius: 14.0,
                       isInset: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       child: Text(
                         slot.formattedTime,
-                        style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 13),
+                        style: const TextStyle(
+                          decoration: TextDecoration.lineThrough,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   );
@@ -445,14 +501,23 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   child: NeumorphicContainer(
                     borderRadius: 14.0,
                     isInset: isSelected,
-                    border: isSelected ? Border.all(color: accent, width: 2) : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    border: isSelected
+                        ? Border.all(color: accent, width: 2)
+                        : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
                     child: Text(
                       slot.formattedTime,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                        color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? accent
+                            : (isDark ? Colors.white : Colors.black87),
                       ),
                     ),
                   ),

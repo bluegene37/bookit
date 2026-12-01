@@ -1,5 +1,6 @@
 // Gene - Nov 06, 2026: Peak Booking Hours & Bay Heatmap Bar Chart for Admin Web Dashboard
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:bookit/core/theme/neumorphic_colors.dart';
 import 'package:bookit/core/widgets/neumorphic_container.dart';
@@ -38,9 +39,15 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     // Find peak hour
     HourlyLoadItem? peakHour;
@@ -52,7 +59,10 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
       }
     }
 
-    final activeItem = (_hoveredIndex != null && _hoveredIndex! >= 0 && _hoveredIndex! < widget.hourlyData.length)
+    final activeItem =
+        (_hoveredIndex != null &&
+            _hoveredIndex! >= 0 &&
+            _hoveredIndex! < widget.hourlyData.length)
         ? widget.hourlyData[_hoveredIndex!]
         : peakHour;
 
@@ -98,16 +108,27 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
               final peakBadge = peakHour == null
                   ? null
                   : Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                        color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.12),
+                        color: NeumorphicColors.warningFor(isDark)
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.3)),
+                        border: Border.all(
+                          color: NeumorphicColors.warningFor(isDark)
+                              .withValues(alpha: 0.3),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.local_fire_department_rounded, size: 14, color: NeumorphicColors.warningFor(isDark)),
+                          Icon(
+                            Icons.local_fire_department_rounded,
+                            size: 14,
+                            color: NeumorphicColors.warningFor(isDark),
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'Peak at ${peakHour.hourLabel}',
@@ -124,11 +145,7 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
               if (constraints.maxWidth < 400 && peakBadge != null) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleColumn,
-                    const SizedBox(height: 8),
-                    peakBadge,
-                  ],
+                  children: [titleColumn, const SizedBox(height: 8), peakBadge],
                 );
               }
 
@@ -151,7 +168,9 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Wrap(
@@ -162,7 +181,11 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
                 children: [
                   Text(
                     'Time Window: ${activeItem.hourLabel}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
                   ),
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -171,7 +194,11 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
                     children: [
                       Text(
                         'Bookings: ${activeItem.count}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       // Gene - Nov, 14, 2026: Upgrade occupancy indicator and bar peak colors to WCAG AA warningFor/successFor tokens and expose chart Semantics
@@ -200,7 +227,10 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
               builder: (context, constraints) {
                 return MouseRegion(
                   onHover: (event) {
-                    _updateHoverIndex(event.localPosition.dx, constraints.maxWidth);
+                    _updateHoverIndex(
+                      event.localPosition.dx,
+                      constraints.maxWidth,
+                    );
                   },
                   onExit: (_) {
                     setState(() => _hoveredIndex = null);
@@ -210,7 +240,10 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
                     label: 'Peak hours traffic bar chart',
                     child: GestureDetector(
                       onTapDown: (details) {
-                        _updateHoverIndex(details.localPosition.dx, constraints.maxWidth);
+                        _updateHoverIndex(
+                          details.localPosition.dx,
+                          constraints.maxWidth,
+                        );
                       },
                       child: CustomPaint(
                         size: Size(constraints.maxWidth, 140),
@@ -284,7 +317,9 @@ class _BarChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (hourlyData.isEmpty) return;
 
-    final maxCount = math.max(hourlyData.map((d) => d.count).reduce(math.max), 1).toDouble();
+    final maxCount = math
+        .max(hourlyData.map((d) => d.count).reduce(math.max), 1)
+        .toDouble();
     final count = hourlyData.length;
     final slotWidth = size.width / count;
     final barWidth = math.min(slotWidth * 0.55, 34.0);
@@ -306,7 +341,10 @@ class _BarChartPainter extends CustomPainter {
       );
       canvas.drawRRect(
         trackRect,
-        Paint()..color = isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+        Paint()
+          ..color = isDark
+              ? Colors.white.withValues(alpha: 0.04)
+              : Colors.black.withValues(alpha: 0.03),
       );
 
       // Bar with gradient
@@ -326,7 +364,9 @@ class _BarChartPainter extends CustomPainter {
       );
 
       final barPaint = Paint()
-        ..shader = gradient.createShader(Rect.fromLTWH(left, top, barWidth, barHeight))
+        ..shader = gradient.createShader(
+          Rect.fromLTWH(left, top, barWidth, barHeight),
+        )
         ..style = PaintingStyle.fill;
 
       canvas.drawRRect(barRect, barPaint);

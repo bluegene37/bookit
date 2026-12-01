@@ -1,9 +1,13 @@
 // Gene - Nov, 05, 2026: Storefront QR Standee Studio widget for generating print-ready counter acrylics and door posters
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // Gene - Nov, 22, 2026: Added Riverpod + PlatformConfig imports for DB-driven standee presets and branding
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
@@ -47,10 +51,7 @@ enum StandeeFormat {
 class QrStandeeStudioCard extends StatefulWidget {
   final Business business;
 
-  const QrStandeeStudioCard({
-    super.key,
-    required this.business,
-  });
+  const QrStandeeStudioCard({super.key, required this.business});
 
   @override
   State<QrStandeeStudioCard> createState() => _QrStandeeStudioCardState();
@@ -77,7 +78,10 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
   */
   PlatformConfig _platformConfig(BuildContext context) {
     try {
-      return ProviderScope.containerOf(context, listen: false).read(activePlatformConfigProvider);
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(activePlatformConfigProvider);
     } catch (_) {
       return PlatformConfig.defaults();
     }
@@ -108,8 +112,11 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
     if (!_didSyncConfigHeadline) {
       _didSyncConfigHeadline = true;
       final headlines = _platformConfig(context).standeePresets.headlines;
-      final defaultFirst = PlatformConfig.defaults().standeePresets.headlines.first;
-      if (headlines.isNotEmpty && _headline == defaultFirst && headlines.first != _headline) {
+      final defaultFirst =
+          PlatformConfig.defaults().standeePresets.headlines.first;
+      if (headlines.isNotEmpty &&
+          _headline == defaultFirst &&
+          headlines.first != _headline) {
         _headline = headlines.first;
         _customHeadlineController.text = _headline;
       }
@@ -146,7 +153,10 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
@@ -156,86 +166,134 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.print_rounded, color: NeumorphicColors.tealPrimary, size: 22),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Print Preview',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.print_rounded,
+                              color: NeumorphicColors.tealPrimary,
+                              size: 22,
                             ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: NeumorphicColors.tealPrimary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${_format.label} • ${_format.dimensions}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: NeumorphicColors.tealPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Mockup preview inside dialog
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 400),
-                    child: SingleChildScrollView(
-                      child: _buildPrintableStandee(
-                        isPrintPreview: true,
-                        bookingUrl: bookingUrl,
-                        displayUrl: displayUrl,
-                        appName: appName,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel'),
-                      ),
-                      const SizedBox(width: 12),
-                      NeumorphicButton(
-                        isPrimary: true,
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Sent ${_format.label} to printer!'),
-                              backgroundColor: NeumorphicColors.tealPrimary,
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Print Preview',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          );
-                        },
-                        child: const Text('Send to Printer'),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
                       ),
-                    ],
-                  ),
-                ],
+                      decoration: BoxDecoration(
+                        color: NeumorphicColors.tealPrimary.withValues(
+                          alpha: 0.1,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${_format.label} • ${_format.dimensions}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: NeumorphicColors.tealPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    // Mockup preview inside dialog
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 400),
+                      child: SingleChildScrollView(
+                        child: _buildPrintableStandee(
+                          isPrintPreview: true,
+                          bookingUrl: bookingUrl,
+                          displayUrl: displayUrl,
+                          appName: appName,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 12),
+                        NeumorphicButton(
+                          isPrimary: true,
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          // Gene - December, 2, 2026: Open real print-ready HTML standee document & copy storefront booking link instead of fake SnackBar (#34)
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            Navigator.of(ctx).pop();
+                            final safeTitle = const HtmlEscape().convert(
+                              widget.business.name,
+                            );
+                            final safeHeadline = const HtmlEscape().convert(
+                              _headline,
+                            );
+                            final safeUrl = const HtmlEscape().convert(
+                              bookingUrl,
+                            );
+                            final safeDisplay = const HtmlEscape().convert(
+                              displayUrl,
+                            );
+                            final safeFormat = const HtmlEscape().convert(
+                              _format.label,
+                            );
+                            final htmlDoc =
+                                '''<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>$safeTitle - $safeFormat</title>
+<style>body{font-family:system-ui,sans-serif;text-align:center;max-width:520px;margin:40px auto;padding:36px;border:2px solid #0f766e;border-radius:20px}h1{margin:0 0 8px;font-size:26px}h2{color:#0f766e;font-size:18px;margin:8px 0 20px}.url{font-family:monospace;background:#f1f5f9;padding:10px 14px;border-radius:10px;display:inline-block;margin-top:16px}@media print{.no-print{display:none}}</style>
+</head><body><h1>$safeTitle</h1><h2>$safeHeadline</h2><p>Format: $safeFormat</p><div class="url">$safeDisplay</div><p style="margin-top:14px;font-size:12px;color:#475569">Direct Booking Link: $safeUrl</p><p class="no-print"><button onclick="window.print()" style="margin-top:16px;padding:10px 20px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print Standee</button></p></body></html>''';
+                            await Clipboard.setData(
+                              ClipboardData(text: bookingUrl),
+                            );
+                            final uri = Uri.dataFromString(
+                              htmlDoc,
+                              mimeType: 'text/html',
+                              encoding: utf8,
+                              parameters: const {'charset': 'utf-8'},
+                            );
+                            try {
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            } catch (_) {}
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Opened printable ${_format.label} sheet & copied booking URL.',
+                                ),
+                                backgroundColor: NeumorphicColors.tealPrimary,
+                              ),
+                            );
+                          },
+                          child: const Text('Send to Printer'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
             ),
           ),
         );
@@ -246,8 +304,12 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
     // Gene - Nov, 22, 2026: Resolve DB-driven standee presets, branding, and business terminology
     final config = _platformConfig(context);
     final headlinePresets = config.standeePresets.headlines;
@@ -361,11 +423,16 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                   });
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? NeumorphicColors.tealPrimary
-                        : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.04)),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isSelected
@@ -377,7 +444,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                     preset,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected
                           ? Colors.white
                           : (isDark ? Colors.white70 : Colors.black87),
@@ -452,7 +521,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
   }) {
     final isSelected = _format == format;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return GestureDetector(
       onTap: () => setState(() => _format = format),
@@ -466,7 +537,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
             Icon(
               icon,
               size: 20,
-              color: isSelected ? accent : (isDark ? Colors.white60 : Colors.black54),
+              color: isSelected
+                  ? accent
+                  : (isDark ? Colors.white60 : Colors.black54),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -478,7 +551,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                      color: isSelected
+                          ? accent
+                          : (isDark ? Colors.white : Colors.black87),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -487,7 +562,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                     subtitle,
                     style: TextStyle(
                       fontSize: 10,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                 ],
@@ -549,7 +626,9 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                   Color(0xFFCBD5E1),
                 ],
               ),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(6),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.2),
@@ -619,10 +698,7 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
             Text(
               business.address!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFF64748B),
-              ),
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
           ],
           const SizedBox(height: 14),
@@ -692,7 +768,11 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.camera_alt_outlined, size: 14, color: Color(0xFF64748B)),
+                Icon(
+                  Icons.camera_alt_outlined,
+                  size: 14,
+                  color: Color(0xFF64748B),
+                ),
                 SizedBox(width: 5),
                 Text(
                   'Point camera to scan & book',
@@ -729,7 +809,11 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.verified_outlined, size: 12, color: NeumorphicColors.tealPrimary),
+                  const Icon(
+                    Icons.verified_outlined,
+                    size: 12,
+                    color: NeumorphicColors.tealPrimary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     // 'Powered by BookIt',

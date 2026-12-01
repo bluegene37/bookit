@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../models/business.dart';
 import '../../../models/business_staff.dart';
 import '../../../models/service_item.dart';
@@ -31,7 +32,8 @@ class BookingWizardState {
   final bool isSubmitting;
   final Booking? completedBooking;
   // Gene - Nov 07, 2026: Added hybrid payment method, reference number, and sender account fields to wizard state
-  final String selectedPaymentMethod; // 'stripe_card', 'gcash', 'maya', 'bank_transfer'
+  final String
+  selectedPaymentMethod; // 'stripe_card', 'gcash', 'maya', 'bank_transfer'
   final String paymentReference;
   final String paymentSender;
   // Gene - Nov, 7, 2026: Added hasIntakeBlocker to prevent advancing past Step 2 when a clinical contraindication is active
@@ -160,7 +162,8 @@ class BookingWizardState {
     this.travelFee = 0.0,
     this.isOutOfCoverage = false,
     this.genderFilter,
-  }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
+  }) : selectedDate =
+           selectedDate ?? DateTime.now().add(const Duration(days: 1));
 
   double calculateTotalPrice() {
     if (selectedService == null) return 0.0;
@@ -281,11 +284,7 @@ class BookingWizardState {
   */
 
   // Gene - Nov, 22, 2026: Enforce date-range min/max nights & required intake fields (including waivers) in canProceed, and support clearStaff/clearError in copyWith
-  bool canProceed(
-    BookingModelType modelType, {
-    int minDays = 1,
-    int? maxDays,
-  }) {
+  bool canProceed(BookingModelType modelType, {int minDays = 1, int? maxDays}) {
     switch (currentStep) {
       case 0: // Select Service
         return selectedService != null;
@@ -476,19 +475,23 @@ class BookingWizardState {
       clientNotes: clientNotes ?? this.clientNotes,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       completedBooking: completedBooking ?? this.completedBooking,
-      selectedPaymentMethod: selectedPaymentMethod ?? this.selectedPaymentMethod,
+      selectedPaymentMethod:
+          selectedPaymentMethod ?? this.selectedPaymentMethod,
       paymentReference: paymentReference ?? this.paymentReference,
       paymentSender: paymentSender ?? this.paymentSender,
       hasIntakeBlocker: hasIntakeBlocker ?? this.hasIntakeBlocker,
       intakeResponses: intakeResponses ?? this.intakeResponses,
-      hasMissingRequiredIntake: hasMissingRequiredIntake ?? this.hasMissingRequiredIntake,
+      hasMissingRequiredIntake:
+          hasMissingRequiredIntake ?? this.hasMissingRequiredIntake,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       fulfillmentType: fulfillmentType ?? this.fulfillmentType,
       serviceAddress: serviceAddress ?? this.serviceAddress,
       distanceKm: clearDistanceKm ? null : (distanceKm ?? this.distanceKm),
       travelFee: travelFee ?? this.travelFee,
       isOutOfCoverage: isOutOfCoverage ?? this.isOutOfCoverage,
-      genderFilter: clearGenderFilter ? null : (genderFilter ?? this.genderFilter),
+      genderFilter: clearGenderFilter
+          ? null
+          : (genderFilter ?? this.genderFilter),
     );
   }
 }
@@ -526,13 +529,13 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
   */
   // Gene - Dec, 01, 2026: Initialize home-service fulfillmentType and baseline mobilization fee from business config
   BookingWizardNotifier(this.ref, this.business)
-      : super(
-          BookingWizardState(
-            selectedPaymentMethod: _initialPaymentMethod(business),
-            fulfillmentType: _initialFulfillmentType(business),
-            travelFee: _initialTravelFee(business),
-          ),
-        );
+    : super(
+        BookingWizardState(
+          selectedPaymentMethod: _initialPaymentMethod(business),
+          fulfillmentType: _initialFulfillmentType(business),
+          travelFee: _initialTravelFee(business),
+        ),
+      );
 
   void selectService(ServiceItem service) {
     state = state.copyWith(selectedService: service, clearError: true);
@@ -548,7 +551,11 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
   }
 
   void selectDate(DateTime date) {
-    state = state.copyWith(selectedDate: date, clearSlot: true, clearError: true);
+    state = state.copyWith(
+      selectedDate: date,
+      clearSlot: true,
+      clearError: true,
+    );
   }
 
   void selectSlot(TimeSlot slot) {
@@ -556,21 +563,31 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
   }
 
   void selectDateRange(DateTime start, DateTime end) {
-    state = state.copyWith(dateRangeStart: start, dateRangeEnd: end, clearError: true);
+    state = state.copyWith(
+      dateRangeStart: start,
+      dateRangeEnd: end,
+      clearError: true,
+    );
   }
 
   void updateNotes(String notes) {
     state = state.copyWith(clientNotes: notes);
   }
 
+  // Gene - December, 2, 2026: Optional hasMissingRequired + dedicated updateIntakeValidation to eliminate stale-closure overwrites (#20)
   void updateIntakeResponses(
     Map<String, dynamic> responses, {
-    required bool hasMissingRequired,
+    bool? hasMissingRequired,
   }) {
     state = state.copyWith(
       intakeResponses: Map<String, dynamic>.unmodifiable(responses),
-      hasMissingRequiredIntake: hasMissingRequired,
+      hasMissingRequiredIntake:
+          hasMissingRequired ?? state.hasMissingRequiredIntake,
     );
+  }
+
+  void updateIntakeValidation(bool hasMissingRequired) {
+    state = state.copyWith(hasMissingRequiredIntake: hasMissingRequired);
   }
 
   // Gene - Nov 07, 2026: Added state updaters for hybrid payment method, reference number, and sender account
@@ -600,10 +617,10 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
   }
 
   bool get canProceedToNextStep => state.canProceed(
-        business.bookingModel,
-        minDays: business.minDays,
-        maxDays: business.maxDays,
-      );
+    business.bookingModel,
+    minDays: business.minDays,
+    maxDays: business.maxDays,
+  );
 
   void goToStep(int step) {
     if (step >= 0 && step < state.currentStep) {
@@ -671,7 +688,8 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
 
   void setGenderFilter(String? gender) {
     final normalized = (gender == null || gender.isEmpty) ? null : gender;
-    final staffMismatch = normalized != null &&
+    final staffMismatch =
+        normalized != null &&
         state.selectedStaff != null &&
         (state.selectedStaff!.gender?.toLowerCase() ?? '') !=
             normalized.toLowerCase();
@@ -694,13 +712,19 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
 
   void nextStep() {
     if (canProceedToNextStep) {
-      state = state.copyWith(currentStep: state.currentStep + 1, clearError: true);
+      state = state.copyWith(
+        currentStep: state.currentStep + 1,
+        clearError: true,
+      );
     }
   }
 
   void prevStep() {
     if (state.currentStep > 0) {
-      state = state.copyWith(currentStep: state.currentStep - 1, clearError: true);
+      state = state.copyWith(
+        currentStep: state.currentStep - 1,
+        clearError: true,
+      );
     }
   }
 
@@ -795,14 +819,24 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         serviceAddress: state.fulfillmentType == 'home_service'
             ? state.serviceAddress.toJson()
             : const {},
-        travelFee: state.fulfillmentType == 'home_service' ? state.travelFee : 0.0,
+        travelFee: state.fulfillmentType == 'home_service'
+            ? state.travelFee
+            : 0.0,
         arrivalPin: state.fulfillmentType == 'home_service'
             ? Booking.generateArrivalPin()
             : null,
       );
 
-      final created = await ref.read(bookingsProvider.notifier).createBooking(booking);
-      state = state.copyWith(isSubmitting: false, completedBooking: created, currentStep: 4, clearError: true);
+      // Gene - December, 2, 2026: Pass preserveDirectStatus: isPayAtVenue so pay_at_venue + requires_approval stays 'pending' (#19)
+      final created = await ref
+          .read(bookingsProvider.notifier)
+          .createBooking(booking, preserveDirectStatus: true);
+      state = state.copyWith(
+        isSubmitting: false,
+        completedBooking: created,
+        currentStep: 4,
+        clearError: true,
+      );
       return true;
     } catch (e) {
       /*
@@ -815,7 +849,10 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       // Gene - Nov, 22, 2026: Format booking error into user-friendly message without status codes
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: AppErrorFormatter.format(e, context: AppErrorContext.booking),
+        errorMessage: AppErrorFormatter.format(
+          e,
+          context: AppErrorContext.booking,
+        ),
       );
       return false;
     }
@@ -844,8 +881,12 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       final isPayAtVenue = state.isPayAtVenue || deposit == 0.0;
 
       final method = state.selectedPaymentMethod;
-      final refNum = state.paymentReference.trim().isNotEmpty ? state.paymentReference.trim() : null;
-      final sender = state.paymentSender.trim().isNotEmpty ? state.paymentSender.trim() : null;
+      final refNum = state.paymentReference.trim().isNotEmpty
+          ? state.paymentReference.trim()
+          : null;
+      final sender = state.paymentSender.trim().isNotEmpty
+          ? state.paymentSender.trim()
+          : null;
 
       if (!isPayAtVenue &&
           method != 'stripe_card' &&
@@ -853,7 +894,8 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
           refNum == null) {
         state = state.copyWith(
           isSubmitting: false,
-          errorMessage: 'Please enter the transaction reference number to proceed.',
+          errorMessage:
+              'Please enter the transaction reference number to proceed.',
         );
         return false;
       }
@@ -873,7 +915,9 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         dateTo: business.bookingModel == BookingModelType.dateRange
             ? state.dateRangeEnd
             : null,
-        status: isPayAtVenue ? (business.requiresApproval ? 'pending' : 'confirmed') : 'awaiting_payment',
+        status: isPayAtVenue
+            ? (business.requiresApproval ? 'pending' : 'confirmed')
+            : 'awaiting_payment',
         totalPrice: total,
         clientNotes: state.clientNotes,
         createdAt: DateTime.now(),
@@ -891,16 +935,26 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         serviceAddress: state.fulfillmentType == 'home_service'
             ? state.serviceAddress.toJson()
             : const {},
-        travelFee: state.fulfillmentType == 'home_service' ? state.travelFee : 0.0,
+        travelFee: state.fulfillmentType == 'home_service'
+            ? state.travelFee
+            : 0.0,
         arrivalPin: state.fulfillmentType == 'home_service'
             ? Booking.generateArrivalPin()
             : null,
       );
 
-      final created = await ref.read(bookingsProvider.notifier).createBooking(booking);
+      // Gene - December, 2, 2026: Pass preserveDirectStatus: isPayAtVenue so pay_at_venue + requires_approval stays 'pending' (#19)
+      final created = await ref
+          .read(bookingsProvider.notifier)
+          .createBooking(booking, preserveDirectStatus: isPayAtVenue);
 
       if (isPayAtVenue) {
-        state = state.copyWith(isSubmitting: false, completedBooking: created, currentStep: 4, clearError: true);
+        state = state.copyWith(
+          isSubmitting: false,
+          completedBooking: created,
+          currentStep: 4,
+          clearError: true,
+        );
         return true;
       }
 
@@ -912,6 +966,7 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
           ? '$webOrigin/book/${business.id}?cancelled=true'
           : 'bookit://booking-cancel?id=$bookingId';
 
+      bool completedInline = false;
       await paymentService.initiateCheckout(
         bookingId: bookingId,
         returnUrl: effectiveReturnUrl,
@@ -920,6 +975,7 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         referenceNumber: refNum,
         senderAccount: sender,
         onSuccess: (isMock) {
+          completedInline = true;
           final updatedList = ref.read(bookingsProvider);
           /*
           final updated = updatedList.firstWhere(
@@ -936,7 +992,8 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
           );
           */
           // Gene - Dec, 01, 2026: Respect manual payment verification status in confirmation fallback
-          final needsManualVerify = business.requiresManualPaymentVerification &&
+          final needsManualVerify =
+              business.requiresManualPaymentVerification &&
               method != 'stripe_card' &&
               deposit > 0;
           final updated = updatedList.firstWhere(
@@ -955,9 +1012,18 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
               paymentSender: sender,
             ),
           );
-          state = state.copyWith(isSubmitting: false, completedBooking: updated, currentStep: 4, clearError: true);
+          state = state.copyWith(
+            isSubmitting: false,
+            completedBooking: updated,
+            currentStep: 4,
+            clearError: true,
+          );
         },
       );
+      // Gene - December, 2, 2026: Always clear isSubmitting when live Stripe Checkout launches externally so wizard never freezes (#10)
+      if (!completedInline) {
+        state = state.copyWith(isSubmitting: false, clearError: true);
+      }
       return true;
     } catch (e) {
       /*
@@ -970,13 +1036,21 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       // Gene - Nov, 22, 2026: Format payment checkout error into user-friendly message without status codes
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: AppErrorFormatter.format(e, context: AppErrorContext.payment),
+        errorMessage: AppErrorFormatter.format(
+          e,
+          context: AppErrorContext.payment,
+        ),
       );
       return false;
     }
   }
 }
 
-final bookingWizardProvider = StateNotifierProvider.family<BookingWizardNotifier, BookingWizardState, Business>((ref, business) {
-  return BookingWizardNotifier(ref, business);
-});
+final bookingWizardProvider =
+    StateNotifierProvider.family<
+      BookingWizardNotifier,
+      BookingWizardState,
+      Business
+    >((ref, business) {
+      return BookingWizardNotifier(ref, business);
+    });

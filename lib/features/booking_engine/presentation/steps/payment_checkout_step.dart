@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 // Gene - Nov 07, 2026: Added Clipboard and QrImageView imports for hybrid GCash, Maya, and Bank Transfer checkout
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
@@ -114,8 +115,18 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
   void initState() {
     super.initState();
     _activeMethod = _resolveInitialMethod(widget.selectedPaymentMethod);
-    _referenceController = TextEditingController(text: widget.initialReferenceNumber);
-    _senderController = TextEditingController(text: widget.initialSenderAccount);
+    _referenceController = TextEditingController(
+      text: widget.initialReferenceNumber,
+    );
+    _senderController = TextEditingController(
+      text: widget.initialSenderAccount,
+    );
+    // Gene - December, 2, 2026: Sync auto-resolved payment method back to wizard provider when requested method is disabled (#24)
+    if (_activeMethod != widget.selectedPaymentMethod) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onPaymentMethodChanged?.call(_activeMethod);
+      });
+    }
   }
 
   String _resolveInitialMethod(String requested) {
@@ -136,7 +147,12 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
     }
 
     if (isEnabled(requested)) return requested;
-    for (final candidate in const ['stripe_card', 'gcash', 'maya', 'bank_transfer']) {
+    for (final candidate in const [
+      'stripe_card',
+      'gcash',
+      'maya',
+      'bank_transfer',
+    ]) {
       if (isEnabled(candidate)) return candidate;
     }
     return requested;
@@ -228,21 +244,31 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
     final onProceed = widget.onProceed;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
-    final isPayOnArrival = dueToday <= 0 ||
+    final isPayOnArrival =
+        dueToday <= 0 ||
         service?.paymentPolicy == 'pay_at_venue' ||
         service?.paymentPolicy == 'free_consultation';
-    final currencyCode = widget.business?.currency ?? service?.currency ?? 'USD';
+    final currencyCode =
+        widget.business?.currency ?? service?.currency ?? 'USD';
     final config = widget.platformConfig ?? PlatformConfig.defaults();
     final venueLabel = widget.business?.venueLabel ?? 'Venue';
-    final bookingLabelLower = widget.business?.bookingLabel.toLowerCase() ?? 'booking';
+    final bookingLabelLower =
+        widget.business?.bookingLabel.toLowerCase() ?? 'booking';
 
     final allowDemoDefaults =
         SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
-    final paymentConfig = widget.business?.paymentMethodsConfig ??
+    final paymentConfig =
+        widget.business?.paymentMethodsConfig ??
         (allowDemoDefaults
             ? const {
                 'stripe_enabled': true,
@@ -276,10 +302,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
           const SizedBox(height: 6),
           Text(
             'Confirm $bookingLabelLower details and complete checkout securely.',
-            style: TextStyle(
-              fontSize: 13,
-              color: textSecondary,
-            ),
+            style: TextStyle(fontSize: 13, color: textSecondary),
           ),
           const SizedBox(height: 20),
 
@@ -303,20 +326,24 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         // Gene - Nov, 22, 2026: Support free_consultation and deposit_required payment policy badges
-                        (service?.paymentPolicy == 'deposit' || service?.paymentPolicy == 'deposit_required')
+                        (service?.paymentPolicy == 'deposit' ||
+                                service?.paymentPolicy == 'deposit_required')
                             ? 'Deposit Policy'
                             : (service?.paymentPolicy == 'free_consultation'
-                                ? 'Free Session'
-                                : (service?.paymentPolicy == 'pay_at_venue'
-                                    ? 'Pay at $venueLabel'
-                                    : 'Full Payment')),
+                                  ? 'Free Session'
+                                  : (service?.paymentPolicy == 'pay_at_venue'
+                                        ? 'Pay at $venueLabel'
+                                        : 'Full Payment')),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -348,7 +375,8 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                         color: textSecondary,
                       ),
                     ),
-                    if (practitionerName != null && practitionerName.isNotEmpty) ...[
+                    if (practitionerName != null &&
+                        practitionerName.isNotEmpty) ...[
                       const SizedBox(width: 16),
                       Icon(Icons.person_outline, size: 16, color: accent),
                       const SizedBox(width: 6),
@@ -425,7 +453,10 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     context,
                     label: 'Service Package',
                     amount: PlatformConfig.formatCurrency(
-                      (totalPrice - widget.travelFee).clamp(0.0, double.infinity),
+                      (totalPrice - widget.travelFee).clamp(
+                        0.0,
+                        double.infinity,
+                      ),
                       currencyCode: currencyCode,
                       currencies: config.supportedCurrencies,
                     ),
@@ -466,7 +497,8 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                 // Due Today / Deposit
                 _buildFeeRow(
                   context,
-                  label: (service?.paymentPolicy == 'deposit' ||
+                  label:
+                      (service?.paymentPolicy == 'deposit' ||
                           service?.paymentPolicy == 'deposit_required' ||
                           dueAtVenue > 0)
                       ? 'Due Today (Deposit)'
@@ -497,22 +529,21 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     textColor: textSecondary,
                   ),
                 ],
-                if (widget.business?.requiresManualPaymentVerification == true &&
+                if (widget.business?.requiresManualPaymentVerification ==
+                        true &&
                     !isPayOnArrival &&
                     _activeMethod != 'stripe_card') ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: NeumorphicColors.infoFor(isDark).withValues(alpha: 0.12),
+                      color: NeumorphicColors.infoFor(isDark)
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       'Dispatch Safety Hold: Transfers are checked by the provider before dispatching to your home.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: textPrimary,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: textPrimary),
                     ),
                   ),
                 ],
@@ -644,10 +675,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                       ? 'Guaranteed secure checkout via Stripe'
                       : 'Verified direct transfer with instant reference tracking',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: textSecondary,
-                  ),
+                  style: TextStyle(fontSize: 12, color: textSecondary),
                 ),
               ),
             ],
@@ -682,8 +710,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                         _autoFillDemoDetails();
                       } else {
                         setState(() {
-                          _validationError =
-                              'Please enter your transaction reference number to proceed.';
+                          _validationError = 'Please enter your transaction reference number to proceed.';
                         });
                         return;
                       }
@@ -694,10 +721,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
             icon: _submitButtonIcon(isPayOnArrival),
             child: Text(
               _submitButtonLabel(isPayOnArrival),
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
           ),
         ],
@@ -727,7 +751,9 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? accent : (isDark ? Colors.white70 : Colors.black54),
+              color: isSelected
+                  ? accent
+                  : (isDark ? Colors.white70 : Colors.black54),
             ),
             const SizedBox(width: 6),
             Text(
@@ -735,7 +761,9 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                color: isSelected
+                    ? accent
+                    : (isDark ? Colors.white : Colors.black87),
               ),
             ),
           ],
@@ -756,26 +784,28 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
     final bool isGcash = _activeMethod == 'gcash';
     final bool isMaya = _activeMethod == 'maya';
     final config = widget.platformConfig ?? PlatformConfig.defaults();
-    final currencyCode = widget.business?.currency ?? widget.service?.currency ?? 'USD';
+    final currencyCode =
+        widget.business?.currency ?? widget.service?.currency ?? 'USD';
     final venueFallback = widget.business?.name ?? 'Merchant Account';
-    final channelMeta = config.paymentChannels.cast<PaymentChannelOption?>().firstWhere(
-          (c) => c?.id == _activeMethod,
-          orElse: () => null,
-        );
-    final String channelTitle = channelMeta?.channelTitle ??
+    final channelMeta = config.paymentChannels
+        .cast<PaymentChannelOption?>()
+        .firstWhere((c) => c?.id == _activeMethod, orElse: () => null);
+    final String channelTitle =
+        channelMeta?.channelTitle ??
         (isGcash
             ? 'GCash Express / QR Ph'
             : (isMaya ? 'Maya Digital Wallet' : 'Bank Transfer'));
     final String accountName = isGcash
         ? (paymentConfig['gcash_account_name'] as String? ?? venueFallback)
         : (isMaya
-            ? (paymentConfig['maya_account_name'] as String? ?? venueFallback)
-            : (paymentConfig['bank_account_name'] as String? ?? venueFallback));
+              ? (paymentConfig['maya_account_name'] as String? ?? venueFallback)
+              : (paymentConfig['bank_account_name'] as String? ??
+                    venueFallback));
     final String accountNumber = isGcash
         ? (paymentConfig['gcash_number'] as String? ?? '')
         : (isMaya
-            ? (paymentConfig['maya_number'] as String? ?? '')
-            : (paymentConfig['bank_account_number'] as String? ?? ''));
+              ? (paymentConfig['maya_number'] as String? ?? '')
+              : (paymentConfig['bank_account_number'] as String? ?? ''));
     final String? bankName = _activeMethod == 'bank_transfer'
         ? (paymentConfig['bank_name'] as String? ?? '')
         : null;
@@ -783,8 +813,15 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
         ? const Color(0xFF007DFE)
         : (isMaya ? const Color(0xFF00B14F) : accent);
 
-    final String qrPayload =
-        'bookit://pay?method=$_activeMethod&acct=${accountNumber.isNotEmpty ? accountNumber : venueFallback}&amount=${dueToday.toStringAsFixed(2)}&currency=$currencyCode';
+    // Gene - December, 2, 2026: Render official merchant QR Ph image/EMVCo payload when configured instead of unscannable bookit://pay URI (#24)
+    final String? merchantQrUrl = isGcash
+        ? (paymentConfig['gcash_qr_url'] as String?)
+        : (isMaya
+              ? (paymentConfig['maya_qr_url'] as String?)
+              : (paymentConfig['bank_qr_url'] as String?));
+    final String? emvQrPayload = isGcash
+        ? (paymentConfig['gcash_qr_payload'] as String?)
+        : (isMaya ? (paymentConfig['maya_qr_payload'] as String?) : null);
 
     return NeumorphicContainer(
       borderRadius: 18.0,
@@ -799,7 +836,9 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
               Row(
                 children: [
                   Icon(
-                    isGcash || isMaya ? Icons.qr_code_2_rounded : Icons.account_balance_rounded,
+                    isGcash || isMaya
+                        ? Icons.qr_code_2_rounded
+                        : Icons.account_balance_rounded,
                     color: brandColor,
                     size: 18,
                   ),
@@ -820,10 +859,17 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                   icon: Icon(Icons.bolt_rounded, size: 14, color: brandColor),
                   label: Text(
                     'Auto-Fill Demo Ref #',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: brandColor),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: brandColor,
+                    ),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -841,12 +887,58 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.black12),
                 ),
-                child: QrImageView(
-                  data: qrPayload,
-                  version: QrVersions.auto,
-                  size: 72,
-                  padding: EdgeInsets.zero,
-                ),
+                child:
+                    (merchantQrUrl != null && merchantQrUrl.trim().isNotEmpty)
+                    ? Image.network(
+                        merchantQrUrl.trim(),
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.account_balance_wallet_rounded,
+                          size: 42,
+                          color: brandColor,
+                        ),
+                      )
+                    : (emvQrPayload != null && emvQrPayload.trim().isNotEmpty)
+                    ? QrImageView(
+                        data: emvQrPayload.trim(),
+                        version: QrVersions.auto,
+                        size: 72,
+                        padding: EdgeInsets.zero,
+                      )
+                    // Gene - December, 2, 2026: Scale Direct Transfer badge safely inside 72x72 box across all textScaleFactors
+                    : SizedBox(
+                        width: 72,
+                        height: 72,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isGcash || isMaya
+                                    ? Icons.send_to_mobile_rounded
+                                    : Icons.account_balance_rounded,
+                                size: 26,
+                                color: brandColor,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Direct\nTransfer',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                  color: brandColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -856,39 +948,59 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     if (bankName != null && bankName.isNotEmpty) ...[
                       Text(
                         'Bank: $bankName',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 2),
                     ],
                     Text(
                       'Account Name: $accountName',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            accountNumber.isNotEmpty ? accountNumber : 'Receiving details provided at venue',
+                            accountNumber.isNotEmpty
+                                ? accountNumber
+                                : 'Receiving details provided at venue',
                             style: TextStyle(
                               fontSize: accountNumber.isNotEmpty ? 14 : 12,
                               fontWeight: FontWeight.w800,
-                              fontFamily: accountNumber.isNotEmpty ? 'monospace' : null,
+                              fontFamily: accountNumber.isNotEmpty
+                                  ? 'monospace'
+                                  : null,
                               color: textPrimary,
                             ),
                           ),
                         ),
                         if (accountNumber.isNotEmpty)
                           IconButton(
-                            icon: Icon(Icons.copy_rounded, size: 16, color: brandColor),
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              size: 16,
+                              color: brandColor,
+                            ),
                             tooltip: 'Copy Account / Mobile Number',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () {
-                              Clipboard.setData(ClipboardData(text: accountNumber));
+                              Clipboard.setData(
+                                ClipboardData(text: accountNumber),
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Copied $accountNumber to clipboard'),
+                                  content: Text(
+                                    'Copied $accountNumber to clipboard',
+                                  ),
                                   backgroundColor: brandColor,
                                   duration: const Duration(seconds: 2),
                                 ),
@@ -910,26 +1022,38 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
           const SizedBox(height: 14),
           NeumorphicTextField(
             controller: _senderController,
-            labelText: channelMeta?.senderLabel ??
+            labelText:
+                channelMeta?.senderLabel ??
                 (isGcash
                     ? 'Your GCash Name / Mobile No.'
-                    : (isMaya ? 'Your Maya Name / Mobile No.' : 'Your Sending Bank & Account Name')),
-            hintText: channelMeta?.senderHint ??
+                    : (isMaya
+                          ? 'Your Maya Name / Mobile No.'
+                          : 'Your Sending Bank & Account Name')),
+            hintText:
+                channelMeta?.senderHint ??
                 (isGcash
                     ? 'e.g. Alex Reyes (0917-XXX-XXXX)'
-                    : (isMaya ? 'e.g. Alex Reyes (0918-XXX-XXXX)' : 'e.g. Savings Account / Alex Reyes')),
+                    : (isMaya
+                          ? 'e.g. Alex Reyes (0918-XXX-XXXX)'
+                          : 'e.g. Savings Account / Alex Reyes')),
             onChanged: (val) => widget.onSenderAccountChanged?.call(val),
           ),
           const SizedBox(height: 10),
           NeumorphicTextField(
             controller: _referenceController,
-            labelText: channelMeta?.referenceLabel ??
+            labelText:
+                channelMeta?.referenceLabel ??
                 (isGcash
                     ? '13-Digit GCash Reference No.'
-                    : (isMaya ? 'Maya Reference ID' : 'Bank Transfer Reference No.')),
-            hintText: channelMeta?.referenceHint ?? 'Enter transaction reference number',
+                    : (isMaya
+                          ? 'Maya Reference ID'
+                          : 'Bank Transfer Reference No.')),
+            hintText:
+                channelMeta?.referenceHint ??
+                'Enter transaction reference number',
             onChanged: (val) {
-              if (_validationError != null) setState(() => _validationError = null);
+              if (_validationError != null)
+                setState(() => _validationError = null);
               widget.onReferenceNumberChanged?.call(val);
             },
           ),

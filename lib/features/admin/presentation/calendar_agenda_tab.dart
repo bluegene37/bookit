@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -35,7 +36,8 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
         return DateUtils.isSameDay(b.startTime!, day);
       } else if (b.dateFrom != null) {
         if (b.dateTo != null) {
-          return (day.isAfter(b.dateFrom!) || DateUtils.isSameDay(day, b.dateFrom!)) &&
+          return (day.isAfter(b.dateFrom!) ||
+                  DateUtils.isSameDay(day, b.dateFrom!)) &&
               (day.isBefore(b.dateTo!) || DateUtils.isSameDay(day, b.dateTo!));
         }
         return DateUtils.isSameDay(b.dateFrom!, day);
@@ -48,15 +50,19 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
   Widget build(BuildContext context) {
     final bookings = ref.watch(adminBookingsProvider(widget.business.id));
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     final selectedDayBookings = bookings.where((b) {
       if (b.startTime != null) {
         return DateUtils.isSameDay(b.startTime!, _selectedDay);
       } else if (b.dateFrom != null) {
         if (b.dateTo != null) {
-          return (_selectedDay.isAfter(b.dateFrom!) || DateUtils.isSameDay(_selectedDay, b.dateFrom!)) &&
-              (_selectedDay.isBefore(b.dateTo!) || DateUtils.isSameDay(_selectedDay, b.dateTo!));
+          return (_selectedDay.isAfter(b.dateFrom!) ||
+                  DateUtils.isSameDay(_selectedDay, b.dateFrom!)) &&
+              (_selectedDay.isBefore(b.dateTo!) ||
+                  DateUtils.isSameDay(_selectedDay, b.dateTo!));
         }
         return DateUtils.isSameDay(b.dateFrom!, _selectedDay);
       }
@@ -90,12 +96,17 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  color: isDark
+                      ? NeumorphicColors.darkTextPrimary
+                      : NeumorphicColors.lightTextPrimary,
                 ),
               ),
               NeumorphicButton(
                 isPrimary: true,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 onPressed: () => AdminWalkInBookingDialog.show(
                   context,
                   business: widget.business,
@@ -105,11 +116,19 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add_circle_outline, size: 16, color: Colors.white),
+                    Icon(
+                      Icons.add_circle_outline,
+                      size: 16,
+                      color: Colors.white,
+                    ),
                     SizedBox(width: 6),
                     Text(
                       'New Walk-In / Appointment',
-                      style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -123,7 +142,9 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
             borderRadius: 22.0,
             padding: const EdgeInsets.all(16),
             child: TableCalendar<Booking>(
-              firstDay: DateTime.now().subtract(const Duration(days: 30)),
+              // firstDay: DateTime.now().subtract(const Duration(days: 30)),
+              // Gene - December, 2, 2026: Allow viewing up to 1 year of historical agenda records
+              firstDay: DateTime.now().subtract(const Duration(days: 365)),
               lastDay: DateTime.now().add(const Duration(days: 365)),
               focusedDay: _focusedDay,
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
@@ -164,20 +185,32 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
           const SizedBox(height: 28),
 
           // Day Appointments Header
+          // Gene - December, 2, 2026: Wrap date header in Expanded so narrow mobile viewports never overflow
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Schedule for ${DateFormat('EEEE, MMM d, yyyy').format(_selectedDay)}',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              Expanded(
+                child: Text(
+                  'Schedule for ${DateFormat('EEEE, MMM d, yyyy').format(_selectedDay)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? NeumorphicColors.darkTextPrimary
+                        : NeumorphicColors.lightTextPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${selectedDayBookings.length} Bookings',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accent),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
               ),
             ],
           ),
@@ -189,7 +222,9 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
               child: Center(
                 child: Text(
                   'No visits scheduled for this date.',
-                  style: TextStyle(color: isDark ? Colors.white54 : Colors.black54),
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : Colors.black54,
+                  ),
                 ),
               ),
             ),
@@ -203,14 +238,23 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          b.startTime != null ? DateFormat('h:mm a').format(b.startTime!) : 'Full Day',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: accent),
+                          b.startTime != null
+                              ? DateFormat('h:mm a').format(b.startTime!)
+                              : 'Full Day',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: accent,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -241,7 +285,10 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                                   // b.clientName ?? 'Patient',
                                   // Gene - Nov, 22, 2026: Dynamic client terminology from Business ui_config
                                   b.clientName ?? widget.business.clientLabel,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 StatusBadge(status: b.status),
                               ],
@@ -251,11 +298,22 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                               // b.serviceName ?? 'Consultation',
                               // Gene - Nov, 22, 2026: Dynamic service fallback label from Business ui_config
                               b.serviceName ?? widget.business.serviceLabel,
-                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.black87),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
                             ),
                             if (b.clientNotes != null) ...[
                               const SizedBox(height: 2),
-                              Text('Note: ${b.clientNotes}', style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : Colors.black45)),
+                              Text(
+                                'Note: ${b.clientNotes}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? Colors.white38
+                                      : Colors.black45,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -266,32 +324,54 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.check_circle_outline, color: NeumorphicColors.success),
+                              icon: const Icon(
+                                Icons.check_circle_outline,
+                                color: NeumorphicColors.success,
+                              ),
                               tooltip: 'Approve',
                               onPressed: () {
-                                ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'confirmed');
+                                ref
+                                    .read(bookingsProvider.notifier)
+                                    .updateBookingStatus(b.id, 'confirmed');
                               },
                             ),
                             IconButton(
-                              icon: const Icon(Icons.cancel_outlined, color: NeumorphicColors.error),
+                              icon: const Icon(
+                                Icons.cancel_outlined,
+                                color: NeumorphicColors.error,
+                              ),
                               tooltip: 'Decline',
                               onPressed: () {
-                                ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'rejected');
+                                ref
+                                    .read(bookingsProvider.notifier)
+                                    .updateBookingStatus(b.id, 'rejected');
                               },
                             ),
                           ],
                         ),
                       ] else if (b.status == 'confirmed') ...[
                         PopupMenuButton<String>(
-                          icon: Icon(Icons.more_vert, size: 18, color: isDark ? Colors.white70 : Colors.black54),
+                          icon: Icon(
+                            Icons.more_vert,
+                            size: 18,
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
                           tooltip: 'Manage Booking',
                           onSelected: (val) {
                             if (val == 'complete') {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'completed');
+                              ref
+                                  .read(bookingsProvider.notifier)
+                                  .updateBookingStatus(b.id, 'completed');
                             } else if (val == 'no_show') {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'rejected');
+                              // ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'rejected');
+                              // Gene - December, 2, 2026: Persist true 'no_show' booking status instead of 'rejected' (#28)
+                              ref
+                                  .read(bookingsProvider.notifier)
+                                  .updateBookingStatus(b.id, 'no_show');
                             } else if (val == 'cancel') {
-                              ref.read(bookingsProvider.notifier).cancelBooking(b.id, 'Admin cancelled');
+                              ref
+                                  .read(bookingsProvider.notifier)
+                                  .cancelBooking(b.id, 'Admin cancelled');
                             }
                           },
                           itemBuilder: (ctx) => [
@@ -299,9 +379,16 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                               value: 'complete',
                               child: Row(
                                 children: [
-                                  Icon(Icons.check_rounded, size: 16, color: NeumorphicColors.success),
+                                  Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: NeumorphicColors.success,
+                                  ),
                                   SizedBox(width: 8),
-                                  Text('Mark Completed', style: TextStyle(fontSize: 13)),
+                                  Text(
+                                    'Mark Completed',
+                                    style: TextStyle(fontSize: 13),
+                                  ),
                                 ],
                               ),
                             ),
@@ -309,9 +396,16 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                               value: 'no_show',
                               child: Row(
                                 children: [
-                                  Icon(Icons.person_off_rounded, size: 16, color: NeumorphicColors.warning),
+                                  Icon(
+                                    Icons.person_off_rounded,
+                                    size: 16,
+                                    color: NeumorphicColors.warning,
+                                  ),
                                   SizedBox(width: 8),
-                                  Text('Mark No-Show', style: TextStyle(fontSize: 13)),
+                                  Text(
+                                    'Mark No-Show',
+                                    style: TextStyle(fontSize: 13),
+                                  ),
                                 ],
                               ),
                             ),
@@ -319,9 +413,16 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                               value: 'cancel',
                               child: Row(
                                 children: [
-                                  Icon(Icons.cancel_outlined, size: 16, color: NeumorphicColors.error),
+                                  Icon(
+                                    Icons.cancel_outlined,
+                                    size: 16,
+                                    color: NeumorphicColors.error,
+                                  ),
                                   SizedBox(width: 8),
-                                  Text('Cancel Visit', style: TextStyle(fontSize: 13)),
+                                  Text(
+                                    'Cancel Visit',
+                                    style: TextStyle(fontSize: 13),
+                                  ),
                                 ],
                               ),
                             ),

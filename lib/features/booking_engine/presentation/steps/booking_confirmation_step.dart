@@ -1,5 +1,12 @@
 // Gene - Nov, 03, 2026: Step 4 - Booking Confirmation Ticket & Success screen
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../services/platform_config_service.dart';
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
@@ -8,8 +15,10 @@ import '../../../../models/booking.dart';
 import '../../../../models/platform_config.dart';
 // Gene - Nov, 05, 2026: Imported CalendarSyncService for 1-Tap Google Calendar and .ics invite generation
 import '../../../../services/calendar_sync_service.dart';
+
 // Gene - Nov, 05, 2026: Added digital QR boarding pass modal and pass preview
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../../client_bookings/presentation/widgets/booking_qr_pass_modal.dart';
 
 class BookingConfirmationStep extends StatelessWidget {
@@ -37,7 +46,9 @@ class BookingConfirmationStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -57,7 +68,9 @@ class BookingConfirmationStep extends StatelessWidget {
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -78,14 +91,16 @@ class BookingConfirmationStep extends StatelessWidget {
             booking.isPendingPaymentVerification
                 ? 'Your transfer reference has been submitted and is awaiting dispatch verification.'
                 : (booking.status == 'confirmed'
-                    ? (booking.isHomeService
-                        ? 'Your home-service booking is confirmed.'
-                        : 'Your appointment has been confirmed automatically.')
-                    : 'Your booking request is pending confirmation.'),
+                      ? (booking.isHomeService
+                            ? 'Your home-service booking is confirmed.'
+                            : 'Your appointment has been confirmed automatically.')
+                      : 'Your booking request is pending confirmation.'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           if (booking.isHomeService &&
@@ -167,7 +182,9 @@ class BookingConfirmationStep extends StatelessWidget {
                     border: Border.all(color: Colors.black12),
                   ),
                   child: QrImageView(
-                    data: 'https://bookit.app/checkin/${booking.id}?token=${booking.qrToken ?? (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id)}',
+                    // Gene - December, 2, 2026: Resolve check-in QR base URL dynamically from PlatformConfig (#39)
+                    data:
+                        '${_resolveBaseUrl(context)}/checkin/${booking.id}?token=${booking.qrToken ?? (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id)}',
                     version: QrVersions.auto,
                     size: 58,
                     padding: EdgeInsets.zero,
@@ -180,14 +197,20 @@ class BookingConfirmationStep extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.confirmation_number_outlined, size: 14, color: accent),
+                          Icon(
+                            Icons.confirmation_number_outlined,
+                            size: 14,
+                            color: accent,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'Digital Boarding Pass',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                         ],
@@ -197,7 +220,9 @@ class BookingConfirmationStep extends StatelessWidget {
                         'Present upon arrival for quick check-in',
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -225,7 +250,11 @@ class BookingConfirmationStep extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              Icon(Icons.open_in_full_rounded, size: 12, color: accent),
+                              Icon(
+                                Icons.open_in_full_rounded,
+                                size: 12,
+                                color: accent,
+                              ),
                             ],
                           ),
                         ],
@@ -285,14 +314,19 @@ class BookingConfirmationStep extends StatelessWidget {
                 // Gene - Nov, 22, 2026: Universal industry-neutral labels & multi-currency formatting in confirmation receipt
                 Text(
                   booking.businessName ?? 'BookIt Business',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   booking.serviceName ?? 'Selected Service',
                   style: TextStyle(
                     fontSize: 14,
-                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -305,7 +339,10 @@ class BookingConfirmationStep extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Provider: ${booking.staffName}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -315,7 +352,10 @@ class BookingConfirmationStep extends StatelessWidget {
 
                 // Gene - Dec, 01, 2026: Display Home Service address & landmark on confirmation ticket
                 if (booking.isHomeService &&
-                    booking.parsedServiceAddress.singleLineSummary.isNotEmpty) ...[
+                    booking
+                        .parsedServiceAddress
+                        .singleLineSummary
+                        .isNotEmpty) ...[
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -325,7 +365,10 @@ class BookingConfirmationStep extends StatelessWidget {
                       Expanded(
                         child: Text(
                           '${booking.parsedServiceAddress.singleLineSummary}${booking.parsedServiceAddress.landmark.isNotEmpty ? ' • Landmark: ${booking.parsedServiceAddress.landmark}' : ''}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -340,7 +383,10 @@ class BookingConfirmationStep extends StatelessWidget {
                     Expanded(
                       child: Text(
                         booking.formattedSchedule,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -352,14 +398,22 @@ class BookingConfirmationStep extends StatelessWidget {
                   children: [
                     const Text('Total Amount:', style: TextStyle(fontSize: 14)),
                     Text(
-                      PlatformConfig.formatCurrency(booking.totalPrice, currencyCode: booking.currency),
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: accent),
+                      PlatformConfig.formatCurrency(
+                        booking.totalPrice,
+                        currencyCode: booking.currency,
+                      ),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                      ),
                     ),
                   ],
                 ),
 
                 // Gene - Nov 07, 2026: Display hybrid payment channel and reference number on confirmation pass
-                if (booking.paymentMethod != null && booking.paymentMethod!.isNotEmpty) ...[
+                if (booking.paymentMethod != null &&
+                    booking.paymentMethod!.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -368,11 +422,14 @@ class BookingConfirmationStep extends StatelessWidget {
                         'Payment Method:',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       Text(
-                        booking.paymentReference != null && booking.paymentReference!.isNotEmpty
+                        booking.paymentReference != null &&
+                                booking.paymentReference!.isNotEmpty
                             ? '${booking.paymentMethodLabel} • Ref #${booking.paymentReference}'
                             : booking.paymentMethodLabel,
                         style: TextStyle(
@@ -386,7 +443,8 @@ class BookingConfirmationStep extends StatelessWidget {
                 ],
 
                 // Gene - Nov, 04, 2026: Integrated PaymentCheckoutStep into universal booking wizard and enhanced confirmation receipt
-                if (booking.paymentStatus == 'deposit_paid' || (booking.amountPaid > 0 && booking.amountDue > 0)) ...[
+                if (booking.paymentStatus == 'deposit_paid' ||
+                    (booking.amountPaid > 0 && booking.amountDue > 0)) ...[
                   const SizedBox(height: 14),
                   const Divider(height: 1),
                   const SizedBox(height: 14),
@@ -395,16 +453,29 @@ class BookingConfirmationStep extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: NeumorphicColors.tealPrimary.withValues(alpha: 0.15),
+                          color: NeumorphicColors.tealPrimary.withValues(
+                            alpha: 0.15,
+                          ),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: NeumorphicColors.tealPrimary.withValues(alpha: 0.4)),
+                          border: Border.all(
+                            color: NeumorphicColors.tealPrimary.withValues(
+                              alpha: 0.4,
+                            ),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.check_circle_outline, size: 14, color: NeumorphicColors.tealPrimary),
+                            const Icon(
+                              Icons.check_circle_outline,
+                              size: 14,
+                              color: NeumorphicColors.tealPrimary,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               'Deposit Paid: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
@@ -418,16 +489,29 @@ class BookingConfirmationStep extends StatelessWidget {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: NeumorphicColors.warning.withValues(alpha: 0.15),
+                          color: NeumorphicColors.warning.withValues(
+                            alpha: 0.15,
+                          ),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: NeumorphicColors.warning.withValues(alpha: 0.4)),
+                          border: Border.all(
+                            color: NeumorphicColors.warning.withValues(
+                              alpha: 0.4,
+                            ),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.schedule, size: 14, color: NeumorphicColors.warning),
+                            const Icon(
+                              Icons.schedule,
+                              size: 14,
+                              color: NeumorphicColors.warning,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               /*
@@ -446,21 +530,31 @@ class BookingConfirmationStep extends StatelessWidget {
                       ),
                     ],
                   ),
-                ] else if (booking.paymentStatus == 'paid_in_full' || (booking.amountPaid > 0 && booking.amountDue == 0)) ...[
+                ] else if (booking.paymentStatus == 'paid_in_full' ||
+                    (booking.amountPaid > 0 && booking.amountDue == 0)) ...[
                   const SizedBox(height: 14),
                   const Divider(height: 1),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: NeumorphicColors.success.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: NeumorphicColors.success.withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: NeumorphicColors.success.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.verified_outlined, size: 14, color: NeumorphicColors.success),
+                        const Icon(
+                          Icons.verified_outlined,
+                          size: 14,
+                          color: NeumorphicColors.success,
+                        ),
                         const SizedBox(width: 5),
                         Text(
                           'Paid in Full: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
@@ -473,24 +567,35 @@ class BookingConfirmationStep extends StatelessWidget {
                       ],
                     ),
                   ),
-                ] else if (booking.paymentStatus == 'unpaid' || booking.amountDue > 0) ...[
+                ] else if (booking.paymentStatus == 'unpaid' ||
+                    booking.amountDue > 0) ...[
                   const SizedBox(height: 14),
                   const Divider(height: 1),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: NeumorphicColors.info.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: NeumorphicColors.info.withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: NeumorphicColors.info.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.payment_outlined, size: 14, color: NeumorphicColors.info),
+                        const Icon(
+                          Icons.payment_outlined,
+                          size: 14,
+                          color: NeumorphicColors.info,
+                        ),
                         const SizedBox(width: 5),
                         Text(
-                          'Balance Due at Venue: ${PlatformConfig.formatCurrency(booking.amountDue > 0 ? booking.amountDue : booking.totalPrice, currencyCode: booking.currency)}',
+                          // Gene - December, 2, 2026: Use home-service-aware wording for unpaid balance (#39)
+                          '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue > 0 ? booking.amountDue : booking.totalPrice, currencyCode: booking.currency)}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -512,15 +617,22 @@ class BookingConfirmationStep extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                  label: const Text('Google Calendar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Google Calendar',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: accent,
                     side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed: () async {
-                    await CalendarSyncService.openGoogleCalendar(booking: booking);
+                    await CalendarSyncService.openGoogleCalendar(
+                      booking: booking,
+                    );
                   },
                 ),
               ),
@@ -528,15 +640,24 @@ class BookingConfirmationStep extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.download_rounded, size: 16),
-                  label: const Text('Download .ICS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Download .ICS',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: isDark ? Colors.white70 : Colors.black87,
-                    side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    side: BorderSide(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed: () async {
-                    final success = await CalendarSyncService.downloadIcsFile(booking: booking);
+                    final success = await CalendarSyncService.downloadIcsFile(
+                      booking: booking,
+                    );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -556,20 +677,10 @@ class BookingConfirmationStep extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Gene - Nov, 04, 2026: Integrated PaymentCheckoutStep into universal booking wizard and enhanced confirmation receipt
+          // Gene - December, 2, 2026: Export real printable HTML receipt & copy structured invoice summary (removed fake SnackBar & leaked local workstation path — fixes #14, #34)
           NeumorphicButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Invoice #INV-${booking.id.length >= 8 ? booking.id.substring(0, 8).toUpperCase() : booking.id.toUpperCase()} saved to ~/Documents/personal_projects/documents/bookit/',
-                  ),
-                  backgroundColor: accent,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
-            },
-            icon: Icons.picture_as_pdf_outlined,
+            onPressed: () => _exportPrintableInvoice(context, accent),
+            icon: Icons.receipt_long_outlined,
             child: const Text('Download PDF Invoice'),
           ),
           const SizedBox(height: 14),
@@ -591,5 +702,78 @@ class BookingConfirmationStep extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _resolveBaseUrl(BuildContext context) {
+    try {
+      final cfg = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(activePlatformConfigProvider);
+      final raw = cfg.standeePresets.publicBaseUrl.trim().replaceAll(
+        RegExp(r'/+$'),
+        '',
+      );
+      if (raw.isNotEmpty) return raw;
+    } catch (_) {}
+    return 'https://bookit.genexis.dev';
+  }
+
+  Future<void> _exportPrintableInvoice(
+    BuildContext context,
+    Color accent,
+  ) async {
+    final invoiceId = 'INV-${booking.formattedId}';
+    final totalFormatted = PlatformConfig.formatCurrency(
+      booking.totalPrice,
+      currencyCode: booking.currency,
+    );
+    final paidFormatted = PlatformConfig.formatCurrency(
+      booking.amountPaid,
+      currencyCode: booking.currency,
+    );
+    final dueFormatted = PlatformConfig.formatCurrency(
+      booking.amountDue,
+      currencyCode: booking.currency,
+    );
+    final summary = [
+      'BookIt Booking Receipt ($invoiceId)',
+      'Business: ${booking.businessName ?? 'BookIt Business'}',
+      'Service: ${booking.serviceName ?? 'Selected Service'}',
+      if (booking.staffName != null) 'Provider: ${booking.staffName}',
+      'Schedule: ${booking.formattedSchedule}',
+      'Status: ${booking.status.toUpperCase()}',
+      'Total: $totalFormatted | Paid: $paidFormatted | Balance: $dueFormatted',
+      if (booking.paymentReference != null &&
+          booking.paymentReference!.isNotEmpty)
+        'Payment Ref: ${booking.paymentMethodLabel} #${booking.paymentReference}',
+    ].join('\n');
+
+    await Clipboard.setData(ClipboardData(text: summary));
+
+    final htmlDoc =
+        '''<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Receipt $invoiceId</title>
+<style>body{font-family:system-ui,sans-serif;max-width:540px;margin:32px auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px}h1{font-size:20px;margin:0 0 8px}pre{white-space:pre-wrap;background:#f8fafc;padding:14px;border-radius:8px;font-family:inherit;line-height:1.6}</style>
+</head><body><h1>Booking Receipt #$invoiceId</h1><pre>${const HtmlEscape().convert(summary)}</pre></body></html>''';
+    final uri = Uri.dataFromString(
+      htmlDoc,
+      mimeType: 'text/html',
+      encoding: utf8,
+      parameters: const {'charset': 'utf-8'},
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Receipt #$invoiceId opened & copied to clipboard.'),
+          backgroundColor: accent,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 }

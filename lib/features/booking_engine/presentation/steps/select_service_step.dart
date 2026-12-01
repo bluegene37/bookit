@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Step 1 - Service & Procedure selection step
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../models/service_item.dart';
@@ -19,7 +20,9 @@ class SelectServiceStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     if (services.isEmpty) {
       return const Center(child: Text('No services currently listed.'));
@@ -120,7 +123,9 @@ class SelectServiceStep extends StatelessWidget {
                   Icon(
                     Icons.schedule,
                     size: 14,
-                    color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                    color: isDark
+                        ? NeumorphicColors.darkTextMuted
+                        : NeumorphicColors.lightTextMuted,
                   ),
                   const SizedBox(width: 4),
                   Flexible(
@@ -130,7 +135,9 @@ class SelectServiceStep extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                        color: isDark
+                            ? NeumorphicColors.darkTextSecondary
+                            : NeumorphicColors.lightTextSecondary,
                       ),
                     ),
                   ),
@@ -152,14 +159,18 @@ class SelectServiceStep extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: isSelected ? accent.withValues(alpha: 0.15) : (isDark ? Colors.white10 : Colors.black12),
+                      color: isSelected
+                          ? accent.withValues(alpha: 0.15)
+                          : (isDark ? Colors.white10 : Colors.black12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       Icons.medical_services_outlined,
                       color: isSelected
                           ? accent
-                          : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                          : (isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary),
                       size: 22,
                     ),
                   ),
@@ -175,7 +186,9 @@ class SelectServiceStep extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             color: isSelected
                                 ? accent
-                                : (isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary),
+                                : (isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary),
                           ),
                         ),
                         if (service.description != null) ...[
@@ -184,7 +197,9 @@ class SelectServiceStep extends StatelessWidget {
                             service.description!,
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextSecondary
+                                  : NeumorphicColors.lightTextSecondary,
                             ),
                           ),
                         ],
@@ -197,10 +212,7 @@ class SelectServiceStep extends StatelessWidget {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               spacing: 8,
                               runSpacing: 4,
-                              children: [
-                                durationRow,
-                                priceText,
-                              ],
+                              children: [durationRow, priceText],
                             ),
                           )
                         else
@@ -208,10 +220,7 @@ class SelectServiceStep extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (!stackPrice) ...[
-                    const SizedBox(width: 10),
-                    priceText,
-                  ],
+                  if (!stackPrice) ...[const SizedBox(width: 10), priceText],
                 ],
               );
             },

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Gene - Nov, 08, 2026: Automated Flutter Web build script for Vercel CI/CD & Beta Deployments
+# Gene - December, 2, 2026: Forward optional commercial map tile & geocoding env vars via --dart-define
 set -euo pipefail
 
 echo "==> Preparing BookIt Flutter Web build for Vercel..."
@@ -24,19 +25,12 @@ flutter pub get
 
 # 3. Assemble optional --dart-define arguments from Vercel Environment Variables
 DART_DEFINES=()
-if [ -n "${SUPABASE_URL:-}" ]; then
-  DART_DEFINES+=("--dart-define=SUPABASE_URL=${SUPABASE_URL}")
-fi
-if [ -n "${SUPABASE_ANON_KEY:-}" ]; then
-  DART_DEFINES+=("--dart-define=SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}")
-fi
-if [ -n "${FORCE_MOCK_MODE:-}" ]; then
-  DART_DEFINES+=("--dart-define=FORCE_MOCK_MODE=${FORCE_MOCK_MODE}")
-fi
-# Gene - Nov, 22, 2026: Forward APP_BASE_URL override to Flutter Web build when set in Vercel
-if [ -n "${APP_BASE_URL:-}" ]; then
-  DART_DEFINES+=("--dart-define=APP_BASE_URL=${APP_BASE_URL}")
-fi
+for VAR_NAME in SUPABASE_URL SUPABASE_ANON_KEY FORCE_MOCK_MODE APP_BASE_URL MAP_TILE_URL MAP_TILE_API_KEY MAP_TILE_ATTRIBUTION GEOCODING_PROXY_URL GEOCODING_CONTACT_EMAIL; do
+  VAR_VAL="${!VAR_NAME:-}"
+  if [ -n "$VAR_VAL" ]; then
+    DART_DEFINES+=("--dart-define=${VAR_NAME}=${VAR_VAL}")
+  fi
+done
 
 # 4. Build release web bundle into build/web
 echo "==> Running flutter build web --release..."

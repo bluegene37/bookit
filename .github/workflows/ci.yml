@@ -1,0 +1,52 @@
+# Gene - December, 2, 2026: GitHub Actions CI pipeline for static analysis, formatting, Flutter tests, Web release build, and Deno Edge Function type-checking
+name: BookIt CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  flutter-qa:
+    name: Flutter Analyze, Format, Test & Web Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter test suite
+        run: flutter test --reporter expanded
+
+      - name: Verify Flutter Web release build
+        run: flutter build web --release --dart-define=FORCE_MOCK_MODE=true
+
+  supabase-edge-functions:
+    name: Deno Type-Check Edge Functions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/**/*.ts

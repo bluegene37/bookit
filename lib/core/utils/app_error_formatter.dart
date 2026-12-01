@@ -1,5 +1,6 @@
 // Gene - Nov, 22, 2026: Centralized user-friendly error message formatter stripping raw exception names and HTTP/DB status codes
 import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -48,10 +49,18 @@ class AppErrorFormatter {
       return _formatAuthException(error, context: context, fallback: fallback);
     }
     if (error is PostgrestException) {
-      return _formatPostgrestException(error, context: context, fallback: fallback);
+      return _formatPostgrestException(
+        error,
+        context: context,
+        fallback: fallback,
+      );
     }
     if (error is FunctionException) {
-      return _formatFunctionException(error, context: context, fallback: fallback);
+      return _formatFunctionException(
+        error,
+        context: context,
+        fallback: fallback,
+      );
     }
     if (error is StorageException) {
       return _formatStorageException(error);
@@ -91,7 +100,8 @@ class AppErrorFormatter {
     if (error is AuthRetryableFetchException) {
       return 'Unable to reach the authentication server. Please check your internet connection and try again.';
     }
-    if (error is AuthSessionMissingException || error is AuthInvalidJwtException) {
+    if (error is AuthSessionMissingException ||
+        error is AuthInvalidJwtException) {
       return 'Your session has expired. Please sign in again.';
     }
     if (error is AuthWeakPasswordException) {
@@ -131,7 +141,8 @@ class AppErrorFormatter {
         msg.contains('password should be at least')) {
       return 'Your password is too weak. Please use at least 6 characters with a stronger combination.';
     }
-    if (code == 'same_password' || msg.contains('different from the old password')) {
+    if (code == 'same_password' ||
+        msg.contains('different from the old password')) {
       return 'Please choose a new password that is different from your current one.';
     }
     if (code == 'signup_disabled') {

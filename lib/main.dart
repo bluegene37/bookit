@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Gene - Nov, 08, 2026: Added flutter_web_plugins url_strategy import for clean path-based URLs on Vercel Web deployments
 import 'package:flutter_web_plugins/url_strategy.dart';
+
 import 'core/theme/neumorphic_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'core/router/app_router.dart';
@@ -110,4 +111,3 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 }
 */
-

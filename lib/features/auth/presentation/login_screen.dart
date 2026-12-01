@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_button.dart';
@@ -138,8 +140,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final success = await ref.read(authProvider.notifier).signIn(email, password);
     if (success && mounted) {
       final user = ref.read(authProvider).user;
-      if (widget.redirectPath != null) {
-        context.go(widget.redirectPath!);
+      // Gene - December, 2, 2026: Validate redirectPath via sanitizeInternalRedirect to block open redirects (#22)
+      final safeRedirect = sanitizeInternalRedirect(widget.redirectPath);
+      if (safeRedirect != null) {
+        context.go(safeRedirect);
       } else if (user?.canAccessAdminPortal == true) {
         context.go('/admin');
       } else {
@@ -229,26 +233,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     final isAllowedDemoEmail =
-        AuthNotifier.isDemoModeEnabled && _demoEmails.contains(email.toLowerCase());
+        AuthNotifier.isDemoModeEnabled &&
+        _demoEmails.contains(email.toLowerCase());
     if (!isAllowedDemoEmail && password.length < 6) {
       showErrorSnack('Password must be at least 6 characters.');
       return;
     }
 
-    final success = await ref.read(authProvider.notifier).signIn(email, password);
+    final success = await ref
+        .read(authProvider.notifier)
+        .signIn(email, password);
     if (!mounted) return;
 
     if (success) {
       final user = ref.read(authProvider).user;
-      if (widget.redirectPath != null) {
-        context.go(widget.redirectPath!);
+      // Gene - December, 2, 2026: Validate redirectPath via sanitizeInternalRedirect to block open redirects (#22)
+      final safeRedirect = sanitizeInternalRedirect(widget.redirectPath);
+      if (safeRedirect != null) {
+        context.go(safeRedirect);
       } else if (user?.canAccessAdminPortal == true) {
         context.go('/admin');
       } else {
         context.go('/');
       }
     } else {
-      final errorMsg = ref.read(authProvider).error ??
+      final errorMsg =
+          ref.read(authProvider).error ??
           'Unable to sign in. Please check your email and password and try again.';
       showErrorSnack(errorMsg);
     }
@@ -267,18 +277,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Enter your registered email address to receive password reset instructions.'),
+              const Text(
+                'Enter your registered email address to receive password reset instructions.',
+              ),
               const SizedBox(height: 14),
               TextFormField(
                 initialValue: resetEmail,
                 keyboardType: TextInputType.emailAddress,
                 onChanged: (value) => resetEmail = value,
-                decoration: const InputDecoration(labelText: 'Email Address', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Email Address',
+                  border: OutlineInputBorder(),
+                ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
               /*
               // Gene - Nov, 14, 2026: Unawaited resetPassword unconditionally displayed success SnackBar even when request failed
@@ -307,14 +325,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   messenger.hideCurrentSnackBar();
                   messenger.showSnackBar(
                     SnackBar(
-                      content: const Text('Please enter a valid email address.'),
+                      content: const Text(
+                        'Please enter a valid email address.',
+                      ),
                       backgroundColor: NeumorphicColors.warningFor(isDark),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
                   return;
                 }
-                final ok = await ref.read(authProvider.notifier).resetPassword(trimmed);
+                final ok = await ref
+                    .read(authProvider.notifier)
+                    .resetPassword(trimmed);
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
@@ -325,7 +347,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     SnackBar(content: Text('Reset email sent to $trimmed')),
                   );
                 } else {
-                  final errMsg = ref.read(authProvider).error ??
+                  final errMsg =
+                      ref.read(authProvider).error ??
                       'Unable to send the password reset email right now. Please try again.';
                   messenger.showSnackBar(
                     SnackBar(
@@ -348,7 +371,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return Scaffold(
       body: SafeArea(
@@ -380,7 +405,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
-                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -389,7 +416,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -412,9 +441,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               border: Border.all(color: NeumorphicColors.error.withValues(alpha: 0.3)),
                               */
                               // Gene - Nov, 14, 2026: Theme-aware error banner colors (>= 4.5:1 on Light & Dark)
-                              color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.1),
+                              color: NeumorphicColors.errorFor(isDark)
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.3)),
+                              border: Border.all(
+                                color: NeumorphicColors.errorFor(isDark)
+                                    .withValues(alpha: 0.3),
+                              ),
                             ),
                             /*
                             // Gene - Nov, 14, 2026: Plain Text-only error banner without leading icon
@@ -463,16 +496,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       child: Text(
                                         authState.error!,
                                         style: TextStyle(
-                                          color: NeumorphicColors.errorFor(isDark),
+                                          color: NeumorphicColors.errorFor(
+                                            isDark,
+                                          ),
                                           fontSize: 13,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                if (authState.error!
-                                    .toLowerCase()
-                                    .contains('verify your email')) ...[
+                                if (authState.error!.toLowerCase().contains(
+                                  'verify your email',
+                                )) ...[
                                   const SizedBox(height: 6),
                                   TextButton.icon(
                                     style: TextButton.styleFrom(
@@ -481,7 +516,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         horizontal: 8,
                                         vertical: 4,
                                       ),
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     icon: const Icon(
                                       Icons.mark_email_read_outlined,
@@ -497,14 +533,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     onPressed: authState.isLoading
                                         ? null
                                         : () async {
-                                            final email = _emailController.text.trim();
-                                            final messenger = ScaffoldMessenger.of(context);
+                                            final email = _emailController.text
+                                                .trim();
+                                            final messenger =
+                                                ScaffoldMessenger.of(context);
                                             final ok = await ref
                                                 .read(authProvider.notifier)
                                                 .resendConfirmationEmail(email);
                                             if (!mounted) return;
                                             messenger.hideCurrentSnackBar();
-                                            final latest = ref.read(authProvider);
+                                            final latest = ref.read(
+                                              authProvider,
+                                            );
                                             if (ok) {
                                               messenger.showSnackBar(
                                                 SnackBar(
@@ -512,19 +552,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                     latest.successMessage ??
                                                         'Confirmation email resent to $email. Please check your inbox.',
                                                   ),
-                                                  backgroundColor: NeumorphicColors.success,
-                                                  behavior: SnackBarBehavior.floating,
+                                                  backgroundColor:
+                                                      NeumorphicColors.success,
+                                                  behavior:
+                                                      SnackBarBehavior.floating,
                                                 ),
                                               );
                                             } else {
                                               messenger.showSnackBar(
                                                 SnackBar(
                                                   content: Text(
-                                                    latest.error ??
-                                                        'Please enter your email address first, then tap resend.',
+                                                    latest.error ?? 'Please enter your email address first, then tap resend.',
                                                   ),
-                                                  backgroundColor: NeumorphicColors.errorFor(isDark),
-                                                  behavior: SnackBarBehavior.floating,
+                                                  backgroundColor:
+                                                      NeumorphicColors.errorFor(
+                                                        isDark,
+                                                      ),
+                                                  behavior:
+                                                      SnackBarBehavior.floating,
                                                 ),
                                               );
                                             }
@@ -542,7 +587,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           labelText: 'Email Address',
                           hintText: 'e.g. michael@example.com',
                           keyboardType: TextInputType.emailAddress,
-                          prefixIcon: Icon(Icons.email_outlined, size: 18, color: accent),
+                          prefixIcon: Icon(
+                            Icons.email_outlined,
+                            size: 18,
+                            color: accent,
+                          ),
                         ),
                         const SizedBox(height: 18),
 
@@ -551,7 +600,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           labelText: 'Password',
                           hintText: 'Enter your password',
                           obscureText: _obscurePassword,
-                          prefixIcon: Icon(Icons.lock_outline, size: 18, color: accent),
+                          prefixIcon: Icon(
+                            Icons.lock_outline,
+                            size: 18,
+                            color: accent,
+                          ),
                           /*
                           // Gene - Nov, 03, 2026: Password eye toggle IconButton missing tooltip & accessible contrast
                           suffixIcon: IconButton(
@@ -565,13 +618,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           */
                           // Gene - Nov, 14, 2026: Added accessible tooltip and WCAG AA icon contrast
                           suffixIcon: IconButton(
-                            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                            tooltip: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
                             icon: Icon(
-                              _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
                               size: 18,
-                              color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextMuted
+                                  : NeumorphicColors.lightTextMuted,
                             ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -582,7 +643,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onPressed: _showForgotPasswordDialog,
                             child: Text(
                               'Forgot Password?',
-                              style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
@@ -762,7 +827,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
-                        color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                        color: isDark
+                            ? NeumorphicColors.darkTextMuted
+                            : NeumorphicColors.lightTextMuted,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -773,18 +840,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.person, size: 15),
-                                label: const Text('Patient Demo', style: TextStyle(fontSize: 11)),
+                                label: const Text(
+                                  'Patient Demo',
+                                  style: TextStyle(fontSize: 11),
+                                ),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
-                                  side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                                  foregroundColor: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? Colors.white24
+                                        : Colors.black26,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                    horizontal: 8,
+                                  ),
                                   minimumSize: const Size(0, 48),
                                 ),
                                 onPressed: () {
                                   _emailController.text = 'client@bookit.dev';
                                   _passwordController.text = 'password123';
-                                  ref.read(authProvider.notifier).loginAsDemoClient();
+                                  ref
+                                      .read(authProvider.notifier)
+                                      .loginAsDemoClient();
                                   context.go('/');
                                 },
                               ),
@@ -792,19 +875,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlinedButton.icon(
-                                icon: const Icon(Icons.admin_panel_settings, size: 15),
-                                label: const Text('Admin Demo', style: TextStyle(fontSize: 11)),
+                                icon: const Icon(
+                                  Icons.admin_panel_settings,
+                                  size: 15,
+                                ),
+                                label: const Text(
+                                  'Admin Demo',
+                                  style: TextStyle(fontSize: 11),
+                                ),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: accent,
-                                  side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                                  side: BorderSide(
+                                    color: accent.withValues(alpha: 0.5),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                    horizontal: 8,
+                                  ),
                                   minimumSize: const Size(0, 48),
                                 ),
                                 onPressed: () {
                                   _emailController.text = 'admin@bookit.dev';
                                   _passwordController.text = 'password123';
-                                  ref.read(authProvider.notifier).loginAsDemoAdmin();
+                                  ref
+                                      .read(authProvider.notifier)
+                                      .loginAsDemoAdmin();
                                   context.go('/admin');
                                 },
                               ),
@@ -817,18 +915,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.hotel_rounded, size: 15),
-                                label: const Text('Retreat Demo', style: TextStyle(fontSize: 11)),
+                                label: const Text(
+                                  'Retreat Demo',
+                                  style: TextStyle(fontSize: 11),
+                                ),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: accent,
-                                  side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                                  side: BorderSide(
+                                    color: accent.withValues(alpha: 0.45),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                    horizontal: 8,
+                                  ),
                                   minimumSize: const Size(0, 48),
                                 ),
                                 onPressed: () {
                                   _emailController.text = 'retreat@bookit.dev';
                                   _passwordController.text = 'password123';
-                                  ref.read(authProvider.notifier).loginAsDemoRetreatOwner();
+                                  ref
+                                      .read(authProvider.notifier)
+                                      .loginAsDemoRetreatOwner();
                                   context.go('/admin');
                                 },
                               ),
@@ -837,18 +947,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.badge_rounded, size: 15),
-                                label: const Text('Staff Demo', style: TextStyle(fontSize: 11)),
+                                label: const Text(
+                                  'Staff Demo',
+                                  style: TextStyle(fontSize: 11),
+                                ),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: NeumorphicColors.infoFor(isDark),
-                                  side: BorderSide(color: NeumorphicColors.infoFor(isDark).withValues(alpha: 0.45)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                                  foregroundColor: NeumorphicColors.infoFor(
+                                    isDark,
+                                  ),
+                                  side: BorderSide(
+                                    color: NeumorphicColors.infoFor(isDark)
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                    horizontal: 8,
+                                  ),
                                   minimumSize: const Size(0, 48),
                                 ),
                                 onPressed: () {
                                   _emailController.text = 'staff@bookit.dev';
                                   _passwordController.text = 'password123';
-                                  ref.read(authProvider.notifier).loginAsDemoStaff();
+                                  ref
+                                      .read(authProvider.notifier)
+                                      .loginAsDemoStaff();
                                   context.go('/');
                                 },
                               ),
@@ -869,7 +994,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         "Don't have an account?",
                         style: TextStyle(
                           fontSize: 14,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       /*

@@ -1,5 +1,6 @@
 // Gene - Nov, 03, 2026: Tactile Neumorphic Container supporting extruded (raised) and debossed (inset) states
 import 'package:flutter/material.dart';
+
 import '../theme/neumorphic_colors.dart';
 import '../theme/neumorphic_theme.dart';
 
@@ -41,7 +42,9 @@ class NeumorphicContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = color ?? (isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface);
+    final baseColor =
+        color ??
+        (isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface);
 
     final decoration = BoxDecoration(
       color: baseColor,
@@ -77,7 +80,9 @@ class NeumorphicContainer extends StatelessWidget {
       padding: padding,
       margin: margin,
       decoration: decoration,
-      child: child != null ? Material(type: MaterialType.transparency, child: child!) : null,
+      child: child != null
+          ? Material(type: MaterialType.transparency, child: child!)
+          : null,
     );
     /*
     // Gene - Nov, 03, 2026: Previous implementation without transparent Material wrapper

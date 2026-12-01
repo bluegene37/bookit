@@ -1,6 +1,7 @@
 // Gene - Nov 06, 2026: StaffShiftEditorDialog for configuring 7-day practitioner shift matrix and lunch breaks
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly shift schedule error notifications
 import '../../../../core/utils/app_error_formatter.dart';
@@ -19,19 +20,26 @@ class StaffShiftEditorDialog extends ConsumerStatefulWidget {
     required this.businessId,
   });
 
-  static Future<void> show(BuildContext context, BusinessStaff staff, String businessId) {
+  static Future<void> show(
+    BuildContext context,
+    BusinessStaff staff,
+    String businessId,
+  ) {
     return showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => StaffShiftEditorDialog(staff: staff, businessId: businessId),
+      builder: (_) =>
+          StaffShiftEditorDialog(staff: staff, businessId: businessId),
     );
   }
 
   @override
-  ConsumerState<StaffShiftEditorDialog> createState() => _StaffShiftEditorDialogState();
+  ConsumerState<StaffShiftEditorDialog> createState() =>
+      _StaffShiftEditorDialogState();
 }
 
-class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog> {
+class _StaffShiftEditorDialogState
+    extends ConsumerState<StaffShiftEditorDialog> {
   late Map<String, Map<String, dynamic>> _schedule;
   bool _isSaving = false;
 
@@ -46,10 +54,39 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
   ];
 
   static const List<String> _timeOptions = [
-    '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '09:30',
-    '10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30',
-    '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00',
+    '06:00',
+    '06:30',
+    '07:00',
+    '07:30',
+    '08:00',
+    '08:30',
+    '09:00',
+    '09:30',
+    '10:00',
+    '10:30',
+    '11:00',
+    '11:30',
+    '12:00',
+    '12:30',
+    '13:00',
+    '13:30',
+    '14:00',
+    '14:30',
+    '15:00',
+    '15:30',
+    '16:00',
+    '16:30',
+    '17:00',
+    '17:30',
+    '18:00',
+    '18:30',
+    '19:00',
+    '19:30',
+    '20:00',
+    '20:30',
+    '21:00',
+    '21:30',
+    '22:00',
   ];
 
   @override
@@ -110,12 +147,51 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
     });
   }
 
+  int _toMinutes(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return 0;
+    return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
+  }
+
+  // Gene - December, 2, 2026: Validate shiftStart < shiftEnd and break window within shift before saving (#37)
+  String? _validateSchedule() {
+    for (final day in _weekdays) {
+      final d = _schedule[day]!;
+      if (d['is_working'] != true) continue;
+      final startMins = _toMinutes(d['start'] as String);
+      final endMins = _toMinutes(d['end'] as String);
+      final dayLabel = day[0].toUpperCase() + day.substring(1);
+      if (endMins <= startMins) {
+        return '$dayLabel: Shift end time must be after start time.';
+      }
+      if (d['has_break'] == true) {
+        final bStart = _toMinutes(d['break_start'] as String);
+        final bEnd = _toMinutes(d['break_end'] as String);
+        if (bEnd <= bStart) {
+          return '$dayLabel: Break end time must be after break start time.';
+        }
+        if (bStart < startMins || bEnd > endMins) {
+          return '$dayLabel: Break must fall within working shift hours.';
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> _handleSave() async {
+    final validationError = _validateSchedule();
+    if (validationError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(validationError),
+          backgroundColor: NeumorphicColors.error,
+        ),
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     try {
-      final updatedStaff = widget.staff.copyWith(
-        scheduleOverride: _schedule,
-      );
+      final updatedStaff = widget.staff.copyWith(scheduleOverride: _schedule);
 
       await ref.read(businessServiceProvider).updateStaff(updatedStaff);
       /*
@@ -166,11 +242,15 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      backgroundColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+      backgroundColor: isDark
+          ? NeumorphicColors.darkSurface
+          : NeumorphicColors.lightSurface,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680, maxHeight: 780),
@@ -192,14 +272,33 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                     ),
                   ),
                   */
-                  // Gene - Nov, 7, 2026: Added onBackgroundImageError handler to prevent uncaught NetworkImageLoadException on broken avatar URLs
+                  // Gene - December, 2, 2026: Replace hardcoded Unsplash doctor photo with monogram fallback when staff avatarUrl is unset (#39)
                   CircleAvatar(
                     radius: 24,
-                    backgroundImage: NetworkImage(
-                      widget.staff.avatarUrl ??
-                          'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200',
-                    ),
-                    onBackgroundImageError: (_, _) {},
+                    backgroundColor: accent.withValues(alpha: 0.16),
+                    backgroundImage:
+                        (widget.staff.avatarUrl != null &&
+                            widget.staff.avatarUrl!.trim().isNotEmpty)
+                        ? NetworkImage(widget.staff.avatarUrl!)
+                        : null,
+                    onBackgroundImageError:
+                        (widget.staff.avatarUrl != null &&
+                            widget.staff.avatarUrl!.trim().isNotEmpty)
+                        ? (_, _) {}
+                        : null,
+                    child:
+                        (widget.staff.avatarUrl == null ||
+                            widget.staff.avatarUrl!.trim().isEmpty)
+                        ? Text(
+                            widget.staff.name.trim().isNotEmpty
+                                ? widget.staff.name.trim()[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: accent,
+                            ),
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -211,13 +310,19 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                             Flexible(
                               child: Text(
                                 widget.staff.name,
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: accent.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
@@ -254,10 +359,15 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
               const SizedBox(height: 16),
 
               // Quick Actions Bar
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
                 children: [
                   NeumorphicButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     onPressed: _copyMondayToWeekdays,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -266,14 +376,20 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                         const SizedBox(width: 6),
                         const Text(
                           'Copy Mon to Weekdays',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 10),
                   NeumorphicButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     onPressed: _resetToDefault,
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -282,7 +398,10 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                         SizedBox(width: 6),
                         Text(
                           'Reset Default',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -298,7 +417,8 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
               Expanded(
                 child: ListView.separated(
                   itemCount: _weekdays.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final day = _weekdays[index];
                     final dayData = _schedule[day]!;
@@ -307,7 +427,10 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
 
                     return NeumorphicContainer(
                       borderRadius: 14,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -322,8 +445,12 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: isWorking
-                                        ? (isDark ? Colors.white : Colors.black87)
-                                        : (isDark ? Colors.white38 : Colors.black38),
+                                        ? (isDark
+                                              ? Colors.white
+                                              : Colors.black87)
+                                        : (isDark
+                                              ? Colors.white38
+                                              : Colors.black38),
                                   ),
                                 ),
                               ),
@@ -342,7 +469,11 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: isWorking ? NeumorphicColors.success : (isDark ? Colors.white38 : Colors.black38),
+                                  color: isWorking
+                                      ? NeumorphicColors.success
+                                      : (isDark
+                                            ? Colors.white38
+                                            : Colors.black38),
                                 ),
                               ),
                             ],
@@ -350,34 +481,44 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
 
                           if (isWorking) ...[
                             const SizedBox(height: 8),
-                            // Shift hours selector
-                            Row(
+                            // Gene - December, 2, 2026: Use Wrap for shift & break pickers so narrow mobile viewports never overflow (#37)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Icon(Icons.access_time_rounded, size: 15, color: Colors.grey),
-                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 15,
+                                  color: Colors.grey,
+                                ),
                                 const Text(
                                   'Shift:',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
                                 _buildTimeDropdown(
                                   value: dayData['start'] as String,
                                   isDark: isDark,
                                   accent: accent,
                                   onChanged: (val) {
-                                    if (val != null) setState(() => dayData['start'] = val);
+                                    if (val != null)
+                                      setState(() => dayData['start'] = val);
                                   },
                                 ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 6),
-                                  child: Text('–', style: TextStyle(fontWeight: FontWeight.w700)),
+                                const Text(
+                                  '–',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                                 _buildTimeDropdown(
                                   value: dayData['end'] as String,
                                   isDark: isDark,
                                   accent: accent,
                                   onChanged: (val) {
-                                    if (val != null) setState(() => dayData['end'] = val);
+                                    if (val != null)
+                                      setState(() => dayData['end'] = val);
                                   },
                                 ),
                               ],
@@ -385,7 +526,10 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                             const SizedBox(height: 8),
 
                             // Lunch Break selector
-                            Row(
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 SizedBox(
                                   height: 24,
@@ -400,31 +544,40 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                                     },
                                   ),
                                 ),
-                                const SizedBox(width: 6),
                                 const Text(
                                   'Lunch Break',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                                 if (hasBreak) ...[
-                                  const SizedBox(width: 12),
                                   _buildTimeDropdown(
                                     value: dayData['break_start'] as String,
                                     isDark: isDark,
                                     accent: accent,
                                     onChanged: (val) {
-                                      if (val != null) setState(() => dayData['break_start'] = val);
+                                      if (val != null)
+                                        setState(
+                                          () => dayData['break_start'] = val,
+                                        );
                                     },
                                   ),
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(horizontal: 6),
-                                    child: Text('–', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  const Text(
+                                    '–',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   _buildTimeDropdown(
                                     value: dayData['break_end'] as String,
                                     isDark: isDark,
                                     accent: accent,
                                     onChanged: (val) {
-                                      if (val != null) setState(() => dayData['break_end'] = val);
+                                      if (val != null)
+                                        setState(
+                                          () => dayData['break_end'] = val,
+                                        );
                                     },
                                   ),
                                 ],
@@ -447,7 +600,9 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSaving
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
@@ -459,14 +614,20 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.check_rounded, size: 16),
                               SizedBox(width: 6),
-                              Text('Save Shift Schedule', style: TextStyle(fontWeight: FontWeight.w700)),
+                              Text(
+                                'Save Shift Schedule',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
                             ],
                           ),
                   ),
@@ -485,12 +646,16 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
     required Color accent,
     required ValueChanged<String?> onChanged,
   }) {
-    final validValue = _timeOptions.contains(value) ? value : _timeOptions[6]; // default 09:00
+    final validValue = _timeOptions.contains(value)
+        ? value
+        : _timeOptions[6]; // default 09:00
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.black.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: accent.withValues(alpha: 0.2)),
       ),
@@ -498,7 +663,9 @@ class _StaffShiftEditorDialogState extends ConsumerState<StaffShiftEditorDialog>
         child: DropdownButton<String>(
           value: validValue,
           isDense: true,
-          dropdownColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+          dropdownColor: isDark
+              ? NeumorphicColors.darkSurface
+              : NeumorphicColors.lightSurface,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,

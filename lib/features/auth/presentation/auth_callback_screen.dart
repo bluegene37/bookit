@@ -1,10 +1,12 @@
 // Gene - Nov, 22, 2026: Auth callback landing screen for bookit.genexis.dev email confirmation & password recovery links
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supa;
+
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/utils/app_error_formatter.dart';
 import '../../../core/widgets/bookit_logo.dart';
@@ -12,6 +14,7 @@ import '../../../core/widgets/neumorphic_button.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_text_field.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/supabase_service.dart';
 
 class AuthCallbackScreen extends ConsumerStatefulWidget {
   final String? type;
@@ -41,6 +44,7 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
   bool _obscurePassword = true;
   bool _waitElapsed = false;
   String? _localValidationError;
+  String? _exchangeError;
   Timer? _waitTimer;
 
   late final Map<String, String> _fragmentParams;
@@ -50,13 +54,48 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
     super.initState();
     _fragmentParams = _parseWebFragmentParams();
 
+    // Gene - December, 2, 2026: Perform PKCE code exchange when ?code= is present in live Supabase mode (#23)
+    final code = widget.code?.trim();
+    if (!_hasCallbackError &&
+        code != null &&
+        code.isNotEmpty &&
+        SupabaseService.client != null) {
+      _exchangePkceCode(code);
+    }
+
     final isAuthenticated = ref.read(authProvider).isAuthenticated;
     if (!_hasCallbackError && !_isRecovery && !isAuthenticated) {
       _waitTimer = Timer(widget.verificationWaitTimeout, () {
         if (mounted) {
-          setState(() => _waitElapsed = true);
+          setState(() {
+            _waitElapsed = true;
+            // In live Supabase mode, never claim "Email Verified" if no valid session or code exchange succeeded
+            if (SupabaseService.client != null &&
+                !ref.read(authProvider).isAuthenticated &&
+                SupabaseService.client!.auth.currentSession == null) {
+              _exchangeError = 'Your verification link is invalid or has expired. Please request a new confirmation email.';
+            }
+          });
         }
       });
+    }
+  }
+
+  Future<void> _exchangePkceCode(String code) async {
+    try {
+      await SupabaseService.client?.auth.exchangeCodeForSession(code);
+      await ref.read(authProvider.notifier).refreshCurrentUser();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _exchangeError = AppErrorFormatter.format(
+            e,
+            context: _isRecovery
+                ? AppErrorContext.passwordReset
+                : AppErrorContext.login,
+          );
+        });
+      }
     }
   }
 
@@ -73,7 +112,9 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
     try {
       final fragment = Uri.base.fragment.trim();
       if (fragment.isEmpty) return const {};
-      final cleaned = fragment.startsWith('/') ? fragment.split('?').last : fragment;
+      final cleaned = fragment.startsWith('/')
+          ? fragment.split('?').last
+          : fragment;
       if (!cleaned.contains('=')) return const {};
       return Uri.splitQueryString(cleaned);
     } catch (_) {
@@ -81,11 +122,9 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
     }
   }
 
-  String? get _effectiveType =>
-      widget.type ?? _fragmentParams['type'];
+  String? get _effectiveType => widget.type ?? _fragmentParams['type'];
 
-  String? get _effectiveError =>
-      widget.error ?? _fragmentParams['error'];
+  String? get _effectiveError => widget.error ?? _fragmentParams['error'];
 
   String? get _effectiveErrorCode =>
       widget.errorCode ?? _fragmentParams['error_code'];
@@ -94,6 +133,7 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
       widget.errorDescription ?? _fragmentParams['error_description'];
 
   bool get _hasCallbackError =>
+      (_exchangeError != null && _exchangeError!.trim().isNotEmpty) ||
       (_effectiveError != null && _effectiveError!.trim().isNotEmpty) ||
       (_effectiveErrorCode != null && _effectiveErrorCode!.trim().isNotEmpty) ||
       (_effectiveErrorDescription != null &&
@@ -107,8 +147,18 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final messenger = ScaffoldMessenger.of(context);
 
+    // Gene - December, 2, 2026: Require active Supabase recovery session before submitting new password in live mode
+    if (SupabaseService.client != null &&
+        SupabaseService.client!.auth.currentSession == null) {
+      setState(
+        () => _localValidationError = 'Your password reset link is missing or expired. Please request a new reset email.',
+      );
+      return;
+    }
     if (password.length < 6) {
-      setState(() => _localValidationError = 'Password must be at least 6 characters.');
+      setState(
+        () => _localValidationError = 'Password must be at least 6 characters.',
+      );
       return;
     }
     if (password != confirm) {
@@ -131,7 +181,8 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
       );
       context.go('/login');
     } else {
-      final errMsg = ref.read(authProvider).error ??
+      final errMsg =
+          ref.read(authProvider).error ??
           'Unable to update your password right now. Please try again.';
       messenger.showSnackBar(
         SnackBar(
@@ -147,11 +198,15 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary =
-        isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary =
-        isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return Scaffold(
       body: SafeArea(
@@ -195,13 +250,19 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
     required Color textSecondary,
   }) {
     if (_hasCallbackError) {
-      final friendlyError = AppErrorFormatter.format(
-        supa.AuthApiException(
-          _effectiveErrorDescription ?? _effectiveError ?? 'Verification failed',
-          code: _effectiveErrorCode,
-        ),
-        context: _isRecovery ? AppErrorContext.passwordReset : AppErrorContext.login,
-      );
+      final friendlyError =
+          _exchangeError ??
+          AppErrorFormatter.format(
+            supa.AuthApiException(
+              _effectiveErrorDescription ??
+                  _effectiveError ??
+                  'Verification failed',
+              code: _effectiveErrorCode,
+            ),
+            context: _isRecovery
+                ? AppErrorContext.passwordReset
+                : AppErrorContext.login,
+          );
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -270,7 +331,8 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
                 color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.3),
+                  color: NeumorphicColors.errorFor(isDark)
+                      .withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -313,7 +375,8 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
                     ? NeumorphicColors.darkTextMuted
                     : NeumorphicColors.lightTextMuted,
               ),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
             ),
           ),
           const SizedBox(height: 14),
@@ -407,11 +470,7 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: Icon(
-            Icons.mark_email_read_rounded,
-            size: 46,
-            color: accent,
-          ),
+          child: Icon(Icons.mark_email_read_rounded, size: 46, color: accent),
         ),
         const SizedBox(height: 16),
         Text(

@@ -1,5 +1,6 @@
 // Gene - Dec, 01, 2026: Philippine Home Service address, map pin picker, condo/village access advisory, and live mobilization fee widget
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_text_field.dart';
@@ -57,8 +58,9 @@ class _HomeServiceLocationSectionState
         ? init.propertyType
         : ServiceAddress.propertyTypes.first;
     _unitController = TextEditingController(text: init.unitOrHouseNo);
-    _buildingController =
-        TextEditingController(text: init.buildingOrSubdivision);
+    _buildingController = TextEditingController(
+      text: init.buildingOrSubdivision,
+    );
     _barangayController = TextEditingController(text: init.barangay);
     _cityController = TextEditingController(text: init.city);
     _landmarkController = TextEditingController(text: init.landmark);
@@ -99,15 +101,17 @@ class _HomeServiceLocationSectionState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent =
-        isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     final textPrimary = isDark
         ? NeumorphicColors.darkTextPrimary
         : NeumorphicColors.lightTextPrimary;
     final textSecondary = isDark
         ? NeumorphicColors.darkTextSecondary
         : NeumorphicColors.lightTextSecondary;
-    final isCondoOrHotel = _propertyType == 'Condominium' ||
+    final isCondoOrHotel =
+        _propertyType == 'Condominium' ||
         _propertyType == 'Hotel / Serviced Residence';
     final isAutomotive =
         widget.business.category.toLowerCase().contains('auto') ||
@@ -194,8 +198,10 @@ class _HomeServiceLocationSectionState
                 color: isDark ? Colors.white12 : Colors.black12,
               ),
             ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
           ),
           items: ServiceAddress.propertyTypes
               .map(
@@ -223,11 +229,12 @@ class _HomeServiceLocationSectionState
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
-              color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.12),
+              color: NeumorphicColors.warningFor(isDark)
+                  .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color:
-                    NeumorphicColors.warningFor(isDark).withValues(alpha: 0.4),
+                color: NeumorphicColors.warningFor(isDark)
+                    .withValues(alpha: 0.4),
               ),
             ),
             child: Row(

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Bookit</string>
+	<string>BookIt</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -24,6 +24,11 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Gene - December, 2, 2026: Required camera & GPS usage descriptions for QR reception check-in and home-service location pin -->
+	<key>NSCameraUsageDescription</key>
+	<string>BookIt uses your camera to scan client QR boarding passes at reception check-in.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>BookIt uses your location to discover nearby venues and pin your home-service dispatch address.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

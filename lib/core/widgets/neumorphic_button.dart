@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 // Gene - Nov, 14, 2026: Added services import for keyboard Enter/Space activation shortcuts
 import 'package:flutter/services.dart';
+
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
@@ -123,7 +124,9 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
 
     final textColor = widget.isPrimary
         ? Colors.white
-        : (isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary);
+        : (isDark
+              ? NeumorphicColors.darkTextPrimary
+              : NeumorphicColors.lightTextPrimary);
 
     final bool isEnabled = widget.onPressed != null && !widget.isLoading;
     final double minHeight = widget.height < 48.0 ? 48.0 : widget.height;
@@ -133,7 +136,9 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
       enabled: isEnabled,
       child: FocusableActionDetector(
         enabled: isEnabled,
-        mouseCursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        mouseCursor: isEnabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
         shortcuts: const <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
           SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
@@ -157,10 +162,7 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
             duration: const Duration(milliseconds: 100),
             child: NeumorphicContainer(
               width: widget.width,
-              constraints: BoxConstraints(
-                minWidth: 48.0,
-                minHeight: minHeight,
-              ),
+              constraints: BoxConstraints(minWidth: 48.0, minHeight: minHeight),
               borderRadius: widget.borderRadius,
               isInset: _isPressed,
               color: buttonColor,

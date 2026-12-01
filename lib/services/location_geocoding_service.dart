@@ -2,11 +2,15 @@
 import 'dart:convert';
 // Gene - Nov 07, 2026: Added collection import and AppErrorLogger for bounded LRU cache and in-flight request deduplication
 import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
+
+import '../core/constants/supabase_config.dart';
 import '../core/utils/app_error_logger.dart';
+import 'supabase_service.dart';
 
 class GeocodedLocation {
   final double latitude;
@@ -33,7 +37,8 @@ class GeocodedLocation {
     final displayName = json['display_name'] as String? ?? '';
     final address = json['address'] as Map<String, dynamic>? ?? {};
 
-    final city = address['city'] ??
+    final city =
+        address['city'] ??
         address['town'] ??
         address['village'] ??
         address['municipality'] ??
@@ -64,90 +69,9 @@ class GeocodedLocation {
   }
 
   @override
-  String toString() => 'GeocodedLocation($formattedAddress, lat: $latitude, lon: $longitude)';
+  String toString() =>
+      'GeocodedLocation($formattedAddress, lat: $latitude, lon: $longitude)';
 }
-
-/*
-class LocationGeocodingService {
-  final http.Client _client;
-  final Map<String, List<GeocodedLocation>> _searchCache = {};
-  final Map<String, GeocodedLocation> _reverseCache = {};
-
-  LocationGeocodingService({http.Client? client}) : _client = client ?? http.Client();
-
-  static const String _userAgent = 'BookIt-App/1.0 (contact: bluegene37@outlook.com)';
-
-  /// Forward Geocoding: Converts an address/city query into candidate coordinates
-  Future<List<GeocodedLocation>> searchAddress(String query) async {
-    final cleanQuery = query.trim();
-    if (cleanQuery.isEmpty) return [];
-
-    if (_searchCache.containsKey(cleanQuery.toLowerCase())) {
-      return _searchCache[cleanQuery.toLowerCase()]!;
-    }
-
-    try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(cleanQuery)}&format=jsonv2&addressdetails=1&limit=5',
-      );
-
-      final response = await _client.get(
-        uri,
-        headers: {'User-Agent': _userAgent, 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 4));
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        final results = data.map((item) => GeocodedLocation.fromJson(item as Map<String, dynamic>)).toList();
-        _searchCache[cleanQuery.toLowerCase()] = results;
-        return results;
-      }
-    } catch (e) {
-      debugPrint('[LocationGeocodingService] searchAddress error: $e');
-    }
-
-    // Graceful offline fallback mock if network fails or in test environment
-    return _fallbackSearch(cleanQuery);
-  }
-
-  /// Reverse Geocoding: Converts latitude/longitude into a human-readable street address & city
-  Future<GeocodedLocation?> reverseGeocode(double latitude, double longitude) async {
-    final cacheKey = '${latitude.toStringAsFixed(4)},${longitude.toStringAsFixed(4)}';
-    if (_reverseCache.containsKey(cacheKey)) {
-      return _reverseCache[cacheKey];
-    }
-
-    try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2&addressdetails=1',
-      );
-
-      final response = await _client.get(
-        uri,
-        headers: {'User-Agent': _userAgent, 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 4));
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
-        final result = GeocodedLocation.fromJson(data);
-        _reverseCache[cacheKey] = result;
-        return result;
-      }
-    } catch (e) {
-      debugPrint('[LocationGeocodingService] reverseGeocode error: $e');
-    }
-
-    // Fallback based on nearest known city or coordinates
-    final fallback = GeocodedLocation(
-      latitude: latitude,
-      longitude: longitude,
-      formattedAddress: 'Pinned Location (${latitude.toStringAsFixed(4)}, ${longitude.toStringAsFixed(4)})',
-      city: 'Local Area',
-    );
-    _reverseCache[cacheKey] = fallback;
-    return fallback;
-  }
-*/
 
 // Gene - Nov 07, 2026: Upgraded LocationGeocodingService with bounded LRU cache, in-flight request coalescing, and structured error telemetry
 class LocationGeocodingService {
@@ -160,12 +84,47 @@ class LocationGeocodingService {
   final Map<String, Future<List<GeocodedLocation>>> _inFlightSearches = {};
   final Map<String, Future<GeocodedLocation?>> _inFlightReverse = {};
 
-  LocationGeocodingService({
-    http.Client? client,
-    this.maxCacheEntries = 200,
-  }) : _client = client ?? http.Client();
+  LocationGeocodingService({http.Client? client, this.maxCacheEntries = 200})
+    : _client = client ?? http.Client();
 
-  static const String _userAgent = 'BookIt-App/1.0 (contact: bluegene37@outlook.com)';
+  // Gene - December, 2, 2026: Configurable geocoding contact & proxy URL (removed personal email; omit forbidden User-Agent header on Web)
+  static const String _contactEmail = String.fromEnvironment(
+    'GEOCODING_CONTACT_EMAIL',
+    defaultValue: 'support@bookit.genexis.dev',
+  );
+  static const String _proxyBaseUrl = String.fromEnvironment(
+    'GEOCODING_PROXY_URL',
+    defaultValue: '',
+  );
+  static const String _userAgent = 'BookIt-App/1.0 (contact: $_contactEmail)';
+
+  Map<String, String> get _requestHeaders => kIsWeb
+      ? const {'Accept': 'application/json'}
+      : const {'User-Agent': _userAgent, 'Accept': 'application/json'};
+
+  Uri _buildSearchUri(String cleanQuery) {
+    final proxy = _proxyBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (proxy.isNotEmpty) {
+      return Uri.parse(
+        '$proxy/search?q=${Uri.encodeComponent(cleanQuery)}&format=jsonv2&addressdetails=1&limit=5',
+      );
+    }
+    return Uri.parse(
+      'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(cleanQuery)}&format=jsonv2&addressdetails=1&limit=5',
+    );
+  }
+
+  Uri _buildReverseUri(double latitude, double longitude) {
+    final proxy = _proxyBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (proxy.isNotEmpty) {
+      return Uri.parse(
+        '$proxy/reverse?lat=$latitude&lon=$longitude&format=jsonv2&addressdetails=1',
+      );
+    }
+    return Uri.parse(
+      'https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2&addressdetails=1',
+    );
+  }
 
   int get searchCacheSize => _searchCache.length;
   int get reverseCacheSize => _reverseCache.length;
@@ -211,21 +170,23 @@ class LocationGeocodingService {
     }
   }
 
-  Future<List<GeocodedLocation>> _executeSearch(String cleanQuery, String cacheKey) async {
+  Future<List<GeocodedLocation>> _executeSearch(
+    String cleanQuery,
+    String cacheKey,
+  ) async {
     try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(cleanQuery)}&format=jsonv2&addressdetails=1&limit=5',
-      );
+      final uri = _buildSearchUri(cleanQuery);
 
-      final response = await _client.get(
-        uri,
-        headers: {'User-Agent': _userAgent, 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 4));
+      final response = await _client
+          .get(uri, headers: _requestHeaders)
+          .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         final results = data
-            .map((item) => GeocodedLocation.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => GeocodedLocation.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
         _putSearchCache(cacheKey, results);
         return results;
@@ -240,12 +201,20 @@ class LocationGeocodingService {
       debugPrint('[LocationGeocodingService] searchAddress error: $e');
     }
 
-    return _fallbackSearch(cleanQuery);
+    // Gene - December, 2, 2026: Never return fake San Francisco coordinates in live/release mode; restrict offline fallback to demo/test mode
+    if (SupabaseConfig.isDemoModeEnabled && SupabaseService.client == null) {
+      return _fallbackSearch(cleanQuery);
+    }
+    return const [];
   }
 
   /// Reverse Geocoding: Converts latitude/longitude into a street address & city with LRU caching & in-flight coalescing
-  Future<GeocodedLocation?> reverseGeocode(double latitude, double longitude) async {
-    final cacheKey = '${latitude.toStringAsFixed(4)},${longitude.toStringAsFixed(4)}';
+  Future<GeocodedLocation?> reverseGeocode(
+    double latitude,
+    double longitude,
+  ) async {
+    final cacheKey =
+        '${latitude.toStringAsFixed(4)},${longitude.toStringAsFixed(4)}';
     if (_reverseCache.containsKey(cacheKey)) {
       final cached = _reverseCache.remove(cacheKey)!;
       _reverseCache[cacheKey] = cached;
@@ -271,14 +240,11 @@ class LocationGeocodingService {
     String cacheKey,
   ) async {
     try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2&addressdetails=1',
-      );
+      final uri = _buildReverseUri(latitude, longitude);
 
-      final response = await _client.get(
-        uri,
-        headers: {'User-Agent': _userAgent, 'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 4));
+      final response = await _client
+          .get(uri, headers: _requestHeaders)
+          .timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
@@ -328,7 +294,10 @@ class LocationGeocodingService {
       }
 
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 5)),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 5),
+        ),
       );
 
       return await reverseGeocode(position.latitude, position.longitude);
@@ -340,7 +309,10 @@ class LocationGeocodingService {
 
   List<GeocodedLocation> _fallbackSearch(String query) {
     final q = query.toLowerCase();
-    if (q.contains('san francisco') || q.contains('california') || q.contains('sutter') || q.contains('market')) {
+    if (q.contains('san francisco') ||
+        q.contains('california') ||
+        q.contains('sutter') ||
+        q.contains('market')) {
       return [
         const GeocodedLocation(
           latitude: 37.7879,
@@ -352,7 +324,9 @@ class LocationGeocodingService {
         ),
       ];
     }
-    if (q.contains('new york') || q.contains('manhattan') || q.contains('madison')) {
+    if (q.contains('new york') ||
+        q.contains('manhattan') ||
+        q.contains('madison')) {
       return [
         const GeocodedLocation(
           latitude: 40.7580,
@@ -389,6 +363,8 @@ class LocationGeocodingService {
   }
 }
 
-final locationGeocodingServiceProvider = Provider<LocationGeocodingService>((ref) {
+final locationGeocodingServiceProvider = Provider<LocationGeocodingService>((
+  ref,
+) {
   return LocationGeocodingService();
 });

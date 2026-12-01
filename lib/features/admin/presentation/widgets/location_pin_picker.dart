@@ -45,9 +45,29 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
     _reverseGeocodeInitial();
   }
 
+  // Gene - December, 2, 2026: Sync map pin when parent initial coordinates change and dispose MapController cleanly (#36)
+  @override
+  void didUpdateWidget(covariant LocationPinPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialLatitude != widget.initialLatitude ||
+        oldWidget.initialLongitude != widget.initialLongitude) {
+      moveToLocation(widget.initialLatitude, widget.initialLongitude);
+      _reverseGeocodeInitial();
+    }
+  }
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
   Future<void> _reverseGeocodeInitial() async {
     final geocoder = ref.read(locationGeocodingServiceProvider);
-    final loc = await geocoder.reverseGeocode(_currentPosition.latitude, _currentPosition.longitude);
+    final loc = await geocoder.reverseGeocode(
+      _currentPosition.latitude,
+      _currentPosition.longitude,
+    );
     if (mounted && loc != null) {
       setState(() {
         _addressPreview = loc.formattedAddress;
@@ -56,7 +76,11 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
   }
 
   /// Programmatically move map to a given coordinate (e.g. from address search)
-  void moveToLocation(double latitude, double longitude, {String? addressLabel}) {
+  void moveToLocation(
+    double latitude,
+    double longitude, {
+    String? addressLabel,
+  }) {
     final newPos = LatLng(latitude, longitude);
     setState(() {
       _currentPosition = newPos;
@@ -100,14 +124,20 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
     if (mounted) {
       setState(() => _isLoading = false);
       if (loc != null) {
-        moveToLocation(loc.latitude, loc.longitude, addressLabel: loc.formattedAddress);
+        moveToLocation(
+          loc.latitude,
+          loc.longitude,
+          addressLabel: loc.formattedAddress,
+        );
         if (widget.onLocationChanged != null) {
           widget.onLocationChanged!(loc);
         }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not obtain current GPS location. Please check browser/device permissions.'),
+            content: Text(
+              'Could not obtain current GPS location. Please check browser/device permissions.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -118,7 +148,9 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     /*
     // CartoDB tiles matching BookIt dark / light palettes
@@ -202,7 +234,9 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                    color: isDark
+                        ? NeumorphicColors.darkTextPrimary
+                        : NeumorphicColors.lightTextPrimary,
                   ),
                 ),
                 if (widget.isInteractive)
@@ -299,7 +333,9 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                         child: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2330).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.9),
+                            color: isDark
+                                ? const Color(0xFF1E2330).withValues(alpha: 0.9)
+                                : Colors.white.withValues(alpha: 0.9),
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
@@ -313,9 +349,16 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                               ? SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: accent,
+                                  ),
                                 )
-                              : Icon(Icons.my_location, size: 18, color: accent),
+                              : Icon(
+                                  Icons.my_location,
+                                  size: 18,
+                                  color: accent,
+                                ),
                         ),
                       ),
                     ),
@@ -328,11 +371,17 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                     right: 10,
                     bottom: 10,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: (isDark ? const Color(0xFF1A1F2C) : Colors.white).withValues(alpha: 0.92),
+                        color: (isDark ? const Color(0xFF1A1F2C) : Colors.white)
+                            .withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: accent.withValues(alpha: 0.3)),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.3),
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.1),
@@ -351,7 +400,9 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -392,12 +443,13 @@ class _PinMarker extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(Icons.storefront_rounded, size: 18, color: Colors.white),
+          child: const Icon(
+            Icons.storefront_rounded,
+            size: 18,
+            color: Colors.white,
+          ),
         ),
-        CustomPaint(
-          size: const Size(8, 6),
-          painter: _TrianglePainter(accent),
-        ),
+        CustomPaint(size: const Size(8, 6), painter: _TrianglePainter(accent)),
       ],
     );
   }

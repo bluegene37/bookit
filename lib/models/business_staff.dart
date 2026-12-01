@@ -57,8 +57,10 @@ class BusinessStaff {
   // Gene - Dec, 01, 2026: Helper getters for home-service verification badges, condo-safe equipment, and gender labels
   bool get isVerified => verificationStatus == 'verified';
   bool get isCondoSafe => equipmentTags.any(
-        (t) => t.toLowerCase().contains('waterless') || t.toLowerCase().contains('condo'),
-      );
+    (t) =>
+        t.toLowerCase().contains('waterless') ||
+        t.toLowerCase().contains('condo'),
+  );
   String get genderDisplayLabel {
     switch (gender?.toLowerCase()) {
       case 'female':
@@ -165,7 +167,10 @@ class BusinessStaff {
   // Gene - Dec, 01, 2026: Updated fromJson, toJson, and copyWith supporting home-service verification, gender, vehicle, and equipment attributes
   static List<String> _parseStringList(dynamic raw) {
     if (raw is List) {
-      return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
     }
     return const [];
   }
@@ -173,7 +178,9 @@ class BusinessStaff {
   factory BusinessStaff.fromJson(Map<String, dynamic> json) {
     return BusinessStaff(
       id: json['id'] as String? ?? 'staff-fallback-0',
-      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      businessId:
+          json['business_id'] as String? ??
+          '00000000-0000-0000-0000-000000000000',
       userId: json['user_id'] as String?,
       name: json['name'] as String? ?? 'Available Specialist',
       specialty: json['specialty'] as String?,
@@ -184,8 +191,10 @@ class BusinessStaff {
           : const {},
       isActive: json['is_active'] as bool? ?? true,
       gender: json['gender'] as String?,
-      acceptedClientGenders: json['accepted_client_genders'] as String? ?? 'all',
-      verificationStatus: json['verification_status'] as String? ?? 'unverified',
+      acceptedClientGenders:
+          json['accepted_client_genders'] as String? ?? 'all',
+      verificationStatus:
+          json['verification_status'] as String? ?? 'unverified',
       verifiedBadges: _parseStringList(json['verified_badges']),
       equipmentTags: _parseStringList(json['equipment_tags']),
       vehicleType: json['vehicle_type'] as String?,
@@ -246,7 +255,8 @@ class BusinessStaff {
       scheduleOverride: scheduleOverride ?? this.scheduleOverride,
       isActive: isActive ?? this.isActive,
       gender: gender ?? this.gender,
-      acceptedClientGenders: acceptedClientGenders ?? this.acceptedClientGenders,
+      acceptedClientGenders:
+          acceptedClientGenders ?? this.acceptedClientGenders,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       verifiedBadges: verifiedBadges ?? this.verifiedBadges,
       equipmentTags: equipmentTags ?? this.equipmentTags,
@@ -312,15 +322,27 @@ class BusinessStaff {
 
   String get shiftSummary {
     int workingDays = 0;
-    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    const days = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
     for (final d in days) {
       if (isWorkingOn(d)) workingDays++;
     }
     if (workingDays == 0) return 'No active shifts';
-    if (workingDays == 5 && !isWorkingOn('saturday') && !isWorkingOn('sunday')) {
+    if (workingDays == 5 &&
+        !isWorkingOn('saturday') &&
+        !isWorkingOn('sunday')) {
       final start = shiftStart('monday');
       final end = shiftEnd('monday');
-      final bText = hasBreak('monday') ? ' (Break: ${breakStart('monday')}-${breakEnd('monday')})' : '';
+      final bText = hasBreak('monday')
+          ? ' (Break: ${breakStart('monday')}-${breakEnd('monday')})'
+          : '';
       return 'Mon–Fri: $start–$end$bText';
     }
     return '$workingDays days/week active';
@@ -328,13 +350,62 @@ class BusinessStaff {
 
   static Map<String, dynamic> defaultSchedule() {
     return {
-      'monday': {'is_working': true, 'start': '09:00', 'end': '17:00', 'has_break': true, 'break_start': '12:00', 'break_end': '13:00'},
-      'tuesday': {'is_working': true, 'start': '09:00', 'end': '17:00', 'has_break': true, 'break_start': '12:00', 'break_end': '13:00'},
-      'wednesday': {'is_working': true, 'start': '09:00', 'end': '17:00', 'has_break': true, 'break_start': '12:00', 'break_end': '13:00'},
-      'thursday': {'is_working': true, 'start': '09:00', 'end': '17:00', 'has_break': true, 'break_start': '12:00', 'break_end': '13:00'},
-      'friday': {'is_working': true, 'start': '09:00', 'end': '17:00', 'has_break': true, 'break_start': '12:00', 'break_end': '13:00'},
-      'saturday': {'is_working': false, 'start': '10:00', 'end': '15:00', 'has_break': false, 'break_start': '12:00', 'break_end': '13:00'},
-      'sunday': {'is_working': false, 'start': '10:00', 'end': '15:00', 'has_break': false, 'break_start': '12:00', 'break_end': '13:00'},
+      'monday': {
+        'is_working': true,
+        'start': '09:00',
+        'end': '17:00',
+        'has_break': true,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'tuesday': {
+        'is_working': true,
+        'start': '09:00',
+        'end': '17:00',
+        'has_break': true,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'wednesday': {
+        'is_working': true,
+        'start': '09:00',
+        'end': '17:00',
+        'has_break': true,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'thursday': {
+        'is_working': true,
+        'start': '09:00',
+        'end': '17:00',
+        'has_break': true,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'friday': {
+        'is_working': true,
+        'start': '09:00',
+        'end': '17:00',
+        'has_break': true,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'saturday': {
+        'is_working': false,
+        'start': '10:00',
+        'end': '15:00',
+        'has_break': false,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
+      'sunday': {
+        'is_working': false,
+        'start': '10:00',
+        'end': '15:00',
+        'has_break': false,
+        'break_start': '12:00',
+        'break_end': '13:00',
+      },
     };
   }
 }

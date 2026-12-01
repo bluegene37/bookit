@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../constants/demo_data.dart';
 import '../theme/neumorphic_colors.dart';
 import '../widgets/neumorphic_container.dart';
@@ -56,10 +57,18 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
     final authState = ref.watch(authProvider);
     final currentUser = authState.user;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final bgColor = isDark ? NeumorphicColors.darkCanvas : NeumorphicColors.lightCanvas;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final bgColor = isDark
+        ? NeumorphicColors.darkCanvas
+        : NeumorphicColors.lightCanvas;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return Container(
       constraints: BoxConstraints(
@@ -102,7 +111,11 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
                   isCircle: true,
                   width: 36,
                   height: 36,
-                  child: Icon(Icons.switch_account_rounded, size: 20, color: accent),
+                  child: Icon(
+                    Icons.switch_account_rounded,
+                    size: 20,
+                    color: accent,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -144,12 +157,16 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: () {
-                          ref.read(authProvider.notifier).switchPersona(persona);
+                          ref
+                              .read(authProvider.notifier)
+                              .switchPersona(persona);
                           Navigator.pop(context);
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Switched to ${persona.fullName} (${persona.role.toUpperCase()})'),
+                              content: Text(
+                                'Switched to ${persona.fullName} (${persona.role.toUpperCase()})',
+                              ),
                               behavior: SnackBarBehavior.floating,
                               duration: const Duration(seconds: 2),
                             ),
@@ -187,9 +204,16 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
                               // Gene - Nov, 7, 2026: Added onBackgroundImageError handler to prevent uncaught NetworkImageLoadException on broken avatar URLs
                               CircleAvatar(
                                 radius: 22,
-                                backgroundImage: persona.avatarUrl != null ? NetworkImage(persona.avatarUrl!) : null,
-                                onBackgroundImageError: persona.avatarUrl != null ? (_, _) {} : null,
-                                child: persona.avatarUrl == null ? Text(persona.fullName[0]) : null,
+                                backgroundImage: persona.avatarUrl != null
+                                    ? NetworkImage(persona.avatarUrl!)
+                                    : null,
+                                onBackgroundImageError:
+                                    persona.avatarUrl != null
+                                    ? (_, _) {}
+                                    : null,
+                                child: persona.avatarUrl == null
+                                    ? Text(persona.fullName[0])
+                                    : null,
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -216,15 +240,26 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
                                     const SizedBox(height: 3),
                                     Text(
                                       _getPersonaSubtitle(persona),
-                                      style: TextStyle(fontSize: 12, color: textSecondary),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                               if (isSelected)
-                                Icon(Icons.check_circle_rounded, color: accent, size: 22)
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  color: accent,
+                                  size: 22,
+                                )
                               else
-                                Icon(Icons.arrow_forward_ios_rounded, color: textSecondary.withValues(alpha: 0.5), size: 14),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  color: textSecondary.withValues(alpha: 0.5),
+                                  size: 14,
+                                ),
                             ],
                           ),
                         ),
@@ -242,8 +277,12 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
               label: const Text('Reset Demo Data to Initial State'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: NeumorphicColors.error,
-                side: BorderSide(color: NeumorphicColors.error.withValues(alpha: 0.4)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                side: BorderSide(
+                  color: NeumorphicColors.error.withValues(alpha: 0.4),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: () {
@@ -323,7 +362,9 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: NeumorphicColors.error),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: NeumorphicColors.error,
+            ),
             onPressed: () {
               Navigator.pop(ctx);
               Navigator.pop(context);
@@ -340,12 +381,17 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
 
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('All demo data has been reset to default seeds!'),
+                  content: Text(
+                    'All demo data has been reset to default seeds!',
+                  ),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
             },
-            child: const Text('Reset Everything', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Reset Everything',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),

@@ -1,8 +1,11 @@
 // Gene - Nov, 03, 2026: Refactored HomeDiscoveryScreen with Client Profile navigation and 4-tab mobile BottomNavigationBar
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly business list load error display
 import '../../../core/utils/app_error_formatter.dart';
@@ -34,20 +37,26 @@ class HomeDiscoveryScreen extends ConsumerStatefulWidget {
   const HomeDiscoveryScreen({super.key});
 
   @override
-  ConsumerState<HomeDiscoveryScreen> createState() => _HomeDiscoveryScreenState();
+  ConsumerState<HomeDiscoveryScreen> createState() =>
+      _HomeDiscoveryScreenState();
 }
 
 class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
   late final TextEditingController _searchController;
+  // Gene - December, 2, 2026: Debounce discovery search input (300ms) to avoid hammering Supabase on every keystroke (#33)
+  Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController(text: ref.read(searchQueryProvider));
+    _searchController = TextEditingController(
+      text: ref.read(searchQueryProvider),
+    );
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -70,7 +79,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
     // final themeMode = ref.watch(themeModeProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     // Gene - Nov, 14, 2026: Detect compact mobile widths so header consolidates secondary actions and avoids 320px/375px horizontal crowding
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isCompactHeader = screenWidth < 460;
@@ -91,7 +102,10 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
               child: Padding(
                 // padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 // Gene - Nov, 14, 2026: Responsive header padding & compact overflow menu (< 460px) to prevent 320px@1.5x overflow and preserve crisp 'BookIt' header width
-                padding: EdgeInsets.symmetric(horizontal: screenWidth < 360 ? 12 : 20, vertical: 12),
+                padding: EdgeInsets.symmetric(
+                  horizontal: screenWidth < 360 ? 12 : 20,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     /*
@@ -120,7 +134,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.5,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                           Text(
@@ -129,7 +145,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextSecondary
+                                  : NeumorphicColors.lightTextSecondary,
                             ),
                           ),
                         ],
@@ -142,18 +160,29 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                       // if (kIsWeb) ...
 
                       // Gene - Nov, 05, 2026: Universal cross-platform Admin Portal entrypoint (updated to canAccessAdminPortal for RBAC clarity)
-                      if (authState.canAccessAdminPortal || kIsWeb) ...[
+                      // if (authState.canAccessAdminPortal || kIsWeb) ...[
+                      // Gene - December, 2, 2026: Hide Admin Portal link from authenticated 'client' role on Web (#35)
+                      if (authState.canAccessAdminPortal ||
+                          (kIsWeb && !authState.isAuthenticated)) ...[
                         if (screenWidth < 600)
                           IconButton(
                             tooltip: 'Admin Portal',
-                            icon: Icon(Icons.admin_panel_settings_outlined, color: accent),
+                            icon: Icon(
+                              Icons.admin_panel_settings_outlined,
+                              color: accent,
+                            ),
                             onPressed: () => context.go('/admin'),
                           )
                         else ...[
                           TextButton.icon(
-                            icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+                            icon: const Icon(
+                              Icons.admin_panel_settings_outlined,
+                              size: 16,
+                            ),
                             label: const Text('Admin Portal'),
-                            style: TextButton.styleFrom(foregroundColor: accent),
+                            style: TextButton.styleFrom(
+                              foregroundColor: accent,
+                            ),
                             onPressed: () => context.go('/admin'),
                           ),
                           const SizedBox(width: 4),
@@ -164,16 +193,26 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                       if (AuthNotifier.isDemoModeEnabled)
                         IconButton(
                           tooltip: 'Switch Demo Persona',
-                          icon: Icon(Icons.switch_account_outlined, color: accent),
-                          onPressed: () => DemoPersonaSwitcherDialog.show(context),
+                          icon: Icon(
+                            Icons.switch_account_outlined,
+                            color: accent,
+                          ),
+                          onPressed: () =>
+                              DemoPersonaSwitcherDialog.show(context),
                         ),
 
                       // Theme Toggle Button (Light/Dark Mode)
                       IconButton(
-                        tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                        tooltip: isDark
+                            ? 'Switch to Light Mode'
+                            : 'Switch to Dark Mode',
                         icon: Icon(
-                          isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                          color: isDark ? Colors.amber : NeumorphicColors.lightTextSecondary,
+                          isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          color: isDark
+                              ? Colors.amber
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                         onPressed: () {
                           ref.read(themeModeProvider.notifier).toggleTheme();
@@ -188,7 +227,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         // IconButton(icon: const Icon(Icons.notifications_outlined), onPressed: () => context.push('/notifications')),
                         // Gene - Nov, 14, 2026: Added accessible tooltip and ExcludeSemantics on decorative badge count
                         IconButton(
-                          tooltip: unreadCount > 0 ? 'Notifications ($unreadCount unread)' : 'Notifications',
+                          tooltip: unreadCount > 0
+                              ? 'Notifications ($unreadCount unread)'
+                              : 'Notifications',
                           icon: const Icon(Icons.notifications_outlined),
                           onPressed: () => context.push('/notifications'),
                         ),
@@ -206,7 +247,11 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                   ),
                                   child: Text(
                                     '$unreadCount',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -223,7 +268,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         radius: 14,
                         backgroundColor: accent.withValues(alpha: 0.18),
                         child: Icon(
-                          authState.isAuthenticated ? Icons.person : Icons.person_outline,
+                          authState.isAuthenticated
+                              ? Icons.person
+                              : Icons.person_outline,
                           size: 18,
                           color: accent,
                         ),
@@ -236,7 +283,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         tooltip: 'More options',
                         icon: Icon(
                           Icons.more_vert_rounded,
-                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                         onSelected: (value) {
                           if (value == 'admin') {
@@ -248,12 +297,17 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                           }
                         },
                         itemBuilder: (_) => [
-                          if (authState.canAccessAdminPortal || kIsWeb)
+                          // if (authState.canAccessAdminPortal || kIsWeb)
+                          // Gene - December, 2, 2026: Hide Admin Portal menu option from authenticated 'client' role on Web (#35)
+                          if (authState.canAccessAdminPortal ||
+                              (kIsWeb && !authState.isAuthenticated))
                             const PopupMenuItem(
                               value: 'admin',
                               child: ListTile(
                                 dense: true,
-                                leading: Icon(Icons.admin_panel_settings_outlined),
+                                leading: Icon(
+                                  Icons.admin_panel_settings_outlined,
+                                ),
                                 title: Text('Admin Portal'),
                               ),
                             ),
@@ -270,8 +324,16 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             value: 'theme',
                             child: ListTile(
                               dense: true,
-                              leading: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-                              title: Text(isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'),
+                              leading: Icon(
+                                isDark
+                                    ? Icons.light_mode_outlined
+                                    : Icons.dark_mode_outlined,
+                              ),
+                              title: Text(
+                                isDark
+                                    ? 'Switch to Light Mode'
+                                    : 'Switch to Dark Mode',
+                              ),
                             ),
                           ),
                         ],
@@ -284,13 +346,26 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
             // Inset Search Field
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 /*
                 child: NeumorphicTextField(
                   hintText: 'Search clinic, procedure (e.g. Dental Cleaning)...',
                   prefixIcon: Icon(Icons.search, color: isDark ? Colors.white54 : Colors.black45),
+                  // Gene - December, 2, 2026: 300ms debounce on discovery search input (#33)
                   onChanged: (val) {
-                    ref.read(searchQueryProvider.notifier).state = val;
+                    _searchDebounce?.cancel();
+                    if (val.isEmpty) {
+                      ref.read(searchQueryProvider.notifier).state = '';
+                      return;
+                    }
+                    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+                      if (mounted) {
+                        ref.read(searchQueryProvider.notifier).state = val;
+                      }
+                    });
                   },
                 ),
                 */
@@ -298,12 +373,20 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 child: NeumorphicTextField(
                   controller: _searchController,
                   hintText: branding.searchPlaceholder,
-                  prefixIcon: Icon(Icons.search, color: isDark ? Colors.white54 : Colors.black45),
+                  prefixIcon: Icon(
+                    Icons.search,
+                    color: isDark ? Colors.white54 : Colors.black45,
+                  ),
                   suffixIcon: searchQuery.isNotEmpty
                       ? IconButton(
                           tooltip: 'Clear search',
-                          icon: Icon(Icons.clear_rounded, size: 18, color: isDark ? Colors.white54 : Colors.black45),
+                          icon: Icon(
+                            Icons.clear_rounded,
+                            size: 18,
+                            color: isDark ? Colors.white54 : Colors.black45,
+                          ),
                           onPressed: () {
+                            _searchDebounce?.cancel();
                             _searchController.clear();
                             ref.read(searchQueryProvider.notifier).state = '';
                           },
@@ -354,7 +437,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
             // Gene - Nov, 14, 2026: Dynamically scale category chip strip height with TextScaler so 48dp+ chips never overflow vertically at 1.5x
             SliverToBoxAdapter(
               child: SizedBox(
-                height: (68 * MediaQuery.textScalerOf(context).scale(1.0)).clamp(68.0, 96.0),
+                height: (68 * MediaQuery.textScalerOf(context).scale(1.0))
+                    .clamp(68.0, 96.0),
                 child: categoriesAsync.when(
                   loading: () => const Center(child: LinearProgressIndicator()),
                   error: (_, _) => const SizedBox.shrink(),
@@ -362,7 +446,10 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                     final allItems = ['All', ...categories.map((c) => c.name)];
                     return ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
                       itemCount: allItems.length,
                       itemBuilder: (context, index) {
                         final cat = allItems[index];
@@ -373,7 +460,10 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             label: cat,
                             isSelected: isSelected,
                             onTap: () {
-                              ref.read(selectedCategoryProvider.notifier).state = cat;
+                              ref
+                                      .read(selectedCategoryProvider.notifier)
+                                      .state =
+                                  cat;
                             },
                           ),
                         );
@@ -429,7 +519,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                   children: [
                     ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: (MediaQuery.sizeOf(context).width - 170).clamp(120.0, 600.0),
+                        maxWidth: (MediaQuery.sizeOf(context).width - 170)
+                            .clamp(120.0, 600.0),
                       ),
                       // Gene - Nov, 22, 2026: Universal industry-neutral discovery section header
                       child: Text(
@@ -437,7 +528,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                          color: isDark
+                              ? NeumorphicColors.darkTextPrimary
+                              : NeumorphicColors.lightTextPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -445,7 +538,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                     ),
                     Container(
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E2330) : const Color(0xFFE2E8F0),
+                        color: isDark
+                            ? const Color(0xFF1E2330)
+                            : const Color(0xFFE2E8F0),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       padding: const EdgeInsets.all(2),
@@ -458,13 +553,27 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             label: 'List view',
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () => ref.read(isDiscoveryMapViewProvider.notifier).state = false,
+                              onTap: () =>
+                                  ref
+                                          .read(
+                                            isDiscoveryMapViewProvider.notifier,
+                                          )
+                                          .state =
+                                      false,
                               child: Container(
-                                constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+                                constraints: const BoxConstraints(
+                                  minWidth: 56,
+                                  minHeight: 48,
+                                ),
                                 alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: !isMapView ? NeumorphicColors.tealPrimary : Colors.transparent,
+                                  color: !isMapView
+                                      ? NeumorphicColors.tealPrimary
+                                      : Colors.transparent,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
@@ -475,17 +584,27 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                       size: 16,
                                       color: !isMapView
                                           ? Colors.white
-                                          : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                                          : (isDark
+                                                ? NeumorphicColors
+                                                      .darkTextSecondary
+                                                : NeumorphicColors
+                                                      .lightTextSecondary),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'List',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: !isMapView ? FontWeight.w700 : FontWeight.w500,
+                                        fontWeight: !isMapView
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                         color: !isMapView
                                             ? Colors.white
-                                            : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                                            : (isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextSecondary
+                                                  : NeumorphicColors
+                                                        .lightTextSecondary),
                                       ),
                                     ),
                                   ],
@@ -499,13 +618,27 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             label: 'Map view',
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () => ref.read(isDiscoveryMapViewProvider.notifier).state = true,
+                              onTap: () =>
+                                  ref
+                                          .read(
+                                            isDiscoveryMapViewProvider.notifier,
+                                          )
+                                          .state =
+                                      true,
                               child: Container(
-                                constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+                                constraints: const BoxConstraints(
+                                  minWidth: 56,
+                                  minHeight: 48,
+                                ),
                                 alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: isMapView ? NeumorphicColors.tealPrimary : Colors.transparent,
+                                  color: isMapView
+                                      ? NeumorphicColors.tealPrimary
+                                      : Colors.transparent,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
@@ -516,17 +649,27 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                       size: 16,
                                       color: isMapView
                                           ? Colors.white
-                                          : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                                          : (isDark
+                                                ? NeumorphicColors
+                                                      .darkTextSecondary
+                                                : NeumorphicColors
+                                                      .lightTextSecondary),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'Map',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: isMapView ? FontWeight.w700 : FontWeight.w500,
+                                        fontWeight: isMapView
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                         color: isMapView
                                             ? Colors.white
-                                            : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
+                                            : (isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextSecondary
+                                                  : NeumorphicColors
+                                                        .lightTextSecondary),
                                       ),
                                     ),
                                   ],
@@ -544,7 +687,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
 
             // Business Cards List or Interactive Map View
             businessesAsync.when(
-              loading: () => const SliverFillRemaining(child: Center(child: CircularProgressIndicator())),
+              loading: () => const SliverFillRemaining(
+                child: Center(child: CircularProgressIndicator()),
+              ),
               /*
               // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in HomeDiscoveryScreen
               error: (err, _) => SliverFillRemaining(child: Center(child: Text('Error: $err'))),
@@ -580,27 +725,48 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.search_off_rounded, size: 48, color: isDark ? Colors.white24 : Colors.black26),
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 48,
+                              color: isDark ? Colors.white24 : Colors.black26,
+                            ),
                             const SizedBox(height: 12),
                             const Text(
                               'No matching businesses found.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                            if (searchQuery.isNotEmpty || selectedCategory != 'All') ...[
+                            if (searchQuery.isNotEmpty ||
+                                selectedCategory != 'All') ...[
                               const SizedBox(height: 14),
                               OutlinedButton.icon(
-                                icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                                icon: const Icon(
+                                  Icons.filter_alt_off_rounded,
+                                  size: 16,
+                                ),
                                 label: const Text('Reset Filters'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: accent,
-                                  side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  side: BorderSide(
+                                    color: accent.withValues(alpha: 0.5),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
                                 onPressed: () {
                                   _searchController.clear();
-                                  ref.read(searchQueryProvider.notifier).state = '';
-                                  ref.read(selectedCategoryProvider.notifier).state = 'All';
+                                  ref.read(searchQueryProvider.notifier).state =
+                                      '';
+                                  ref
+                                          .read(
+                                            selectedCategoryProvider.notifier,
+                                          )
+                                          .state =
+                                      'All';
                                 },
                               ),
                             ],
@@ -622,32 +788,32 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 return SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 80),
                   sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final business = businesses[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 18),
-                          /*
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final business = businesses[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        /*
                           // Gene - Nov, 05, 2026: Direct GestureDetector without semantic label
                           child: GestureDetector(
                             onTap: () => context.push('/business/${business.id}'),
                             child: NeumorphicContainer(
                           */
-                          // Gene - Nov, 14, 2026: Added Semantics label + onTap forwarding on NeumorphicContainer for accessible business card activation
-                          child: NeumorphicContainer(
-                            semanticLabel: '${business.name}, ${business.category}, rated ${business.ratingAvg.toStringAsFixed(1)}',
-                            onTap: () => context.push('/business/${business.id}'),
-                            borderRadius: 22.0,
-                            padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Banner image with category pill
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: Stack(
-                                      children: [
-                                        /*
+                        // Gene - Nov, 14, 2026: Added Semantics label + onTap forwarding on NeumorphicContainer for accessible business card activation
+                        child: NeumorphicContainer(
+                          semanticLabel:
+                              '${business.name}, ${business.category}, rated ${business.ratingAvg.toStringAsFixed(1)}',
+                          onTap: () => context.push('/business/${business.id}'),
+                          borderRadius: 22.0,
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Banner image with category pill
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Stack(
+                                  children: [
+                                    /*
                                         // Gene - Nov, 03, 2026: Raw Image.network
                                         Image.network(
                                           business.bannerUrl ?? 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=800',
@@ -661,102 +827,127 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                           ),
                                         ),
                                         */
-                                        // Gene - Nov, 22, 2026: Universal storefront fallback icon
-                                        SafeNetworkImage(
-                                          imageUrl: business.bannerUrl,
-                                          height: 150,
-                                          width: double.infinity,
-                                          fit: BoxFit.cover,
-                                          fallbackIcon: Icons.storefront_rounded,
+                                    // Gene - Nov, 22, 2026: Universal storefront fallback icon
+                                    SafeNetworkImage(
+                                      imageUrl: business.bannerUrl,
+                                      height: 150,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                      fallbackIcon: Icons.storefront_rounded,
+                                    ),
+                                    Positioned(
+                                      top: 12,
+                                      left: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
                                         ),
-                                        Positioned(
-                                          top: 12,
-                                          left: 12,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(alpha: 0.7),
-                                              borderRadius: BorderRadius.circular(20),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.7,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          business.category.toUpperCase(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 12,
+                                      right: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.star,
+                                              color: Colors.amber,
+                                              size: 14,
                                             ),
-                                            child: Text(
-                                              business.category.toUpperCase(),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              business.ratingAvg
+                                                  .toStringAsFixed(1),
                                               style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
+                                                color: Colors.black,
                                                 fontWeight: FontWeight.w700,
-                                                letterSpacing: 0.5,
+                                                fontSize: 12,
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ),
-                                        Positioned(
-                                          top: 12,
-                                          right: 12,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white,
-                                              borderRadius: BorderRadius.circular(12),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(Icons.star, color: Colors.amber, size: 14),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  business.ratingAvg.toStringAsFixed(1),
-                                                  style: const TextStyle(
-                                                    color: Colors.black,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  Text(
-                                    business.name,
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
-                                    ),
-                                  ),
-                                  if (business.address != null) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.location_on_outlined,
-                                          size: 14,
-                                          color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            '${business.address!}, ${business.city ?? ''}',
-                                            // Gene - Nov, 14, 2026: Upgraded address caption contrast to WCAG AA secondary tokens
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ],
-                                  const SizedBox(height: 12),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
 
-                                  // Template Model Pill & Book CTA
-                                  /*
+                              Text(
+                                business.name,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextPrimary
+                                      : NeumorphicColors.lightTextPrimary,
+                                ),
+                              ),
+                              if (business.address != null) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.location_on_outlined,
+                                      size: 14,
+                                      color: isDark
+                                          ? NeumorphicColors.darkTextSecondary
+                                          : NeumorphicColors.lightTextSecondary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        '${business.address!}, ${business.city ?? ''}',
+                                        // Gene - Nov, 14, 2026: Upgraded address caption contrast to WCAG AA secondary tokens
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? NeumorphicColors
+                                                    .darkTextSecondary
+                                              : NeumorphicColors
+                                                    .lightTextSecondary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+
+                              // Template Model Pill & Book CTA
+                              /*
                                   // Original Template Model Pill & Book CTA
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -789,85 +980,118 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                     ],
                                   ),
                                   */
-                                  // Gene - Nov 06, 2026: Wrapped booking model badge in Flexible with text ellipsis to prevent RenderFlex overflow on narrow mobile screens
-                                  // Gene - Dec, 01, 2026: Added compact Home Service / Home & Venue pill alongside booking model pill inside Wrap
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: accent.withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                business.bookingModel.displayName.split('(').first.trim(),
-                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accent),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                              // Gene - Nov 06, 2026: Wrapped booking model badge in Flexible with text ellipsis to prevent RenderFlex overflow on narrow mobile screens
+                              // Gene - Dec, 01, 2026: Added compact Home Service / Home & Venue pill alongside booking model pill inside Wrap
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(
+                                              alpha: 0.12,
                                             ),
-                                            if (business.supportsHomeService)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.14),
-                                                  borderRadius: BorderRadius.circular(10),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.home_work_outlined,
-                                                      size: 12,
-                                                      color: NeumorphicColors.successFor(isDark),
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      business.isHybridFulfillment ? 'Home & Venue' : 'Home Service',
-                                                      style: TextStyle(
-                                                        fontSize: 10.5,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: NeumorphicColors.successFor(isDark),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'Book Now',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              color: accent,
+                                            borderRadius: BorderRadius.circular(
+                                              10,
                                             ),
                                           ),
-                                          const SizedBox(width: 4),
-                                          Icon(Icons.arrow_forward, size: 14, color: accent),
-                                        ],
+                                          child: Text(
+                                            business.bookingModel.displayName
+                                                .split('(')
+                                                .first
+                                                .trim(),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: accent,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (business.supportsHomeService)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  NeumorphicColors.successFor(
+                                                    isDark,
+                                                  ).withValues(alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.home_work_outlined,
+                                                  size: 12,
+                                                  color:
+                                                      NeumorphicColors.successFor(
+                                                        isDark,
+                                                      ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  business.isHybridFulfillment
+                                                      ? 'Home & Venue'
+                                                      : 'Home Service',
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        NeumorphicColors.successFor(
+                                                          isDark,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Book Now',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: accent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        size: 14,
+                                        color: accent,
                                       ),
                                     ],
                                   ),
                                 ],
                               ),
-                            ),
-                        );
-                      },
-                      childCount: businesses.length,
-                    ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }, childCount: businesses.length),
                   ),
                 );
               },

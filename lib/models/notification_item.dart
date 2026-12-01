@@ -63,7 +63,8 @@ class NotificationItem {
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
     return NotificationItem(
       id: json['id'] as String? ?? 'notif-fallback-0',
-      userId: json['user_id'] as String? ?? '00000000-0000-0000-0000-000000000003',
+      userId:
+          json['user_id'] as String? ?? '00000000-0000-0000-0000-000000000003',
       businessId: json['business_id'] as String?,
       bookingId: json['booking_id'] as String?,
       title: json['title'] as String? ?? 'Notification',

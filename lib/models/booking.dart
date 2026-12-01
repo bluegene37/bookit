@@ -1,7 +1,9 @@
 // Gene - Nov, 03, 2026: Universal Booking model supporting slot appointments, date ranges, and daily sessions
 // Gene - Dec, 01, 2026: Added dart:math and ServiceAddress import for secure Arrival PIN generation and home-service address parsing
 import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
+
 import 'service_address.dart';
 
 class Booking {
@@ -15,7 +17,8 @@ class Booking {
   final DateTime? endTime;
   final DateTime? dateFrom;
   final DateTime? dateTo;
-  final String status; // 'pending', 'confirmed', 'completed', 'cancelled', 'rejected'
+  final String
+  status; // 'pending', 'confirmed', 'completed', 'cancelled', 'rejected'
   final double totalPrice;
   final String? clientNotes;
   final String? adminNotes;
@@ -65,12 +68,14 @@ class Booking {
   final Map<String, dynamic> inspectionPhotos;
 
   static final math.Random _secureRandom = math.Random.secure();
-  static String generateArrivalPin() => (1000 + _secureRandom.nextInt(9000)).toString();
+  static String generateArrivalPin() =>
+      (1000 + _secureRandom.nextInt(9000)).toString();
 
   static final RegExp _uuidRegex = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
-  static bool isValidUuid(String? value) => value != null && _uuidRegex.hasMatch(value);
+  static bool isValidUuid(String? value) =>
+      value != null && _uuidRegex.hasMatch(value);
 
   String get paymentMethodLabel {
     switch (paymentMethod) {
@@ -294,6 +299,8 @@ class Booking {
     String? clientName,
     String? paymentStatus,
     DateTime? holdExpiresAt,
+    // Gene - December, 2, 2026: Explicit flag to allow clearing holdExpiresAt back to null
+    bool clearHoldExpiresAt = false,
     double? amountPaid,
     double? amountDue,
     DateTime? reminder24hSent,
@@ -321,7 +328,9 @@ class Booking {
       staffName: staffName ?? this.staffName,
       clientName: clientName ?? this.clientName,
       paymentStatus: paymentStatus ?? this.paymentStatus,
-      holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
+      // holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
+      // Gene - December, 2, 2026: Support explicitly clearing holdExpiresAt to null once payment clears
+      holdExpiresAt: clearHoldExpiresAt ? null : (holdExpiresAt ?? this.holdExpiresAt),
       amountPaid: amountPaid ?? this.amountPaid,
       amountDue: amountDue ?? this.amountDue,
       reminder24hSent: reminder24hSent ?? this.reminder24hSent,
@@ -501,6 +510,8 @@ class Booking {
     String? clientName,
     String? paymentStatus,
     DateTime? holdExpiresAt,
+    // Gene - December, 2, 2026: Explicit flag to allow clearing holdExpiresAt back to null
+    bool clearHoldExpiresAt = false,
     double? amountPaid,
     double? amountDue,
     DateTime? reminder24hSent,
@@ -546,7 +557,10 @@ class Booking {
       staffName: staffName ?? this.staffName,
       clientName: clientName ?? this.clientName,
       paymentStatus: paymentStatus ?? this.paymentStatus,
-      holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
+      // Gene - December, 2, 2026: Support explicitly clearing holdExpiresAt to null once payment clears
+      holdExpiresAt: clearHoldExpiresAt
+          ? null
+          : (holdExpiresAt ?? this.holdExpiresAt),
       amountPaid: amountPaid ?? this.amountPaid,
       amountDue: amountDue ?? this.amountDue,
       reminder24hSent: reminder24hSent ?? this.reminder24hSent,
@@ -584,8 +598,10 @@ class Booking {
   bool get isHomeService => fulfillmentType == 'home_service';
   bool get isEnRoute => status == 'en_route';
   bool get isArrived => status == 'arrived';
-  bool get isPendingPaymentVerification => paymentStatus == 'pending_verification';
-  ServiceAddress get parsedServiceAddress => ServiceAddress.fromJson(serviceAddress);
+  bool get isPendingPaymentVerification =>
+      paymentStatus == 'pending_verification';
+  ServiceAddress get parsedServiceAddress =>
+      ServiceAddress.fromJson(serviceAddress);
 
   Duration? get currentWaitDuration {
     if (checkedInAt == null) return null;
@@ -596,13 +612,16 @@ class Booking {
   }
 
   // Gene - Nov, 05, 2026: Convenient 8-character uppercase booking reference ID getter
-  String get formattedId => id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
+  String get formattedId =>
+      id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
 
   String get formattedSchedule {
     if (isSlotBased && startTime != null) {
       final dateStr = DateFormat('EEE, MMM d, yyyy').format(startTime!);
       final timeStr = DateFormat('h:mm a').format(startTime!);
-      final endStr = endTime != null ? ' - ${DateFormat('h:mm a').format(endTime!)}' : '';
+      final endStr = endTime != null
+          ? ' - ${DateFormat('h:mm a').format(endTime!)}'
+          : '';
       return '$dateStr at $timeStr$endStr';
     } else if (isDateRange && dateFrom != null && dateTo != null) {
       final fromStr = DateFormat('MMM d, yyyy').format(dateFrom!);
@@ -712,7 +731,9 @@ class Booking {
       clientId: clientId,
       bookingModel: 'slot_based',
       startTime: DateTime.now().add(const Duration(days: 1, hours: 2)),
-      endTime: DateTime.now().add(const Duration(days: 1, hours: 2, minutes: 45)),
+      endTime: DateTime.now().add(
+        const Duration(days: 1, hours: 2, minutes: 45),
+      ),
       status: 'confirmed',
       totalPrice: 100.0,
       businessName: 'Apex Dental & Orthodontic Care',
@@ -786,21 +807,32 @@ class Booking {
     final pMap = json['profiles'] as Map<String, dynamic>?;
 
     final bookingId = json['id'] as String? ?? 'bk-fallback-0';
-    final fallbackToken = 'BK-${bookingId.length >= 6 ? bookingId.substring(0, 6).toUpperCase() : bookingId.toUpperCase()}';
+    final fallbackToken =
+        'BK-${bookingId.length >= 6 ? bookingId.substring(0, 6).toUpperCase() : bookingId.toUpperCase()}';
 
     return Booking(
       id: bookingId,
-      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      businessId:
+          json['business_id'] as String? ??
+          '00000000-0000-0000-0000-000000000000',
       // Gene - Nov, 22, 2026: Allow nullable walk-in client_id without synthesizing mock UUID
       // clientId: json['client_id'] as String? ?? '00000000-0000-0000-0000-000000000003',
       clientId: json['client_id'] as String? ?? '',
       serviceId: json['service_id'] as String?,
       staffId: json['staff_id'] as String?,
       bookingModel: json['booking_model'] as String? ?? 'slot_based',
-      startTime: json['start_time'] != null ? DateTime.tryParse(json['start_time'].toString()) : null,
-      endTime: json['end_time'] != null ? DateTime.tryParse(json['end_time'].toString()) : null,
-      dateFrom: json['date_from'] != null ? DateTime.tryParse(json['date_from'].toString()) : null,
-      dateTo: json['date_to'] != null ? DateTime.tryParse(json['date_to'].toString()) : null,
+      startTime: json['start_time'] != null
+          ? DateTime.tryParse(json['start_time'].toString())
+          : null,
+      endTime: json['end_time'] != null
+          ? DateTime.tryParse(json['end_time'].toString())
+          : null,
+      dateFrom: json['date_from'] != null
+          ? DateTime.tryParse(json['date_from'].toString())
+          : null,
+      dateTo: json['date_to'] != null
+          ? DateTime.tryParse(json['date_to'].toString())
+          : null,
       status: json['status'] as String? ?? 'pending',
       totalPrice: (json['total_price'] as num?)?.toDouble() ?? 0.0,
       clientNotes: json['client_notes'] as String?,
@@ -809,12 +841,19 @@ class Booking {
       createdAt: json['created_at'] != null
           ? (DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now())
           : DateTime.now(),
-      businessName: bMap != null ? bMap['name'] as String? : json['business_name'] as String?,
-      serviceName: sMap != null ? sMap['name'] as String? : json['service_name'] as String?,
-      staffName: stMap != null ? stMap['name'] as String? : json['staff_name'] as String?,
+      businessName: bMap != null
+          ? bMap['name'] as String?
+          : json['business_name'] as String?,
+      serviceName: sMap != null
+          ? sMap['name'] as String?
+          : json['service_name'] as String?,
+      staffName: stMap != null
+          ? stMap['name'] as String?
+          : json['staff_name'] as String?,
       // Gene - Nov, 22, 2026: Support nullable walk-in client_id and walkin_client_name fallback
       // clientName: pMap != null ? pMap['full_name'] as String? : json['client_name'] as String?,
-      clientName: pMap?['full_name'] as String? ??
+      clientName:
+          pMap?['full_name'] as String? ??
           json['walkin_client_name'] as String? ??
           json['client_name'] as String?,
       paymentStatus: json['payment_status'] as String? ?? 'unpaid',
@@ -822,7 +861,9 @@ class Booking {
           ? DateTime.tryParse(json['hold_expires_at'].toString())
           : null,
       amountPaid: (json['amount_paid'] as num?)?.toDouble() ?? 0.0,
-      amountDue: (json['amount_due'] as num?)?.toDouble() ?? ((json['total_price'] as num?)?.toDouble() ?? 0.0),
+      amountDue:
+          (json['amount_due'] as num?)?.toDouble() ??
+          ((json['total_price'] as num?)?.toDouble() ?? 0.0),
       // Gene - Nov, 05, 2026: Parsed dual-stage reminder sent timestamps
       reminder24hSent: json['reminder_24h_sent'] != null
           ? DateTime.tryParse(json['reminder_24h_sent'].toString())
@@ -849,7 +890,8 @@ class Booking {
           ? Map<String, dynamic>.from(json['intake_responses'] as Map)
           : const {},
       walkinClientName: json['walkin_client_name'] as String?,
-      currency: bMap?['currency'] as String? ??
+      currency:
+          bMap?['currency'] as String? ??
           (json['currency'] as String?) ??
           'USD',
       // Gene - Dec, 01, 2026: Parse home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection fields
@@ -980,7 +1022,8 @@ class Booking {
   // Gene - Nov, 22, 2026: Updated toJson supporting nullable walk-in client_id, walkin_client_name, intake_responses, and currency
   Map<String, dynamic> toJson() {
     final normalizedClientId = isValidUuid(clientId) ? clientId : null;
-    final resolvedWalkinName = walkinClientName ??
+    final resolvedWalkinName =
+        walkinClientName ??
         (normalizedClientId == null && clientName?.isNotEmpty == true
             ? clientName
             : null);
@@ -993,24 +1036,29 @@ class Booking {
       'service_id': serviceId,
       'staff_id': staffId,
       'booking_model': bookingModel,
-      'start_time': startTime?.toIso8601String(),
-      'end_time': endTime?.toIso8601String(),
-      'date_from': dateFrom != null ? DateFormat('yyyy-MM-dd').format(dateFrom!) : null,
-      'date_to': dateTo != null ? DateFormat('yyyy-MM-dd').format(dateTo!) : null,
+      // Gene - December, 2, 2026: Serialize all TIMESTAMPTZ fields in UTC so PostgreSQL never shifts non-UTC local appointments by timezone offset
+      'start_time': startTime?.toUtc().toIso8601String(),
+      'end_time': endTime?.toUtc().toIso8601String(),
+      'date_from': dateFrom != null
+          ? DateFormat('yyyy-MM-dd').format(dateFrom!)
+          : null,
+      'date_to': dateTo != null
+          ? DateFormat('yyyy-MM-dd').format(dateTo!)
+          : null,
       'status': status,
       'total_price': totalPrice,
       'client_notes': clientNotes,
       'admin_notes': adminNotes,
       'cancellation_reason': cancellationReason,
-      'created_at': createdAt.toIso8601String(),
+      'created_at': createdAt.toUtc().toIso8601String(),
       'payment_status': paymentStatus,
-      'hold_expires_at': holdExpiresAt?.toIso8601String(),
+      'hold_expires_at': holdExpiresAt?.toUtc().toIso8601String(),
       'amount_paid': amountPaid,
       'amount_due': amountDue,
-      'reminder_24h_sent': reminder24hSent?.toIso8601String(),
-      'reminder_2h_sent': reminder2hSent?.toIso8601String(),
-      'checked_in_at': checkedInAt?.toIso8601String(),
-      'in_service_at': inServiceAt?.toIso8601String(),
+      'reminder_24h_sent': reminder24hSent?.toUtc().toIso8601String(),
+      'reminder_2h_sent': reminder2hSent?.toUtc().toIso8601String(),
+      'checked_in_at': checkedInAt?.toUtc().toIso8601String(),
+      'in_service_at': inServiceAt?.toUtc().toIso8601String(),
       'qr_token': qrToken,
       'payment_method': paymentMethod,
       'payment_reference': paymentReference,
@@ -1022,9 +1070,9 @@ class Booking {
       'service_address': serviceAddress,
       'travel_fee': travelFee,
       'arrival_pin': arrivalPin,
-      'en_route_at': enRouteAt?.toIso8601String(),
-      'arrived_at': arrivedAt?.toIso8601String(),
-      'checked_out_at': checkedOutAt?.toIso8601String(),
+      'en_route_at': enRouteAt?.toUtc().toIso8601String(),
+      'arrived_at': arrivedAt?.toUtc().toIso8601String(),
+      'checked_out_at': checkedOutAt?.toUtc().toIso8601String(),
       'safety_status': safetyStatus,
       'inspection_photos': inspectionPhotos,
     };

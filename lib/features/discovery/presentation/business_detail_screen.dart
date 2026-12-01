@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 // Gene - Nov 07, 2026: Added intl import for formatting review timestamps on storefront
 import 'package:intl/intl.dart';
+
 import '../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly business detail load error display
 import '../../../core/utils/app_error_formatter.dart';
@@ -31,10 +32,13 @@ class BusinessDetailScreen extends ConsumerWidget {
     final reviewsAsync = ref.watch(businessReviewsProvider(businessId));
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return businessAsync.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       /*
       // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in BusinessDetailScreen
       error: (e, _) => Scaffold(body: Center(child: Text('Error loading business: $e'))),
@@ -68,7 +72,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     const Text(
                       'Business not found',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     NeumorphicButton(
@@ -120,7 +127,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                         child: NeumorphicContainer(
                           isCircle: true,
                           semanticLabel: 'Back',
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
                           onTap: () {
                             if (context.canPop()) {
                               context.pop();
@@ -175,7 +185,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: accent.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(10),
@@ -193,7 +206,11 @@ class BusinessDetailScreen extends ConsumerWidget {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.star, color: Colors.amber, size: 16),
+                                  const Icon(
+                                    Icons.star,
+                                    color: Colors.amber,
+                                    size: 16,
+                                  ),
                                   const SizedBox(width: 4),
                                   /*
                                   Text(
@@ -214,7 +231,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       style: TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 13,
-                                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextPrimary
+                                            : NeumorphicColors.lightTextPrimary,
                                       ),
                                     ),
                                   ),
@@ -229,21 +248,29 @@ class BusinessDetailScreen extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                           if (business.address != null) ...[
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Icon(Icons.location_on, size: 16, color: accent),
+                                Icon(
+                                  Icons.location_on,
+                                  size: 16,
+                                  color: accent,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     '${business.address!}, ${business.city ?? ''}',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                      color: isDark
+                                          ? NeumorphicColors.darkTextSecondary
+                                          : NeumorphicColors.lightTextSecondary,
                                     ),
                                   ),
                                 ),
@@ -271,7 +298,8 @@ class BusinessDetailScreen extends ConsumerWidget {
                               isInset: true,
                               padding: const EdgeInsets.all(16),
                               border: Border.all(
-                                color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.35),
+                                color: NeumorphicColors.successFor(isDark)
+                                    .withValues(alpha: 0.35),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,7 +309,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       Icon(
                                         Icons.verified_user_outlined,
                                         size: 18,
-                                        color: NeumorphicColors.successFor(isDark),
+                                        color: NeumorphicColors.successFor(
+                                          isDark,
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -291,8 +321,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.w800,
                                             color: isDark
-                                                ? NeumorphicColors.darkTextPrimary
-                                                : NeumorphicColors.lightTextPrimary,
+                                                ? NeumorphicColors
+                                                      .darkTextPrimary
+                                                : NeumorphicColors
+                                                      .lightTextPrimary,
                                           ),
                                         ),
                                       ),
@@ -306,7 +338,8 @@ class BusinessDetailScreen extends ConsumerWidget {
                                         fontSize: 12.5,
                                         color: isDark
                                             ? NeumorphicColors.darkTextSecondary
-                                            : NeumorphicColors.lightTextSecondary,
+                                            : NeumorphicColors
+                                                  .lightTextSecondary,
                                       ),
                                     ),
                                   const SizedBox(height: 8),
@@ -317,8 +350,11 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       _buildHomeSafetyPill(
                                         context,
                                         icon: Icons.badge_outlined,
-                                        label: '${staff.where((s) => s.isVerified).length}/${staff.length} KYC Verified',
-                                        color: NeumorphicColors.successFor(isDark),
+                                        label:
+                                            '${staff.where((s) => s.isVerified).length}/${staff.length} KYC Verified',
+                                        color: NeumorphicColors.successFor(
+                                          isDark,
+                                        ),
                                       ),
                                       _buildHomeSafetyPill(
                                         context,
@@ -361,7 +397,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -385,13 +423,17 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       padding: const EdgeInsets.all(12),
                                       // Gene - Nov, 7, 2026: Make specialist card tappable to pre-select practitioner and start booking wizard
                                       onTap: () {
-                                        final wizardNotifier = ref.read(bookingWizardProvider(business).notifier);
+                                        final wizardNotifier = ref.read(
+                                          bookingWizardProvider(business)
+                                              .notifier,
+                                        );
                                         wizardNotifier.reset();
                                         wizardNotifier.selectStaff(st);
                                         context.push('/book/${business.id}');
                                       },
                                       child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           /*
                                           CircleAvatar(
@@ -402,20 +444,37 @@ class BusinessDetailScreen extends ConsumerWidget {
                                           // Gene - Nov, 22, 2026: Show crisp monogram avatar when staff member has no custom avatarUrl instead of hardcoded doctor photo
                                           CircleAvatar(
                                             radius: 24,
-                                            backgroundColor: accent.withValues(alpha: 0.16),
-                                            backgroundImage: (st.avatarUrl != null && st.avatarUrl!.trim().isNotEmpty)
+                                            backgroundColor: accent.withValues(
+                                              alpha: 0.16,
+                                            ),
+                                            backgroundImage:
+                                                (st.avatarUrl != null &&
+                                                    st.avatarUrl!
+                                                        .trim()
+                                                        .isNotEmpty)
                                                 ? NetworkImage(st.avatarUrl!)
                                                 : null,
-                                            onBackgroundImageError: (st.avatarUrl != null && st.avatarUrl!.trim().isNotEmpty)
+                                            onBackgroundImageError:
+                                                (st.avatarUrl != null &&
+                                                    st.avatarUrl!
+                                                        .trim()
+                                                        .isNotEmpty)
                                                 ? (_, _) {}
                                                 : null,
-                                            child: (st.avatarUrl == null || st.avatarUrl!.trim().isEmpty)
+                                            child:
+                                                (st.avatarUrl == null ||
+                                                    st.avatarUrl!
+                                                        .trim()
+                                                        .isEmpty)
                                                 ? Text(
                                                     st.name.trim().isNotEmpty
-                                                        ? st.name.trim()[0].toUpperCase()
+                                                        ? st.name
+                                                              .trim()[0]
+                                                              .toUpperCase()
                                                         : '?',
                                                     style: TextStyle(
-                                                      fontWeight: FontWeight.w800,
+                                                      fontWeight:
+                                                          FontWeight.w800,
                                                       color: accent,
                                                     ),
                                                   )
@@ -424,7 +483,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                                           const SizedBox(height: 8),
                                           Text(
                                             st.name,
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             textAlign: TextAlign.center,
@@ -437,7 +499,11 @@ class BusinessDetailScreen extends ConsumerWidget {
                                               // Gene - Nov, 14, 2026: Upgraded specialist subtitle to WCAG AA secondary text token
                                               style: TextStyle(
                                                 fontSize: 10,
-                                                color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                                color: isDark
+                                                    ? NeumorphicColors
+                                                          .darkTextSecondary
+                                                    : NeumorphicColors
+                                                          .lightTextSecondary,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -445,13 +511,22 @@ class BusinessDetailScreen extends ConsumerWidget {
                                             ),
                                           ],
                                           // Gene - Dec, 01, 2026: Show verified shield + top badge on home-service staff cards
-                                          if (business.supportsHomeService && st.isVerified) ...[
+                                          if (business.supportsHomeService &&
+                                              st.isVerified) ...[
                                             const SizedBox(height: 6),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
                                               decoration: BoxDecoration(
-                                                color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(8),
+                                                color:
+                                                    NeumorphicColors.successFor(
+                                                      isDark,
+                                                    ).withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
@@ -459,20 +534,32 @@ class BusinessDetailScreen extends ConsumerWidget {
                                                   Icon(
                                                     Icons.verified_user_rounded,
                                                     size: 11,
-                                                    color: NeumorphicColors.successFor(isDark),
+                                                    color:
+                                                        NeumorphicColors.successFor(
+                                                          isDark,
+                                                        ),
                                                   ),
                                                   const SizedBox(width: 3),
                                                   Flexible(
                                                     child: Text(
-                                                      st.verifiedBadges.isNotEmpty
-                                                          ? st.verifiedBadges.first
+                                                      st
+                                                              .verifiedBadges
+                                                              .isNotEmpty
+                                                          ? st
+                                                                .verifiedBadges
+                                                                .first
                                                           : 'Verified',
                                                       maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
                                                       style: TextStyle(
                                                         fontSize: 9.5,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: NeumorphicColors.successFor(isDark),
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            NeumorphicColors.successFor(
+                                                              isDark,
+                                                            ),
                                                       ),
                                                     ),
                                                   ),
@@ -508,7 +595,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -579,7 +668,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                                 borderRadius: 16.0,
                                 padding: const EdgeInsets.all(16),
                                 onTap: () {
-                                  final wizardNotifier = ref.read(bookingWizardProvider(business).notifier);
+                                  final wizardNotifier = ref.read(
+                                    bookingWizardProvider(business).notifier,
+                                  );
                                   // Gene - Nov, 7, 2026: Reset any previous completed booking state before pre-selecting service and advancing to Step 1
                                   wizardNotifier.reset();
                                   wizardNotifier.selectService(srv);
@@ -590,11 +681,15 @@ class BusinessDetailScreen extends ConsumerWidget {
                                   children: [
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             srv.name,
-                                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                           if (srv.description != null) ...[
                                             const SizedBox(height: 4),
@@ -603,8 +698,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 color: isDark
-                                                    ? NeumorphicColors.darkTextSecondary
-                                                    : NeumorphicColors.lightTextSecondary,
+                                                    ? NeumorphicColors
+                                                          .darkTextSecondary
+                                                    : NeumorphicColors
+                                                          .lightTextSecondary,
                                               ),
                                             ),
                                           ],
@@ -621,7 +718,11 @@ class BusinessDetailScreen extends ConsumerWidget {
                                             srv.formattedDuration,
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
+                                              color: isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextMuted
+                                                  : NeumorphicColors
+                                                        .lightTextMuted,
                                             ),
                                           ),
                                         ],
@@ -629,22 +730,38 @@ class BusinessDetailScreen extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 12),
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
                                       children: [
                                         Text(
                                           srv.formattedPrice,
-                                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: accent),
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                            color: accent,
+                                          ),
                                         ),
                                         const SizedBox(height: 4),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: accent.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color: accent.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: Text(
                                             'Book →',
-                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: accent),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: accent,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -656,13 +773,20 @@ class BusinessDetailScreen extends ConsumerWidget {
                           }),
 
                           // Gene - Nov 07, 2026: Storefront Clinic Operating Hours Card with Open/Closed Today indicator
-                          if (business.workingHours != null && business.workingHours!.isNotEmpty) ...[
+                          if (business.workingHours != null &&
+                              business.workingHours!.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Builder(
                               builder: (context) {
-                                final todayName = DateFormat('EEEE').format(DateTime.now()).toLowerCase();
-                                final todayCfg = business.workingHours![todayName] as Map<String, dynamic>?;
-                                final isOpenToday = todayCfg != null && todayCfg['is_open'] == true;
+                                final todayName = DateFormat('EEEE')
+                                    .format(DateTime.now())
+                                    .toLowerCase();
+                                final todayCfg =
+                                    business.workingHours![todayName]
+                                        as Map<String, dynamic>?;
+                                final isOpenToday =
+                                    todayCfg != null &&
+                                    todayCfg['is_open'] == true;
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -701,7 +825,8 @@ class BusinessDetailScreen extends ConsumerWidget {
                                     // Gene - Nov, 14, 2026: Wrapped Operating Hours header and applied theme-aware WCAG AA success/error pairs
                                     Wrap(
                                       alignment: WrapAlignment.spaceBetween,
-                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
                                       spacing: 8,
                                       runSpacing: 6,
                                       children: [
@@ -710,26 +835,46 @@ class BusinessDetailScreen extends ConsumerWidget {
                                           style: TextStyle(
                                             fontSize: 17,
                                             fontWeight: FontWeight.w700,
-                                            color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                            color: isDark
+                                                ? NeumorphicColors
+                                                      .darkTextPrimary
+                                                : NeumorphicColors
+                                                      .lightTextPrimary,
                                           ),
                                         ),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: (isOpenToday
-                                                    ? NeumorphicColors.successFor(isDark)
-                                                    : NeumorphicColors.errorFor(isDark))
-                                                .withValues(alpha: 0.10),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color:
+                                                (isOpenToday
+                                                        ? NeumorphicColors.successFor(
+                                                            isDark,
+                                                          )
+                                                        : NeumorphicColors.errorFor(
+                                                            isDark,
+                                                          ))
+                                                    .withValues(alpha: 0.10),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: Text(
-                                            isOpenToday ? 'Open Today' : 'Closed Today',
+                                            isOpenToday
+                                                ? 'Open Today'
+                                                : 'Closed Today',
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
                                               color: isOpenToday
-                                                  ? NeumorphicColors.successFor(isDark)
-                                                  : NeumorphicColors.errorFor(isDark),
+                                                  ? NeumorphicColors.successFor(
+                                                      isDark,
+                                                    )
+                                                  : NeumorphicColors.errorFor(
+                                                      isDark,
+                                                    ),
                                             ),
                                           ),
                                         ),
@@ -740,81 +885,102 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       borderRadius: 16.0,
                                       padding: const EdgeInsets.all(14),
                                       child: Column(
-                                        children: const [
-                                          'monday',
-                                          'tuesday',
-                                          'wednesday',
-                                          'thursday',
-                                          'friday',
-                                          'saturday',
-                                          'sunday',
-                                        ].map((day) {
-                                          final cfg = business.workingHours![day] as Map<String, dynamic>?;
-                                          final isOpen = cfg != null && cfg['is_open'] == true;
-                                          final isToday = day == todayName;
-                                          final dayLabel = day[0].toUpperCase() + day.substring(1);
-                                          return Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 3),
-                                            // Gene - Nov, 14, 2026: Replaced fixed Row with full-width Wrap and WCAG AA primary text color to prevent 320px @ 1.5x working-hours overflow
-                                            // child: Row(
-                                            //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            //   children: [
-                                            //     Text(
-                                            //       dayLabel,
-                                            //       style: TextStyle(
-                                            //         fontSize: 12,
-                                            //         fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                                            //         color: isToday
-                                            //             ? accent
-                                            //             : (isDark ? Colors.white70 : Colors.black87),
-                                            //       ),
-                                            //     ),
-                                            //     Text(...),
-                                            //   ],
-                                            // ),
-                                            child: SizedBox(
-                                              width: double.infinity,
-                                              child: Wrap(
-                                                alignment: WrapAlignment.spaceBetween,
-                                                crossAxisAlignment: WrapCrossAlignment.center,
-                                                spacing: 8,
-                                                runSpacing: 2,
-                                                children: [
-                                                  Text(
-                                                    dayLabel,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                                                      color: isToday
-                                                          ? accent
-                                                          : (isDark
-                                                              ? NeumorphicColors.darkTextPrimary
-                                                              : NeumorphicColors.lightTextPrimary),
+                                        children:
+                                            const [
+                                              'monday',
+                                              'tuesday',
+                                              'wednesday',
+                                              'thursday',
+                                              'friday',
+                                              'saturday',
+                                              'sunday',
+                                            ].map((day) {
+                                              final cfg =
+                                                  business.workingHours![day]
+                                                      as Map<String, dynamic>?;
+                                              final isOpen =
+                                                  cfg != null &&
+                                                  cfg['is_open'] == true;
+                                              final isToday = day == todayName;
+                                              final dayLabel =
+                                                  day[0].toUpperCase() +
+                                                  day.substring(1);
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 3,
                                                     ),
-                                                  ),
-                                                  Text(
-                                                    isOpen
-                                                        ? '${cfg['open'] ?? '09:00'} – ${cfg['close'] ?? '17:00'}'
-                                                        : 'Closed',
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
-                                                      color: isOpen
-                                                          ? (isToday
+                                                // Gene - Nov, 14, 2026: Replaced fixed Row with full-width Wrap and WCAG AA primary text color to prevent 320px @ 1.5x working-hours overflow
+                                                // child: Row(
+                                                //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                //   children: [
+                                                //     Text(
+                                                //       dayLabel,
+                                                //       style: TextStyle(
+                                                //         fontSize: 12,
+                                                //         fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                                                //         color: isToday
+                                                //             ? accent
+                                                //             : (isDark ? Colors.white70 : Colors.black87),
+                                                //       ),
+                                                //     ),
+                                                //     Text(...),
+                                                //   ],
+                                                // ),
+                                                child: SizedBox(
+                                                  width: double.infinity,
+                                                  child: Wrap(
+                                                    alignment: WrapAlignment
+                                                        .spaceBetween,
+                                                    crossAxisAlignment:
+                                                        WrapCrossAlignment
+                                                            .center,
+                                                    spacing: 8,
+                                                    runSpacing: 2,
+                                                    children: [
+                                                      Text(
+                                                        dayLabel,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: isToday
+                                                              ? FontWeight.w800
+                                                              : FontWeight.w500,
+                                                          color: isToday
                                                               ? accent
                                                               : (isDark
-                                                                  ? NeumorphicColors.darkTextPrimary
-                                                                  : NeumorphicColors.lightTextPrimary))
-                                                          : (isDark
-                                                              ? NeumorphicColors.darkTextMuted
-                                                              : NeumorphicColors.lightTextMuted),
-                                                    ),
+                                                                    ? NeumorphicColors
+                                                                          .darkTextPrimary
+                                                                    : NeumorphicColors
+                                                                          .lightTextPrimary),
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        isOpen
+                                                            ? '${cfg['open'] ?? '09:00'} – ${cfg['close'] ?? '17:00'}'
+                                                            : 'Closed',
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: isToday
+                                                              ? FontWeight.w800
+                                                              : FontWeight.w500,
+                                                          color: isOpen
+                                                              ? (isToday
+                                                                    ? accent
+                                                                    : (isDark
+                                                                          ? NeumorphicColors.darkTextPrimary
+                                                                          : NeumorphicColors.lightTextPrimary))
+                                                              : (isDark
+                                                                    ? NeumorphicColors
+                                                                          .darkTextMuted
+                                                                    : NeumorphicColors
+                                                                          .lightTextMuted),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ],
-                                              ),
-                                            ),
-                                          );
-                                        }).toList(),
+                                                ),
+                                              );
+                                            }).toList(),
                                       ),
                                     ),
                                   ],
@@ -861,7 +1027,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextPrimary
+                                        : NeumorphicColors.lightTextPrimary,
                                   ),
                                 ),
                                 Text(
@@ -882,24 +1050,33 @@ class BusinessDetailScreen extends ConsumerWidget {
                             // Gene - Nov, 14, 2026: Stack review score & histogram vertically below 260dp*scale and upgrade ratings count contrast
                             child: LayoutBuilder(
                               builder: (context, constraints) {
-                                final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                                final stackSummary = constraints.maxWidth < 260 * textScale;
+                                final textScale = MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(1.0);
+                                final stackSummary =
+                                    constraints.maxWidth < 260 * textScale;
                                 final scoreColumn = Column(
-                                  crossAxisAlignment: stackSummary ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                                  crossAxisAlignment: stackSummary
+                                      ? CrossAxisAlignment.start
+                                      : CrossAxisAlignment.center,
                                   children: [
                                     Text(
                                       business.ratingAvg.toStringAsFixed(1),
                                       style: TextStyle(
                                         fontSize: 32,
                                         fontWeight: FontWeight.w900,
-                                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextPrimary
+                                            : NeumorphicColors.lightTextPrimary,
                                       ),
                                     ),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: List.generate(5, (i) {
                                         return Icon(
-                                          i < business.ratingAvg.round() ? Icons.star_rounded : Icons.star_outline_rounded,
+                                          i < business.ratingAvg.round()
+                                              ? Icons.star_rounded
+                                              : Icons.star_outline_rounded,
                                           color: Colors.amber,
                                           size: 15,
                                         );
@@ -911,19 +1088,28 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       // style: TextStyle(fontSize: 11, color: isDark ? Colors.white54 : Colors.black54),
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextSecondary
+                                            : NeumorphicColors
+                                                  .lightTextSecondary,
                                       ),
                                     ),
                                   ],
                                 );
                                 final barsColumn = Column(
                                   children: [5, 4, 3, 2, 1].map((star) {
-                                    final count = reviews.where((r) => r.rating == star).length;
+                                    final count = reviews
+                                        .where((r) => r.rating == star)
+                                        .length;
                                     final ratio = reviews.isEmpty
-                                        ? (star == 5 ? 0.8 : (star == 4 ? 0.2 : 0.0))
+                                        ? (star == 5
+                                              ? 0.8
+                                              : (star == 4 ? 0.2 : 0.0))
                                         : count / reviews.length;
                                     return Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 2),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 2,
+                                      ),
                                       child: Row(
                                         children: [
                                           SizedBox(
@@ -933,20 +1119,34 @@ class BusinessDetailScreen extends ConsumerWidget {
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                                color: isDark
+                                                    ? NeumorphicColors
+                                                          .darkTextPrimary
+                                                    : NeumorphicColors
+                                                          .lightTextPrimary,
                                               ),
                                             ),
                                           ),
-                                          const Icon(Icons.star_rounded, size: 12, color: Colors.amber),
+                                          const Icon(
+                                            Icons.star_rounded,
+                                            size: 12,
+                                            color: Colors.amber,
+                                          ),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: ClipRRect(
-                                              borderRadius: BorderRadius.circular(4),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                               child: LinearProgressIndicator(
                                                 value: ratio,
                                                 minHeight: 6,
-                                                backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                                                valueColor: AlwaysStoppedAnimation<Color>(accent),
+                                                backgroundColor: isDark
+                                                    ? Colors.white10
+                                                    : Colors.black12,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(accent),
                                               ),
                                             ),
                                           ),
@@ -958,7 +1158,8 @@ class BusinessDetailScreen extends ConsumerWidget {
 
                                 if (stackSummary) {
                                   return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       scoreColumn,
                                       const SizedBox(height: 12),
@@ -990,14 +1191,18 @@ class BusinessDetailScreen extends ConsumerWidget {
                                   // Gene - Nov, 14, 2026: Upgraded empty reviews notice to WCAG AA secondary text token
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextSecondary
+                                        : NeumorphicColors.lightTextSecondary,
                                   ),
                                 ),
                               ),
                             ),
                           ] else ...[
                             ...reviews.map((rev) {
-                              final authorName = (rev.clientName != null && rev.clientName!.trim().isNotEmpty)
+                              final authorName =
+                                  (rev.clientName != null &&
+                                      rev.clientName!.trim().isNotEmpty)
                                   ? rev.clientName!
                                   : 'Verified Client';
                               return Padding(
@@ -1006,13 +1211,16 @@ class BusinessDetailScreen extends ConsumerWidget {
                                   borderRadius: 16.0,
                                   padding: const EdgeInsets.all(14),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           CircleAvatar(
                                             radius: 15,
-                                            backgroundColor: accent.withValues(alpha: 0.15),
+                                            backgroundColor: accent.withValues(
+                                              alpha: 0.15,
+                                            ),
                                             child: Text(
                                               authorName[0].toUpperCase(),
                                               style: TextStyle(
@@ -1025,11 +1233,15 @@ class BusinessDetailScreen extends ConsumerWidget {
                                           const SizedBox(width: 10),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Text(
                                                   authorName,
-                                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                                 /*
                                                 // Gene - Nov 07, 2026: Low contrast white38/black45 review timestamp
@@ -1043,12 +1255,15 @@ class BusinessDetailScreen extends ConsumerWidget {
                                                 */
                                                 // Gene - Nov, 14, 2026: Upgraded review timestamp contrast to WCAG AA muted token
                                                 Text(
-                                                  DateFormat('MMM d, yyyy').format(rev.createdAt),
+                                                  DateFormat('MMM d, yyyy')
+                                                      .format(rev.createdAt),
                                                   style: TextStyle(
                                                     fontSize: 11,
                                                     color: isDark
-                                                        ? NeumorphicColors.darkTextMuted
-                                                        : NeumorphicColors.lightTextMuted,
+                                                        ? NeumorphicColors
+                                                              .darkTextMuted
+                                                        : NeumorphicColors
+                                                              .lightTextMuted,
                                                   ),
                                                 ),
                                               ],
@@ -1058,7 +1273,10 @@ class BusinessDetailScreen extends ConsumerWidget {
                                             mainAxisSize: MainAxisSize.min,
                                             children: List.generate(5, (i) {
                                               return Icon(
-                                                i < rev.rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                                                i < rev.rating
+                                                    ? Icons.star_rounded
+                                                    : Icons
+                                                          .star_outline_rounded,
                                                 size: 14,
                                                 color: Colors.amber,
                                               );
@@ -1066,14 +1284,17 @@ class BusinessDetailScreen extends ConsumerWidget {
                                           ),
                                         ],
                                       ),
-                                      if (rev.comment != null && rev.comment!.trim().isNotEmpty) ...[
+                                      if (rev.comment != null &&
+                                          rev.comment!.trim().isNotEmpty) ...[
                                         const SizedBox(height: 8),
                                         Text(
                                           rev.comment!,
                                           style: TextStyle(
                                             fontSize: 13,
                                             height: 1.4,
-                                            color: isDark ? Colors.white70 : Colors.black87,
+                                            color: isDark
+                                                ? Colors.white70
+                                                : Colors.black87,
                                           ),
                                         ),
                                       ],
@@ -1103,8 +1324,16 @@ class BusinessDetailScreen extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   decoration: BoxDecoration(
-                    color: (isDark ? NeumorphicColors.darkCanvas : NeumorphicColors.lightCanvas).withValues(alpha: 0.95),
-                    border: Border(top: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
+                    color:
+                        (isDark
+                                ? NeumorphicColors.darkCanvas
+                                : NeumorphicColors.lightCanvas)
+                            .withValues(alpha: 0.95),
+                    border: Border(
+                      top: BorderSide(
+                        color: isDark ? Colors.white10 : Colors.black12,
+                      ),
+                    ),
                   ),
                   child: NeumorphicButton(
                     isPrimary: true,
@@ -1113,18 +1342,22 @@ class BusinessDetailScreen extends ConsumerWidget {
                     */
                     // Gene - Nov, 7, 2026: Reset stale completed booking state before launching wizard from main CTA button
                     onPressed: () {
-                      final wizardState = ref.read(bookingWizardProvider(business));
+                      final wizardState = ref.read(
+                        bookingWizardProvider(business),
+                      );
                       if (wizardState.currentStep == 4) {
-                        ref.read(bookingWizardProvider(business).notifier).reset();
+                        ref
+                            .read(bookingWizardProvider(business).notifier)
+                            .reset();
                       }
                       context.push('/book/${business.id}');
                     },
-                      // Gene - Nov, 14, 2026: Allow bottom CTA text to wrap/ellipsis cleanly without overflowing narrow mobile screens
-                      child: Text(
-                        'Book Appointment (${business.bookingModel.displayName.split('(').first.trim()})',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    // Gene - Nov, 14, 2026: Allow bottom CTA text to wrap/ellipsis cleanly without overflowing narrow mobile screens
+                    child: Text(
+                      'Book Appointment (${business.bookingModel.displayName.split('(').first.trim()})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),

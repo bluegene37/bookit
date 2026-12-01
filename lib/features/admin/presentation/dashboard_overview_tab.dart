@@ -1,9 +1,11 @@
 // Gene - Nov, 03, 2026: Admin Overview Tab with real-time KPI metrics and appointment queue
 // Gene - Nov 06, 2026: Built rich interactive Web Dashboard with Revenue Velocity, Service Donut, Peak Hours Heatmap, and Staff Utilization charts
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
@@ -282,7 +284,8 @@ class DashboardOverviewTab extends ConsumerStatefulWidget {
   const DashboardOverviewTab({super.key, required this.business});
 
   @override
-  ConsumerState<DashboardOverviewTab> createState() => _DashboardOverviewTabState();
+  ConsumerState<DashboardOverviewTab> createState() =>
+      _DashboardOverviewTabState();
 }
 
 class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
@@ -291,50 +294,110 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
   @override
   Widget build(BuildContext context) {
     final bookings = ref.watch(adminBookingsProvider(widget.business.id));
-    final paymentsAsync = ref.watch(businessPaymentsProvider(widget.business.id));
-    final servicesAsync = ref.watch(businessServicesProvider(widget.business.id));
+    final paymentsAsync = ref.watch(
+      businessPaymentsProvider(widget.business.id),
+    );
+    final servicesAsync = ref.watch(
+      businessServicesProvider(widget.business.id),
+    );
     final staffAsync = ref.watch(businessStaffProvider(widget.business.id));
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
-    final pendingBookings = bookings.where((b) => b.status == 'pending').toList();
+    final pendingBookings = bookings
+        .where((b) => b.status == 'pending')
+        .toList();
     /*
     final confirmedBookings = bookings.where((b) => b.status == 'confirmed' || b.status == 'arrived' || b.status == 'in_service').toList();
     */
     // Gene - Nov 07, 2026: Included 'checked_in' and 'in_session' alongside 'confirmed', 'arrived', and 'in_service'
     final confirmedBookings = bookings
-        .where((b) =>
-            b.status == 'confirmed' ||
-            b.status == 'checked_in' ||
-            b.status == 'arrived' ||
-            b.status == 'in_service' ||
-            b.status == 'in_session')
+        .where(
+          (b) =>
+              b.status == 'confirmed' ||
+              b.status == 'checked_in' ||
+              b.status == 'arrived' ||
+              b.status == 'in_service' ||
+              b.status == 'in_session',
+        )
         .toList();
 
-    // Financial Metrics Calculation
-    // final payments = paymentsAsync.value ?? [];
-    // Gene - Nov, 7, 2026: Use valueOrNull instead of value to prevent rethrowing AsyncError during widget build
+    /*
+    // Legacy synthetic demo baseline KPIs (replaced with live real aggregations below)
+    if (grossRevenue <= 0) {
+      grossRevenue = 3850.0;
+    }
+    final totalAppointmentsCount = math.max(bookings.length, 24);
+    final avgTicket = totalAppointmentsCount > 0 ? (grossRevenue / totalAppointmentsCount) : 110.0;
+    const occupancyRate = 78.5;
+    */
+    // Gene - December, 2, 2026: Compute truthful real KPIs (revenue, booking count, period-over-period delta, occupancy, peak hour) without fabricated baselines (#15)
     final payments = paymentsAsync.valueOrNull ?? [];
+    final activeBookings = bookings
+        .where(
+          (b) =>
+              b.status != 'cancelled' &&
+              b.status != 'rejected' &&
+              b.status != 'no_show',
+        )
+        .toList();
+
+    final rangeDays = _timeRange == '7D' ? 7 : (_timeRange == '30D' ? 30 : 90);
+    final now = DateTime.now();
+    final periodStart = now.subtract(Duration(days: rangeDays));
+    final priorStart = periodStart.subtract(Duration(days: rangeDays));
+
+    DateTime bookingDateOf(Booking b) =>
+        b.startTime ?? b.dateFrom ?? b.createdAt;
+
     double grossRevenue = payments
         .where((p) => p.paymentStatus != 'refunded')
         .fold<double>(0.0, (sum, p) => sum + p.grossAmount);
 
     if (grossRevenue <= 0) {
-      grossRevenue = bookings
-          .where((b) => b.status != 'cancelled' && b.status != 'rejected')
-          .fold<double>(0.0, (sum, b) => sum + b.totalPrice);
-    }
-    // Baseline demo revenue if brand new account with 0 bookings
-    if (grossRevenue <= 0) {
-      grossRevenue = 3850.0;
+      grossRevenue = activeBookings.fold<double>(
+        0.0,
+        (sum, b) => sum + b.totalPrice,
+      );
     }
 
-    final totalAppointmentsCount = math.max(bookings.length, 24);
-    final avgTicket = totalAppointmentsCount > 0 ? (grossRevenue / totalAppointmentsCount) : 110.0;
-    const occupancyRate = 78.5; // Estimated 78.5% capacity
+    final currentPeriodRev = activeBookings
+        .where((b) => !bookingDateOf(b).isBefore(periodStart))
+        .fold<double>(0.0, (sum, b) => sum + b.totalPrice);
+    final priorPeriodRev = activeBookings
+        .where(
+          (b) =>
+              !bookingDateOf(b).isBefore(priorStart) &&
+              bookingDateOf(b).isBefore(periodStart),
+        )
+        .fold<double>(0.0, (sum, b) => sum + b.totalPrice);
+
+    final String growthSubtitle;
+    if (priorPeriodRev > 0) {
+      final deltaPct =
+          ((currentPeriodRev - priorPeriodRev) / priorPeriodRev) * 100.0;
+      final sign = deltaPct >= 0 ? '+' : '';
+      growthSubtitle =
+          '$sign${deltaPct.toStringAsFixed(1)}% vs prior $_timeRange';
+    } else if (currentPeriodRev > 0) {
+      growthSubtitle = 'Active in $_timeRange (vs prior $_timeRange)';
+    } else {
+      growthSubtitle = '0.0% vs prior $_timeRange';
+    }
+
+    final totalAppointmentsCount = activeBookings.length;
+    final avgTicket = totalAppointmentsCount > 0
+        ? (grossRevenue / totalAppointmentsCount)
+        : 0.0;
 
     // final servicesList = servicesAsync.value ?? <ServiceItem>[];
     // final staffList = staffAsync.value ?? <BusinessStaff>[];
@@ -347,12 +410,38 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
     final bookingLabel = widget.business.bookingLabel;
     final resourceLabel = widget.business.resourceLabel;
 
-    // Compute Chart Datasets
-    final trendData = _buildTrendData(bookings, grossRevenue);
-    final serviceDonutData = _buildServiceDonutData(servicesList, bookings, grossRevenue, accent);
-    final hourlyData = _buildHourlyData(bookings);
-    // final staffUtilizationData = _buildStaffUtilization(staffList, bookings, grossRevenue);
-    final staffUtilizationData = _buildStaffUtilization(staffList, bookings, grossRevenue, resourceLabel: resourceLabel);
+    // Gene - December, 2, 2026: Compute real chart datasets & derive occupancy + peak hour from actual bookings (#15)
+    final staffCapacityPerDay = math.max(staffList.length, 1) * 8;
+    final totalCapacitySlots = staffCapacityPerDay * rangeDays;
+    final periodBookingCount = activeBookings
+        .where((b) => !bookingDateOf(b).isBefore(periodStart))
+        .length;
+    final occupancyRate = totalCapacitySlots > 0
+        ? ((periodBookingCount / totalCapacitySlots) * 100.0).clamp(0.0, 100.0)
+        : 0.0;
+
+    final trendData = _buildTrendData(activeBookings);
+    final serviceDonutData = _buildServiceDonutData(
+      servicesList,
+      activeBookings,
+      accent,
+    );
+    final hourlyData = _buildHourlyData(activeBookings);
+    final peakHourEntry = hourlyData
+        .where((h) => h.count > 0)
+        .fold<HourlyLoadItem?>(
+          null,
+          (best, item) =>
+              (best == null || item.count > best.count) ? item : best,
+        );
+    final peakRushSubtitle = peakHourEntry != null
+        ? 'Peak rush: ${peakHourEntry.hourLabel}'
+        : 'No rush hour yet';
+    final staffUtilizationData = _buildStaffUtilization(
+      staffList,
+      activeBookings,
+      resourceLabel: resourceLabel,
+    );
 
     // Gene - Nov, 14, 2026: Adjust outer padding for compact mobile viewports (<360px)
     final viewportWidth = MediaQuery.sizeOf(context).width;
@@ -383,7 +472,10 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                     runSpacing: 4,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
@@ -409,7 +501,9 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
               final timeSelector = Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : Colors.black.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -451,12 +545,17 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth > 700;
-              final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
-              final useSingleColumn = !isWide && constraints.maxWidth < 310 && textScale >= 1.3;
+              final textScale = MediaQuery.textScalerOf(context)
+                  .scale(1.0)
+                  .clamp(1.0, 2.0);
+              final useSingleColumn =
+                  !isWide && constraints.maxWidth < 310 && textScale >= 1.3;
               final crossAxisCount = isWide ? 4 : (useSingleColumn ? 1 : 2);
               final childAspectRatio = isWide
                   ? (1.4 / textScale)
-                  : (useSingleColumn ? (2.3 / textScale) : (1.10 / math.pow(textScale, 1.15)));
+                  : (useSingleColumn
+                        ? (2.3 / textScale)
+                        : (1.10 / math.pow(textScale, 1.15)));
               return GridView.count(
                 crossAxisCount: crossAxisCount,
                 crossAxisSpacing: isWide ? 16 : 12,
@@ -469,10 +568,13 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                     label: 'Gross Revenue',
                     // value: '\$${NumberFormat('#,##0').format(grossRevenue)}',
                     // Gene - Nov, 22, 2026: Format KPI currency dynamically from Business currency
-                    value: '${PlatformConfig.symbolFor(currencyCode)}${NumberFormat('#,##0').format(grossRevenue)}',
+                    value:
+                        '${PlatformConfig.symbolFor(currencyCode)}${NumberFormat('#,##0').format(grossRevenue)}',
                     icon: Icons.attach_money_rounded,
                     accentColor: accent,
-                    subtitle: '+14.2% vs prior $_timeRange',
+                    // subtitle: '+14.2% vs prior $_timeRange',
+                    // Gene - December, 2, 2026: Use computed period-over-period growth subtitle (#15)
+                    subtitle: growthSubtitle,
                   ),
                   KpiMetricCard(
                     // label: 'Total Appointments',
@@ -480,7 +582,9 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                     label: 'Total ${bookingLabel}s',
                     value: '$totalAppointmentsCount',
                     icon: Icons.calendar_today_rounded,
-                    accentColor: isDark ? NeumorphicColors.cyanLight : NeumorphicColors.cyanAccent,
+                    accentColor: isDark
+                        ? NeumorphicColors.cyanLight
+                        : NeumorphicColors.cyanAccent,
                     subtitle: '${confirmedBookings.length} upcoming scheduled',
                   ),
                   KpiMetricCard(
@@ -490,16 +594,23 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                     value: '${occupancyRate.toStringAsFixed(1)}%',
                     icon: Icons.speed_rounded,
                     accentColor: NeumorphicColors.warningFor(isDark),
-                    subtitle: 'Peak rush: 2:00 PM',
+                    // subtitle: 'Peak rush: 2:00 PM',
+                    // Gene - December, 2, 2026: Derive peak rush hour dynamically from real hourly load (#15)
+                    subtitle: peakRushSubtitle,
                   ),
                   KpiMetricCard(
                     label: 'Average Ticket Value',
                     // value: '\$${avgTicket.toStringAsFixed(0)}',
                     // Gene - Nov, 22, 2026: Format average ticket value with Business currency
-                    value: PlatformConfig.formatCurrency(avgTicket, currencyCode: currencyCode, decimals: 0),
+                    value: PlatformConfig.formatCurrency(
+                      avgTicket,
+                      currencyCode: currencyCode,
+                      decimals: 0,
+                    ),
                     icon: Icons.receipt_long_rounded,
                     accentColor: NeumorphicColors.warningFor(isDark),
-                    subtitle: '${widget.business.ratingAvg.toStringAsFixed(1)} ★ (${widget.business.ratingCount} reviews)',
+                    subtitle:
+                        '${widget.business.ratingAvg.toStringAsFixed(1)} ★ (${widget.business.ratingCount} reviews)',
                   ),
                 ],
               );
@@ -524,7 +635,8 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                           child: RevenueTrendChart(
                             dataPoints: trendData,
                             timeRangeLabel: _timeRange,
-                            onTimeRangeChanged: (r) => setState(() => _timeRange = r),
+                            onTimeRangeChanged: (r) =>
+                                setState(() => _timeRange = r),
                           ),
                         ),
                         const SizedBox(width: 20),
@@ -545,9 +657,7 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                       children: [
                         Expanded(
                           flex: 1,
-                          child: PeakHoursBarChart(
-                            hourlyData: hourlyData,
-                          ),
+                          child: PeakHoursBarChart(hourlyData: hourlyData),
                         ),
                         const SizedBox(width: 20),
                         Expanded(
@@ -576,13 +686,9 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                     title: 'Service Revenue Share',
                   ),
                   const SizedBox(height: 16),
-                  PeakHoursBarChart(
-                    hourlyData: hourlyData,
-                  ),
+                  PeakHoursBarChart(hourlyData: hourlyData),
                   const SizedBox(height: 16),
-                  StaffUtilizationChart(
-                    staffList: staffUtilizationData,
-                  ),
+                  StaffUtilizationChart(staffList: staffUtilizationData),
                 ],
               );
             },
@@ -616,7 +722,10 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                               // b.clientName ?? 'Patient / Guest',
                               // Gene - Nov, 22, 2026: Dynamic client terminology from Business ui_config
                               b.clientName ?? clientLabel,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -624,13 +733,20 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                               '${b.serviceName ?? widget.business.serviceLabel} • ${b.formattedSchedule}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.black87),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
                             ),
                             if (b.clientNotes != null) ...[
                               const SizedBox(height: 4),
                               Text(
                                 'Note: "${b.clientNotes}"',
-                                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: accent),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: accent,
+                                ),
                               ),
                             ],
                           ],
@@ -642,10 +758,15 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.cancel_outlined, color: NeumorphicColors.errorFor(isDark)),
+                            icon: Icon(
+                              Icons.cancel_outlined,
+                              color: NeumorphicColors.errorFor(isDark),
+                            ),
                             tooltip: 'Reject',
                             onPressed: () {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'rejected');
+                              ref
+                                  .read(bookingsProvider.notifier)
+                                  .updateBookingStatus(b.id, 'rejected');
                             },
                           ),
                           const SizedBox(width: 6),
@@ -654,9 +775,14 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                             isPrimary: true,
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             onPressed: () {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'confirmed');
+                              ref
+                                  .read(bookingsProvider.notifier)
+                                  .updateBookingStatus(b.id, 'confirmed');
                             },
-                            child: const Text('Confirm', style: TextStyle(fontSize: 13)),
+                            child: const Text(
+                              'Confirm',
+                              style: TextStyle(fontSize: 13),
+                            ),
                           ),
                         ],
                       ),
@@ -685,7 +811,11 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                 // Gene - Nov, 14, 2026: Upgrade empty state text to WCAG AA muted token
                 child: Text(
                   'No active upcoming appointments scheduled.',
-                  style: TextStyle(color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted),
+                  style: TextStyle(
+                    color: isDark
+                        ? NeumorphicColors.darkTextMuted
+                        : NeumorphicColors.lightTextMuted,
+                  ),
                 ),
               ),
             ),
@@ -755,8 +885,10 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                   // Gene - Nov, 14, 2026: Stack appointment card footer on narrow scaled widths and add accessible tooltip to PopupMenuButton
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                      final stackFooter = constraints.maxWidth < 320 * textScale;
+                      final textScale = MediaQuery.textScalerOf(context)
+                          .scale(1.0);
+                      final stackFooter =
+                          constraints.maxWidth < 320 * textScale;
                       final infoColumn = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -764,60 +896,84 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 8,
                             runSpacing: 4,
-                              children: [
-                                Text(
-                                  // b.clientName ?? 'Patient',
-                                  // Gene - Nov, 22, 2026: Dynamic client terminology from Business ui_config
-                                  b.clientName ?? clientLabel,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                            children: [
+                              Text(
+                                // b.clientName ?? 'Patient',
+                                // Gene - Nov, 22, 2026: Dynamic client terminology from Business ui_config
+                                b.clientName ?? clientLabel,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                StatusBadge(status: b.status),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              // '${b.serviceName ?? 'Service'} • ${b.formattedSchedule}',
-                              '${b.serviceName ?? widget.business.serviceLabel} • ${b.formattedSchedule}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
                               ),
-                            ),
-                            if (b.staffName != null) ...[
-                              const SizedBox(height: 2),
-                              Text('With: ${b.staffName}', style: TextStyle(fontSize: 12, color: accent)),
+                              StatusBadge(status: b.status),
                             ],
-                          ],
-                        );
-                        final priceText = Text(
-                          // '\$${b.totalPrice.toStringAsFixed(2)}',
-                          // PlatformConfig.formatCurrency(b.totalPrice, currencyCode: b.currency ?? currencyCode),
-                          // Gene - Nov, 22, 2026: Format booking total dynamically with non-null currency fallback
-                          PlatformConfig.formatCurrency(
-                            b.totalPrice,
-                            currencyCode: b.currency.isNotEmpty ? b.currency : currencyCode,
                           ),
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: accent),
-                        );
-                        final optionsMenu = PopupMenuButton<String>(
-                          tooltip: 'Appointment options',
-                          icon: const Icon(Icons.more_vert, size: 20),
-                          onSelected: (val) {
-                            if (val == 'complete') {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'completed');
-                            } else if (val == 'cancel') {
-                              ref.read(bookingsProvider.notifier).updateBookingStatus(b.id, 'cancelled');
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(value: 'complete', child: Text('Mark as Completed')),
-                            // const PopupMenuItem(value: 'cancel', child: Text('Cancel Appointment')),
-                            // Gene - Nov, 22, 2026: Dynamic bookingLabel in cancellation action
-                            PopupMenuItem(value: 'cancel', child: Text('Cancel $bookingLabel')),
+                          const SizedBox(height: 4),
+                          Text(
+                            // '${b.serviceName ?? 'Service'} • ${b.formattedSchedule}',
+                            '${b.serviceName ?? widget.business.serviceLabel} • ${b.formattedSchedule}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextSecondary
+                                  : NeumorphicColors.lightTextSecondary,
+                            ),
+                          ),
+                          if (b.staffName != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'With: ${b.staffName}',
+                              style: TextStyle(fontSize: 12, color: accent),
+                            ),
                           ],
-                        );
+                        ],
+                      );
+                      final priceText = Text(
+                        // '\$${b.totalPrice.toStringAsFixed(2)}',
+                        // PlatformConfig.formatCurrency(b.totalPrice, currencyCode: b.currency ?? currencyCode),
+                        // Gene - Nov, 22, 2026: Format booking total dynamically with non-null currency fallback
+                        PlatformConfig.formatCurrency(
+                          b.totalPrice,
+                          currencyCode: b.currency.isNotEmpty
+                              ? b.currency
+                              : currencyCode,
+                        ),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                        ),
+                      );
+                      final optionsMenu = PopupMenuButton<String>(
+                        tooltip: 'Appointment options',
+                        icon: const Icon(Icons.more_vert, size: 20),
+                        onSelected: (val) {
+                          if (val == 'complete') {
+                            ref
+                                .read(bookingsProvider.notifier)
+                                .updateBookingStatus(b.id, 'completed');
+                          } else if (val == 'cancel') {
+                            ref
+                                .read(bookingsProvider.notifier)
+                                .updateBookingStatus(b.id, 'cancelled');
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'complete',
+                            child: Text('Mark as Completed'),
+                          ),
+                          // const PopupMenuItem(value: 'cancel', child: Text('Cancel Appointment')),
+                          // Gene - Nov, 22, 2026: Dynamic bookingLabel in cancellation action
+                          PopupMenuItem(
+                            value: 'cancel',
+                            child: Text('Cancel $bookingLabel'),
+                          ),
+                        ],
+                      );
 
                       if (stackFooter) {
                         return Column(
@@ -827,10 +983,7 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                             const SizedBox(height: 8),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                priceText,
-                                optionsMenu,
-                              ],
+                              children: [priceText, optionsMenu],
                             ),
                           ],
                         );
@@ -855,9 +1008,16 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
     );
   }
 
-  Widget _buildTimeFilterPill(String code, String tooltip, Color accent, bool isDark) {
+  Widget _buildTimeFilterPill(
+    String code,
+    String tooltip,
+    Color accent,
+    bool isDark,
+  ) {
     final isSelected = _timeRange == code;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
     // Gene - Nov, 14, 2026: Enforce >= 48dp target, button Semantics, and WCAG AA contrast (#FFFFFF on tealPrimary) on active pills
     return Semantics(
       button: true,
@@ -873,10 +1033,14 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               // color: isSelected ? accent : Colors.transparent,
-              color: isSelected ? NeumorphicColors.tealPrimary : Colors.transparent,
+              color: isSelected
+                  ? NeumorphicColors.tealPrimary
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
               border: isSelected && isDark
-                  ? Border.all(color: NeumorphicColors.tealLight.withValues(alpha: 0.7))
+                  ? Border.all(
+                      color: NeumorphicColors.tealLight.withValues(alpha: 0.7),
+                    )
                   : null,
             ),
             child: Text(
@@ -893,67 +1057,82 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
     );
   }
 
-  List<TrendDataPoint> _buildTrendData(List<Booking> bookings, double totalRevenue) {
+  // Gene - December, 2, 2026: Real chart aggregations from live bookings/payments with exact year/month/day matching (no fabricated multipliers or hardcoded arrays — #15)
+  List<TrendDataPoint> _buildTrendData(List<Booking> bookings) {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    DateTime effectiveDate(Booking b) {
+      final dt = b.startTime ?? b.dateFrom ?? b.createdAt;
+      return DateTime(dt.year, dt.month, dt.day);
+    }
 
     if (_timeRange == '7D') {
-      final days = List.generate(7, (i) => now.subtract(Duration(days: 6 - i)));
-      final baselineMultipliers = [0.10, 0.12, 0.15, 0.18, 0.16, 0.24, 0.20];
-
-      return days.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final d = entry.value;
-        final dayBookings = bookings.where((b) => b.startTime != null && b.startTime!.day == d.day && b.startTime!.month == d.month).toList();
-        final actualRev = dayBookings.fold<double>(0.0, (sum, b) => sum + b.totalPrice);
-        final baseRev = (totalRevenue * baselineMultipliers[idx]).clamp(50.0, 3000.0);
-
+      final days = List.generate(
+        7,
+        (i) => today.subtract(Duration(days: 6 - i)),
+      );
+      return days.map((d) {
+        final dayBookings = bookings.where((b) {
+          final bd = effectiveDate(b);
+          return bd.year == d.year && bd.month == d.month && bd.day == d.day;
+        }).toList();
+        final actualRev = dayBookings.fold<double>(
+          0.0,
+          (sum, b) => sum + b.totalPrice,
+        );
         return TrendDataPoint(
           date: d,
           label: DateFormat('E').format(d),
-          revenue: actualRev > 0 ? actualRev : baseRev,
-          bookingCount: dayBookings.isNotEmpty ? dayBookings.length : (baseRev / 110).round().clamp(1, 15),
+          revenue: actualRev,
+          bookingCount: dayBookings.length,
         );
       }).toList();
     } else if (_timeRange == '30D') {
-      final intervals = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
-      final baselineMultipliers = [0.12, 0.14, 0.18, 0.22, 0.20, 0.25];
-
-      return intervals.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final label = entry.value;
-        final rev = totalRevenue * baselineMultipliers[idx];
-
-        return TrendDataPoint(
-          date: now.subtract(Duration(days: (5 - idx) * 5)),
-          label: label,
-          revenue: rev,
-          bookingCount: (rev / 115).round().clamp(4, 30),
+      return List.generate(6, (idx) {
+        final bucketEnd = today.subtract(Duration(days: (5 - idx) * 5));
+        final bucketStart = bucketEnd.subtract(const Duration(days: 4));
+        final bucketBookings = bookings.where((b) {
+          final bd = effectiveDate(b);
+          return !bd.isBefore(bucketStart) && !bd.isAfter(bucketEnd);
+        }).toList();
+        final rev = bucketBookings.fold<double>(
+          0.0,
+          (sum, b) => sum + b.totalPrice,
         );
-      }).toList();
+        return TrendDataPoint(
+          date: bucketEnd,
+          label: 'W${idx + 1}',
+          revenue: rev,
+          bookingCount: bucketBookings.length,
+        );
+      });
     } else {
-      // 90D Quarter
-      final months = ['M-2', 'M-1', 'Current'];
-      final baselineMultipliers = [0.28, 0.34, 0.38];
-
-      return months.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final label = entry.value;
-        final rev = (totalRevenue * 2.8) * baselineMultipliers[idx];
-
-        return TrendDataPoint(
-          date: now.subtract(Duration(days: (2 - idx) * 30)),
-          label: label,
-          revenue: rev,
-          bookingCount: (rev / 120).round().clamp(15, 80),
+      const labels = ['M-2', 'M-1', 'Current'];
+      return List.generate(3, (idx) {
+        final bucketEnd = today.subtract(Duration(days: (2 - idx) * 30));
+        final bucketStart = bucketEnd.subtract(const Duration(days: 29));
+        final bucketBookings = bookings.where((b) {
+          final bd = effectiveDate(b);
+          return !bd.isBefore(bucketStart) && !bd.isAfter(bucketEnd);
+        }).toList();
+        final rev = bucketBookings.fold<double>(
+          0.0,
+          (sum, b) => sum + b.totalPrice,
         );
-      }).toList();
+        return TrendDataPoint(
+          date: bucketEnd,
+          label: labels[idx],
+          revenue: rev,
+          bookingCount: bucketBookings.length,
+        );
+      });
     }
   }
 
   List<ServiceShareItem> _buildServiceDonutData(
     List<ServiceItem> services,
     List<Booking> bookings,
-    double totalRevenue,
     Color accent,
   ) {
     final colors = [
@@ -964,153 +1143,160 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
       NeumorphicColors.success,
     ];
 
-    if (services.isNotEmpty) {
-      final top = services.take(4).toList();
-      final proportions = [0.42, 0.28, 0.18, 0.12];
+    final serviceNamesById = {for (final s in services) s.id: s.name};
+    final revenueByName = <String, double>{};
+    final countByName = <String, int>{};
 
-      return top.asMap().entries.map((entry) {
+    for (final b in bookings) {
+      final name = (b.serviceName != null && b.serviceName!.trim().isNotEmpty)
+          ? b.serviceName!.trim()
+          : (serviceNamesById[b.serviceId] ?? widget.business.serviceLabel);
+      revenueByName[name] = (revenueByName[name] ?? 0.0) + b.totalPrice;
+      countByName[name] = (countByName[name] ?? 0) + 1;
+    }
+
+    if (revenueByName.isNotEmpty) {
+      final sorted = revenueByName.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      return sorted.take(5).toList().asMap().entries.map((entry) {
         final idx = entry.key;
-        final s = entry.value;
-        final amount = totalRevenue * proportions[idx % proportions.length];
-
+        final name = entry.value.key;
         return ServiceShareItem(
-          name: s.name,
-          amount: amount,
-          count: (amount / (s.price > 0 ? s.price : 100)).round().clamp(1, 100),
+          name: name,
+          amount: entry.value.value,
+          count: countByName[name] ?? 0,
           color: colors[idx % colors.length],
         );
       }).toList();
     }
 
-    // Default category fallback items
+    if (services.isNotEmpty) {
+      return services.take(4).toList().asMap().entries.map((entry) {
+        return ServiceShareItem(
+          name: entry.value.name,
+          amount: 0.0,
+          count: 0,
+          color: colors[entry.key % colors.length],
+        );
+      }).toList();
+    }
+
     return [
-      ServiceShareItem(name: 'Signature Consultation & Care', amount: totalRevenue * 0.42, count: 18, color: colors[0]),
-      ServiceShareItem(name: 'Comprehensive Diagnostic Exam', amount: totalRevenue * 0.28, count: 12, color: colors[1]),
-      ServiceShareItem(name: 'Advanced Therapy & Recovery', amount: totalRevenue * 0.18, count: 8, color: colors[2]),
-      ServiceShareItem(name: 'Preventive Follow-Up Session', amount: totalRevenue * 0.12, count: 6, color: colors[3]),
+      ServiceShareItem(
+        name: 'No ${widget.business.serviceLabel.toLowerCase()} bookings yet',
+        amount: 0.0,
+        count: 0,
+        color: colors[0],
+      ),
     ];
   }
 
   List<HourlyLoadItem> _buildHourlyData(List<Booking> bookings) {
-    return const [
-      HourlyLoadItem(hourLabel: '8 AM', count: 3, capacityRate: 0.45),
-      HourlyLoadItem(hourLabel: '10 AM', count: 7, capacityRate: 0.88),
-      HourlyLoadItem(hourLabel: '12 PM', count: 4, capacityRate: 0.55),
-      HourlyLoadItem(hourLabel: '2 PM', count: 8, capacityRate: 0.92),
-      HourlyLoadItem(hourLabel: '4 PM', count: 5, capacityRate: 0.68),
-      HourlyLoadItem(hourLabel: '6 PM', count: 2, capacityRate: 0.30),
+    const buckets = [
+      (label: '8 AM', minH: 0, maxH: 9),
+      (label: '10 AM', minH: 10, maxH: 11),
+      (label: '12 PM', minH: 12, maxH: 13),
+      (label: '2 PM', minH: 14, maxH: 15),
+      (label: '4 PM', minH: 16, maxH: 17),
+      (label: '6 PM', minH: 18, maxH: 23),
     ];
-  }
 
-  /*
-  List<StaffUtilizationData> _buildStaffUtilization(
-    List<BusinessStaff> staffList,
-    List<Booking> bookings,
-    double totalRevenue,
-  ) {
-    if (staffList.isNotEmpty) {
-      final rates = [0.88, 0.74, 0.62, 0.48];
-      final revShares = [0.44, 0.30, 0.16, 0.10];
-
-      return staffList.take(4).toList().asMap().entries.map((entry) {
-        final idx = entry.key;
-        final staff = entry.value;
-        final rev = totalRevenue * revShares[idx % revShares.length];
-
-        return StaffUtilizationData(
-          id: staff.id,
-          name: staff.name,
-          role: (staff.specialty != null && staff.specialty!.isNotEmpty)
-              ? staff.specialty!
-              : 'Practitioner / Specialist',
-          completedBookings: (rev / 110).round().clamp(2, 25),
-          revenueGenerated: rev,
-          utilizationRate: rates[idx % rates.length],
-        );
-      }).toList();
+    final counts = <int>[];
+    for (final bucket in buckets) {
+      final c = bookings.where((b) {
+        final dt = b.startTime;
+        if (dt == null) return false;
+        return dt.hour >= bucket.minH && dt.hour <= bucket.maxH;
+      }).length;
+      counts.add(c);
     }
 
-    return [
-      StaffUtilizationData(
-        id: 'staff-lead-1',
-        name: 'Lead Practitioner / Specialist',
-        role: 'Master Clinician & Diagnostics',
-        completedBookings: 18,
-        revenueGenerated: totalRevenue * 0.55,
-        utilizationRate: 0.88,
-      ),
-      StaffUtilizationData(
-        id: 'staff-associate-2',
-        name: 'Associate Specialist',
-        role: 'Preventive Care & Standard Procedures',
-        completedBookings: 12,
-        revenueGenerated: totalRevenue * 0.32,
-        utilizationRate: 0.72,
-      ),
-      StaffUtilizationData(
-        id: 'staff-room-3',
-        name: 'Procedure Suite / Bay A',
-        role: 'Dedicated Treatment Station',
-        completedBookings: 8,
-        revenueGenerated: totalRevenue * 0.13,
-        utilizationRate: 0.56,
-      ),
-    ];
+    final maxCount = counts.fold<int>(0, (m, c) => c > m ? c : m);
+    return List.generate(buckets.length, (i) {
+      final count = counts[i];
+      final rate = maxCount > 0 ? (count / maxCount).clamp(0.0, 1.0) : 0.0;
+      return HourlyLoadItem(
+        hourLabel: buckets[i].label,
+        count: count,
+        capacityRate: rate,
+      );
+    });
   }
-  */
-  // Gene - Nov, 22, 2026: Dynamic DB-driven resourceLabel and industry-neutral fallback utilization rows
+
   List<StaffUtilizationData> _buildStaffUtilization(
     List<BusinessStaff> staffList,
-    List<Booking> bookings,
-    double totalRevenue, {
+    List<Booking> bookings, {
     String resourceLabel = 'Specialist',
   }) {
     if (staffList.isNotEmpty) {
-      final rates = [0.88, 0.74, 0.62, 0.48];
-      final revShares = [0.44, 0.30, 0.16, 0.10];
+      final rows = staffList.map((staff) {
+        final matched = bookings.where((b) {
+          if (b.staffId != null && b.staffId == staff.id) return true;
+          if (b.staffName != null &&
+              b.staffName!.trim().toLowerCase() ==
+                  staff.name.trim().toLowerCase()) {
+            return true;
+          }
+          return false;
+        }).toList();
+        final rev = matched.fold<double>(0.0, (sum, b) => sum + b.totalPrice);
+        return (staff: staff, count: matched.length, revenue: rev);
+      }).toList()..sort((a, b) => b.revenue.compareTo(a.revenue));
 
-      return staffList.take(4).toList().asMap().entries.map((entry) {
-        final idx = entry.key;
-        final staff = entry.value;
-        final rev = totalRevenue * revShares[idx % revShares.length];
-
+      final maxCount = rows.fold<int>(0, (m, r) => r.count > m ? r.count : m);
+      return rows.take(5).map((r) {
+        final rate = maxCount > 0 ? (r.count / maxCount).clamp(0.0, 1.0) : 0.0;
         return StaffUtilizationData(
-          id: staff.id,
-          name: staff.name,
-          role: (staff.specialty != null && staff.specialty!.isNotEmpty)
-              ? staff.specialty!
+          id: r.staff.id,
+          name: r.staff.name,
+          role: (r.staff.specialty != null && r.staff.specialty!.isNotEmpty)
+              ? r.staff.specialty!
               : resourceLabel,
-          completedBookings: (rev / 110).round().clamp(2, 25),
+          completedBookings: r.count,
+          revenueGenerated: r.revenue,
+          utilizationRate: rate,
+        );
+      }).toList();
+    }
+
+    if (bookings.isNotEmpty) {
+      final byStaffName = <String, List<Booking>>{};
+      for (final b in bookings) {
+        final key = (b.staffName != null && b.staffName!.trim().isNotEmpty)
+            ? b.staffName!.trim()
+            : 'Unassigned $resourceLabel';
+        byStaffName.putIfAbsent(key, () => []).add(b);
+      }
+      final maxCount = byStaffName.values.fold<int>(
+        0,
+        (m, list) => list.length > m ? list.length : m,
+      );
+      return byStaffName.entries.take(5).map((entry) {
+        final rev = entry.value.fold<double>(
+          0.0,
+          (sum, b) => sum + b.totalPrice,
+        );
+        return StaffUtilizationData(
+          id: 'staff-${entry.key.hashCode}',
+          name: entry.key,
+          role: resourceLabel,
+          completedBookings: entry.value.length,
           revenueGenerated: rev,
-          utilizationRate: rates[idx % rates.length],
+          utilizationRate: maxCount > 0
+              ? (entry.value.length / maxCount).clamp(0.0, 1.0)
+              : 0.0,
         );
       }).toList();
     }
 
     return [
       StaffUtilizationData(
-        id: 'staff-lead-1',
-        name: 'Lead $resourceLabel',
-        role: 'Primary Services & Bookings',
-        completedBookings: 18,
-        revenueGenerated: totalRevenue * 0.55,
-        utilizationRate: 0.88,
-      ),
-      StaffUtilizationData(
-        id: 'staff-associate-2',
-        name: 'Associate $resourceLabel',
-        role: 'Standard Services & Sessions',
-        completedBookings: 12,
-        revenueGenerated: totalRevenue * 0.32,
-        utilizationRate: 0.72,
-      ),
-      StaffUtilizationData(
-        id: 'staff-room-3',
-        name: 'Dedicated Station / Room A',
-        role: 'Shared Facility Resource',
-        completedBookings: 8,
-        revenueGenerated: totalRevenue * 0.13,
-        utilizationRate: 0.56,
+        id: 'staff-none',
+        name: 'No $resourceLabel activity yet',
+        role: resourceLabel,
+        completedBookings: 0,
+        revenueGenerated: 0.0,
+        utilizationRate: 0.0,
       ),
     ];
   }

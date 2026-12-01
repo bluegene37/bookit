@@ -1,6 +1,7 @@
 // Gene - Nov, 03, 2026: Business Template and Settings Configurator (Slot-based vs Date-Range vs Daily)
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly business settings error notifications
 import '../../../../core/utils/app_error_formatter.dart';
@@ -16,8 +17,10 @@ import '../../../../services/platform_config_service.dart';
 import '../../../../services/business_service.dart';
 // Gene - Nov, 05, 2026: Added Storefront QR Standee Studio import
 import 'widgets/qr_standee_studio_card.dart';
+
 // Gene - Nov 06, 2026: Added LocationGeocodingService and LocationPinPicker imports
 import 'dart:async';
+
 import '../../../../services/location_geocoding_service.dart';
 import 'widgets/location_pin_picker.dart';
 
@@ -27,7 +30,8 @@ class BusinessSettingsTab extends ConsumerStatefulWidget {
   const BusinessSettingsTab({super.key, required this.business});
 
   @override
-  ConsumerState<BusinessSettingsTab> createState() => _BusinessSettingsTabState();
+  ConsumerState<BusinessSettingsTab> createState() =>
+      _BusinessSettingsTabState();
 }
 
 class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
@@ -49,7 +53,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
   // Gene - Nov 06, 2026: Added coordinates and debounce for interactive map pin-picker
   late double? _latitude;
   late double? _longitude;
-  final GlobalKey<LocationPinPickerState> _pinPickerKey = GlobalKey<LocationPinPickerState>();
+  final GlobalKey<LocationPinPickerState> _pinPickerKey =
+      GlobalKey<LocationPinPickerState>();
   Timer? _addressDebounce;
   // Gene - Nov 07, 2026: Weekly venue working hours map for editing open/close schedule per day
   late Map<String, Map<String, dynamic>> _workingHours;
@@ -91,8 +96,12 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     final branding = ref.read(activePlatformConfigProvider).branding;
     _selectedModel = widget.business.bookingModel;
     _nameController = TextEditingController(text: widget.business.name);
-    _addressController = TextEditingController(text: widget.business.address ?? '');
-    _phoneController = TextEditingController(text: widget.business.contactPhone ?? '');
+    _addressController = TextEditingController(
+      text: widget.business.address ?? '',
+    );
+    _phoneController = TextEditingController(
+      text: widget.business.contactPhone ?? '',
+    );
     _slotInterval = widget.business.slotIntervalMinutes;
     _bufferMinutes = widget.business.bufferMinutes;
     _requiresApproval = widget.business.requiresApproval;
@@ -106,36 +115,61 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _workingHours = _initWorkingHours(widget.business.workingHours);
 
     final payCfg = widget.business.paymentMethodsConfig;
-    final allowDemo = SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
+    final allowDemo =
+        SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
     _stripeEnabled = payCfg['stripe_enabled'] as bool? ?? true;
     _gcashEnabled = payCfg['gcash_enabled'] as bool? ?? allowDemo;
-    _gcashNameController = TextEditingController(text: payCfg['gcash_account_name'] as String? ?? widget.business.name);
-    _gcashNumberController = TextEditingController(text: payCfg['gcash_number'] as String? ?? '');
+    _gcashNameController = TextEditingController(
+      text: payCfg['gcash_account_name'] as String? ?? widget.business.name,
+    );
+    _gcashNumberController = TextEditingController(
+      text: payCfg['gcash_number'] as String? ?? '',
+    );
     _mayaEnabled = payCfg['maya_enabled'] as bool? ?? allowDemo;
-    _mayaNameController = TextEditingController(text: payCfg['maya_account_name'] as String? ?? widget.business.name);
-    _mayaNumberController = TextEditingController(text: payCfg['maya_number'] as String? ?? '');
+    _mayaNameController = TextEditingController(
+      text: payCfg['maya_account_name'] as String? ?? widget.business.name,
+    );
+    _mayaNumberController = TextEditingController(
+      text: payCfg['maya_number'] as String? ?? '',
+    );
     _bankEnabled = payCfg['bank_enabled'] as bool? ?? allowDemo;
-    _bankNameController = TextEditingController(text: payCfg['bank_name'] as String? ?? '');
-    _bankAccountNameController = TextEditingController(text: payCfg['bank_account_name'] as String? ?? widget.business.name);
-    _bankAccountNumberController = TextEditingController(text: payCfg['bank_account_number'] as String? ?? '');
+    _bankNameController = TextEditingController(
+      text: payCfg['bank_name'] as String? ?? '',
+    );
+    _bankAccountNameController = TextEditingController(
+      text: payCfg['bank_account_name'] as String? ?? widget.business.name,
+    );
+    _bankAccountNumberController = TextEditingController(
+      text: payCfg['bank_account_number'] as String? ?? '',
+    );
 
     // Gene - Dec, 01, 2026: Initialize home-service fulfillment & coverage controllers from business config
-    _fulfillmentMode = const ['in_venue', 'home_service', 'hybrid'].contains(widget.business.fulfillmentMode)
+    _fulfillmentMode =
+        const [
+          'in_venue',
+          'home_service',
+          'hybrid',
+        ].contains(widget.business.fulfillmentMode)
         ? widget.business.fulfillmentMode
         : 'in_venue';
-    _requireManualPaymentVerification = widget.business.requiresManualPaymentVerification;
+    _requireManualPaymentVerification =
+        widget.business.requiresManualPaymentVerification;
     final area = widget.business.serviceArea;
     _coveredCitiesController = TextEditingController(
       text: widget.business.coveredCities.join(', '),
     );
     _maxRadiusKmController = TextEditingController(
-      text: ((area['max_radius_km'] as num?)?.toDouble() ?? 15.0).toStringAsFixed(0),
+      text: ((area['max_radius_km'] as num?)?.toDouble() ?? 15.0)
+          .toStringAsFixed(0),
     );
     _freeRadiusKmController = TextEditingController(
-      text: ((area['free_radius_km'] as num?)?.toDouble() ?? 3.0).toStringAsFixed(0),
+      text: ((area['free_radius_km'] as num?)?.toDouble() ?? 3.0)
+          .toStringAsFixed(0),
     );
     _perKmFeeController = TextEditingController(
-      text: ((area['per_km_fee'] as num?)?.toDouble() ?? 25.0).toStringAsFixed(0),
+      text: ((area['per_km_fee'] as num?)?.toDouble() ?? 25.0).toStringAsFixed(
+        0,
+      ),
     );
     _travelBufferController = TextEditingController(
       text: widget.business.travelBufferMinutes.toString(),
@@ -144,7 +178,86 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _addressController.addListener(_onAddressChanged);
   }
 
-  Map<String, Map<String, dynamic>> _initWorkingHours(Map<String, dynamic>? existing) {
+  // Gene - December, 2, 2026: Resync all controllers and settings fields whenever parent passes a different business (#11)
+  @override
+  void didUpdateWidget(covariant BusinessSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.business.id != widget.business.id ||
+        oldWidget.business.name != widget.business.name ||
+        oldWidget.business.settings != widget.business.settings) {
+      final branding = ref.read(activePlatformConfigProvider).branding;
+      final allowDemo =
+          SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
+      final payCfg = widget.business.paymentMethodsConfig;
+      final area = widget.business.serviceArea;
+
+      _addressDebounce?.cancel();
+      _selectedModel = widget.business.bookingModel;
+      _nameController.text = widget.business.name;
+      _addressController.text = widget.business.address ?? '';
+      _phoneController.text = widget.business.contactPhone ?? '';
+      _slotInterval = widget.business.slotIntervalMinutes;
+      _bufferMinutes = widget.business.bufferMinutes;
+      _requiresApproval = widget.business.requiresApproval;
+      _selectedCurrency = widget.business.currency;
+      _advanceBookingDays = widget.business.advanceBookingDays;
+      _minNoticeHours = widget.business.minNoticeHours;
+      _minDays = widget.business.minDays;
+      _maxDays = widget.business.maxDays;
+      _latitude = widget.business.latitude ?? branding.defaultLatitude;
+      _longitude = widget.business.longitude ?? branding.defaultLongitude;
+      _workingHours = _initWorkingHours(widget.business.workingHours);
+
+      _stripeEnabled = payCfg['stripe_enabled'] as bool? ?? true;
+      _gcashEnabled = payCfg['gcash_enabled'] as bool? ?? allowDemo;
+      _gcashNameController.text =
+          payCfg['gcash_account_name'] as String? ?? widget.business.name;
+      _gcashNumberController.text = payCfg['gcash_number'] as String? ?? '';
+      _mayaEnabled = payCfg['maya_enabled'] as bool? ?? allowDemo;
+      _mayaNameController.text =
+          payCfg['maya_account_name'] as String? ?? widget.business.name;
+      _mayaNumberController.text = payCfg['maya_number'] as String? ?? '';
+      _bankEnabled = payCfg['bank_enabled'] as bool? ?? allowDemo;
+      _bankNameController.text = payCfg['bank_name'] as String? ?? '';
+      _bankAccountNameController.text =
+          payCfg['bank_account_name'] as String? ?? widget.business.name;
+      _bankAccountNumberController.text =
+          payCfg['bank_account_number'] as String? ?? '';
+
+      _fulfillmentMode =
+          const [
+            'in_venue',
+            'home_service',
+            'hybrid',
+          ].contains(widget.business.fulfillmentMode)
+          ? widget.business.fulfillmentMode
+          : 'in_venue';
+      _requireManualPaymentVerification =
+          widget.business.requiresManualPaymentVerification;
+      _coveredCitiesController.text = widget.business.coveredCities.join(', ');
+      _maxRadiusKmController.text =
+          ((area['max_radius_km'] as num?)?.toDouble() ?? 15.0).toStringAsFixed(
+            0,
+          );
+      _freeRadiusKmController.text =
+          ((area['free_radius_km'] as num?)?.toDouble() ?? 3.0).toStringAsFixed(
+            0,
+          );
+      _perKmFeeController.text =
+          ((area['per_km_fee'] as num?)?.toDouble() ?? 25.0).toStringAsFixed(0);
+      _travelBufferController.text = widget.business.travelBufferMinutes
+          .toString();
+      _saved = false;
+
+      if (_latitude != null && _longitude != null) {
+        _pinPickerKey.currentState?.moveToLocation(_latitude!, _longitude!);
+      }
+    }
+  }
+
+  Map<String, Map<String, dynamic>> _initWorkingHours(
+    Map<String, dynamic>? existing,
+  ) {
     final result = <String, Map<String, dynamic>>{};
     for (final day in _weekdays) {
       final raw = existing != null ? existing[day] : null;
@@ -179,7 +292,11 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             _latitude = loc.latitude;
             _longitude = loc.longitude;
           });
-          _pinPickerKey.currentState?.moveToLocation(loc.latitude, loc.longitude, addressLabel: loc.formattedAddress);
+          _pinPickerKey.currentState?.moveToLocation(
+            loc.latitude,
+            loc.longitude,
+            addressLabel: loc.formattedAddress,
+          );
         }
       }
     });
@@ -232,10 +349,14 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
         .map((c) => c.trim())
         .where((c) => c.isNotEmpty)
         .toList();
-    final parsedMaxRadius = double.tryParse(_maxRadiusKmController.text.trim()) ?? 15.0;
-    final parsedFreeRadius = double.tryParse(_freeRadiusKmController.text.trim()) ?? 3.0;
-    final parsedPerKmFee = double.tryParse(_perKmFeeController.text.trim()) ?? 25.0;
-    final parsedTravelBuffer = int.tryParse(_travelBufferController.text.trim()) ??
+    final parsedMaxRadius =
+        double.tryParse(_maxRadiusKmController.text.trim()) ?? 15.0;
+    final parsedFreeRadius =
+        double.tryParse(_freeRadiusKmController.text.trim()) ?? 3.0;
+    final parsedPerKmFee =
+        double.tryParse(_perKmFeeController.text.trim()) ?? 25.0;
+    final parsedTravelBuffer =
+        int.tryParse(_travelBufferController.text.trim()) ??
         (_fulfillmentMode == 'in_venue' ? 0 : 30);
 
     final updatedServiceArea = <String, dynamic>{
@@ -261,7 +382,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
         ...widget.business.settings,
         'currency': _selectedCurrency,
         'fulfillment_mode': _fulfillmentMode,
-        'require_manual_payment_verification': _requireManualPaymentVerification,
+        'require_manual_payment_verification':
+            _requireManualPaymentVerification,
         'travel_buffer_minutes': parsedTravelBuffer,
         'service_area': updatedServiceArea,
         'advance_booking_days': _advanceBookingDays,
@@ -314,7 +436,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
         setState(() => _saved = true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Saved ${widget.business.venueLabel.toLowerCase()} settings & map location!'),
+            content: Text(
+              'Saved ${widget.business.venueLabel.toLowerCase()} settings & map location!',
+            ),
             backgroundColor: NeumorphicColors.tealPrimary,
           ),
         );
@@ -326,7 +450,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppErrorFormatter.format(e, context: AppErrorContext.business)),
+            content: Text(
+              AppErrorFormatter.format(e, context: AppErrorContext.business),
+            ),
             backgroundColor: NeumorphicColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -338,7 +464,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     // Gene - Nov, 22, 2026: Load global booking models, currencies, scheduling presets, and payment channels from PlatformConfig
     final platformConfig = ref.watch(activePlatformConfigProvider);
     final schedulingPresets = platformConfig.schedulingPresets;
@@ -351,17 +479,20 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
         : [...schedulingPresets.bufferOptions, _bufferMinutes]..sort();
     */
     // Gene - Nov, 22, 2026: Parenthesize spread+sort so unmodifiable const default lists are never sorted in-place
-    final slotIntervalOptions = schedulingPresets.slotIntervals.contains(_slotInterval)
+    final slotIntervalOptions =
+        schedulingPresets.slotIntervals.contains(_slotInterval)
         ? schedulingPresets.slotIntervals
         : ([...schedulingPresets.slotIntervals, _slotInterval]..sort());
-    final bufferOptions = schedulingPresets.bufferOptions.contains(_bufferMinutes)
+    final bufferOptions =
+        schedulingPresets.bufferOptions.contains(_bufferMinutes)
         ? schedulingPresets.bufferOptions
         : ([...schedulingPresets.bufferOptions, _bufferMinutes]..sort());
     final currencies = platformConfig.supportedCurrencies;
     final openOptions = schedulingPresets.openTimes;
     final closeOptions = schedulingPresets.closeTimes;
 
-    BookingModelType parseModelType(String id) => BookingModelType.fromString(id);
+    BookingModelType parseModelType(String id) =>
+        BookingModelType.fromString(id);
     IconData resolveModelIcon(String iconName) {
       switch (iconName) {
         case 'date_range':
@@ -384,7 +515,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -392,7 +525,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             'Configure your universal booking behavior. Changing the template dynamically updates the client booking flow.',
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 24),
@@ -403,7 +538,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -429,7 +566,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                color: isDark
+                    ? NeumorphicColors.darkTextPrimary
+                    : NeumorphicColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -442,17 +581,29 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Slot Interval', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        const Text(
+                          'Slot Interval',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         DropdownButton<int>(
                           value: _slotInterval,
                           isExpanded: true,
                           underline: const SizedBox(),
                           items: slotIntervalOptions
-                              .map((m) => DropdownMenuItem(value: m, child: Text('$m Minutes')))
+                              .map(
+                                (m) => DropdownMenuItem(
+                                  value: m,
+                                  child: Text('$m Minutes'),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null) setState(() => _slotInterval = val);
+                            if (val != null)
+                              setState(() => _slotInterval = val);
                           },
                         ),
                       ],
@@ -467,20 +618,31 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Buffer Time', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        const Text(
+                          'Buffer Time',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         DropdownButton<int>(
                           value: _bufferMinutes,
                           isExpanded: true,
                           underline: const SizedBox(),
                           items: bufferOptions
-                              .map((m) => DropdownMenuItem(
-                                    value: m,
-                                    child: Text(m == 0 ? 'No buffer' : '$m Min Buffer'),
-                                  ))
+                              .map(
+                                (m) => DropdownMenuItem(
+                                  value: m,
+                                  child: Text(
+                                    m == 0 ? 'No buffer' : '$m Min Buffer',
+                                  ),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null) setState(() => _bufferMinutes = val);
+                            if (val != null)
+                              setState(() => _bufferMinutes = val);
                           },
                         ),
                       ],
@@ -498,7 +660,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -514,21 +678,31 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Billing Currency', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Billing Currency',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       DropdownButton<String>(
-                        value: currencies.any((c) => c.code == _selectedCurrency)
+                        value:
+                            currencies.any((c) => c.code == _selectedCurrency)
                             ? _selectedCurrency
                             : currencies.first.code,
                         isExpanded: true,
                         underline: const SizedBox(),
                         items: currencies
-                            .map((c) => DropdownMenuItem(
-                                  value: c.code,
-                                  child: Text('${c.code} (${c.symbol})'),
-                                ))
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c.code,
+                                child: Text('${c.code} (${c.symbol})'),
+                              ),
+                            )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _selectedCurrency = val);
+                          if (val != null)
+                            setState(() => _selectedCurrency = val);
                         },
                       ),
                     ],
@@ -539,18 +713,39 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Advance Booking Window', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Advance Booking Window',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       DropdownButton<int>(
-                        value: const [7, 14, 30, 60, 90, 180, 365].contains(_advanceBookingDays)
+                        value:
+                            const [
+                              7,
+                              14,
+                              30,
+                              60,
+                              90,
+                              180,
+                              365,
+                            ].contains(_advanceBookingDays)
                             ? _advanceBookingDays
                             : 14,
                         isExpanded: true,
                         underline: const SizedBox(),
                         items: const [7, 14, 30, 60, 90, 180, 365]
-                            .map((d) => DropdownMenuItem(value: d, child: Text('$d Days')))
+                            .map(
+                              (d) => DropdownMenuItem(
+                                value: d,
+                                child: Text('$d Days'),
+                              ),
+                            )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _advanceBookingDays = val);
+                          if (val != null)
+                            setState(() => _advanceBookingDays = val);
                         },
                       ),
                     ],
@@ -561,21 +756,43 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Minimum Notice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Minimum Notice',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       DropdownButton<int>(
-                        value: const [0, 1, 2, 4, 12, 24, 48].contains(_minNoticeHours)
+                        value:
+                            const [
+                              0,
+                              1,
+                              2,
+                              4,
+                              12,
+                              24,
+                              48,
+                            ].contains(_minNoticeHours)
                             ? _minNoticeHours
                             : 0,
                         isExpanded: true,
                         underline: const SizedBox(),
                         items: const [0, 1, 2, 4, 12, 24, 48]
-                            .map((h) => DropdownMenuItem(
-                                  value: h,
-                                  child: Text(h == 0 ? 'Instant / Same-Hour' : '$h Hours Notice'),
-                                ))
+                            .map(
+                              (h) => DropdownMenuItem(
+                                value: h,
+                                child: Text(
+                                  h == 0
+                                      ? 'Instant / Same-Hour'
+                                      : '$h Hours Notice',
+                                ),
+                              ),
+                            )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _minNoticeHours = val);
+                          if (val != null)
+                            setState(() => _minNoticeHours = val);
                         },
                       ),
                     ],
@@ -587,13 +804,26 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Min Nights', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const Text(
+                          'Min Nights',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         DropdownButton<int>(
-                          value: const [1, 2, 3, 5, 7, 14].contains(_minDays) ? _minDays : 1,
+                          value: const [1, 2, 3, 5, 7, 14].contains(_minDays)
+                              ? _minDays
+                              : 1,
                           isExpanded: true,
                           underline: const SizedBox(),
                           items: const [1, 2, 3, 5, 7, 14]
-                              .map((d) => DropdownMenuItem(value: d, child: Text('$d Night${d == 1 ? '' : 's'}')))
+                              .map(
+                                (d) => DropdownMenuItem(
+                                  value: d,
+                                  child: Text('$d Night${d == 1 ? '' : 's'}'),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
                             if (val != null) {
@@ -612,14 +842,28 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Max Nights', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const Text(
+                          'Max Nights',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         DropdownButton<int>(
-                          value: const [7, 14, 30, 60, 90, 180].contains(_maxDays) ? _maxDays : 30,
+                          value:
+                              const [7, 14, 30, 60, 90, 180].contains(_maxDays)
+                              ? _maxDays
+                              : 30,
                           isExpanded: true,
                           underline: const SizedBox(),
                           items: const [7, 14, 30, 60, 90, 180]
                               .where((d) => d >= _minDays)
-                              .map((d) => DropdownMenuItem(value: d, child: Text('$d Nights')))
+                              .map(
+                                (d) => DropdownMenuItem(
+                                  value: d,
+                                  child: Text('$d Nights'),
+                                ),
+                              )
                               .toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _maxDays = val);
@@ -641,7 +885,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                color: isDark
+                    ? NeumorphicColors.darkTextPrimary
+                    : NeumorphicColors.lightTextPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -678,10 +924,7 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                           activeThumbColor: accent,
                           onChanged: (val) {
                             setState(() {
-                              _workingHours[day] = {
-                                ...dayCfg,
-                                'is_open': val,
-                              };
+                              _workingHours[day] = {...dayCfg, 'is_open': val};
                             });
                           },
                         ),
@@ -702,32 +945,65 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 DropdownButton<String>(
-                                  value: openOptions.contains(openTime) ? openTime : openOptions.first,
+                                  value: openOptions.contains(openTime)
+                                      ? openTime
+                                      : openOptions.first,
                                   isDense: true,
                                   underline: const SizedBox(),
                                   items: openOptions
-                                      .map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12))))
+                                      .map(
+                                        (t) => DropdownMenuItem(
+                                          value: t,
+                                          child: Text(
+                                            t,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      )
                                       .toList(),
                                   onChanged: (val) {
                                     if (val != null) {
                                       setState(() {
-                                        _workingHours[day] = {...dayCfg, 'open': val};
+                                        _workingHours[day] = {
+                                          ...dayCfg,
+                                          'open': val,
+                                        };
                                       });
                                     }
                                   },
                                 ),
-                                const Text('to', style: TextStyle(fontSize: 12)),
+                                const Text(
+                                  'to',
+                                  style: TextStyle(fontSize: 12),
+                                ),
                                 DropdownButton<String>(
-                                  value: closeOptions.contains(closeTime) ? closeTime : closeOptions.first,
+                                  value: closeOptions.contains(closeTime)
+                                      ? closeTime
+                                      : closeOptions.first,
                                   isDense: true,
                                   underline: const SizedBox(),
                                   items: closeOptions
-                                      .map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12))))
+                                      .map(
+                                        (t) => DropdownMenuItem(
+                                          value: t,
+                                          child: Text(
+                                            t,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      )
                                       .toList(),
                                   onChanged: (val) {
                                     if (val != null) {
                                       setState(() {
-                                        _workingHours[day] = {...dayCfg, 'close': val};
+                                        _workingHours[day] = {
+                                          ...dayCfg,
+                                          'close': val,
+                                        };
                                       });
                                     }
                                   },
@@ -752,8 +1028,14 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               type: MaterialType.transparency,
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Require Manual Approval for Bookings', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                subtitle: const Text('If enabled, bookings stay in "Pending" status until accepted by staff.', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Require Manual Approval for Bookings',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'If enabled, bookings stay in "Pending" status until accepted by staff.',
+                  style: TextStyle(fontSize: 12),
+                ),
                 value: _requiresApproval,
                 activeThumbColor: accent,
                 onChanged: (val) => setState(() => _requiresApproval = val),
@@ -783,7 +1065,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -801,18 +1085,31 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     decoration: const InputDecoration(
                       labelText: 'Service Fulfillment Mode',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'in_venue', child: Text('At Venue / Shop Only')),
-                      DropdownMenuItem(value: 'home_service', child: Text('Home Service Dispatch Only')),
-                      DropdownMenuItem(value: 'hybrid', child: Text('Hybrid (Home Service + Venue)')),
+                      DropdownMenuItem(
+                        value: 'in_venue',
+                        child: Text('At Venue / Shop Only'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'home_service',
+                        child: Text('Home Service Dispatch Only'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'hybrid',
+                        child: Text('Hybrid (Home Service + Venue)'),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
                           _fulfillmentMode = val;
-                          if (val != 'in_venue' && _travelBufferController.text.trim() == '0') {
+                          if (val != 'in_venue' &&
+                              _travelBufferController.text.trim() == '0') {
                             _travelBufferController.text = '30';
                           }
                         });
@@ -871,7 +1168,10 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
                       'Require Manual Payment Verification Before Dispatch',
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     subtitle: const Text(
                       'Hold GCash / Maya / Bank references in Verifying Payment until staff approves.',
@@ -879,7 +1179,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     ),
                     value: _requireManualPaymentVerification,
                     activeThumbColor: accent,
-                    onChanged: (val) => setState(() => _requireManualPaymentVerification = val),
+                    onChanged: (val) =>
+                        setState(() => _requireManualPaymentVerification = val),
                   ),
                 ],
               ),
@@ -893,11 +1194,16 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 12),
-          NeumorphicTextField(controller: _nameController, labelText: 'Business Name'),
+          NeumorphicTextField(
+            controller: _nameController,
+            labelText: 'Business Name',
+          ),
           const SizedBox(height: 12),
           NeumorphicTextField(
             controller: _addressController,
@@ -907,8 +1213,10 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
           const SizedBox(height: 12),
           LocationPinPicker(
             key: _pinPickerKey,
-            initialLatitude: _latitude ?? platformConfig.branding.defaultLatitude,
-            initialLongitude: _longitude ?? platformConfig.branding.defaultLongitude,
+            initialLatitude:
+                _latitude ?? platformConfig.branding.defaultLatitude,
+            initialLongitude:
+                _longitude ?? platformConfig.branding.defaultLongitude,
             height: 220,
             label: 'Location Pin on Map',
             onLocationChanged: (loc) {
@@ -922,7 +1230,10 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             },
           ),
           const SizedBox(height: 12),
-          NeumorphicTextField(controller: _phoneController, labelText: 'Contact Phone'),
+          NeumorphicTextField(
+            controller: _phoneController,
+            labelText: 'Contact Phone',
+          ),
           const SizedBox(height: 28),
 
           // Gene - Nov 07, 2026: Hybrid Payment Channels & Receiving Accounts Configurator (Stripe, GCash, Maya, Bank Transfer)
@@ -931,7 +1242,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -939,7 +1252,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             'Configure accepted payment methods and receiving account numbers displayed to clients during checkout.',
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 12),
@@ -953,8 +1268,17 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                 children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Credit / Debit Card (Stripe)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Online card checkout via Stripe Express', style: TextStyle(fontSize: 12)),
+                    title: const Text(
+                      'Credit / Debit Card (Stripe)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Online card checkout via Stripe Express',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     value: _stripeEnabled,
                     activeThumbColor: accent,
                     onChanged: (val) => setState(() => _stripeEnabled = val),
@@ -962,8 +1286,17 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   const Divider(height: 20),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('GCash (E-Wallet & QR Ph)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Clients scan QR or transfer to your GCash number and input their 13-digit Reference No.', style: TextStyle(fontSize: 12)),
+                    title: const Text(
+                      'GCash (E-Wallet & QR Ph)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Clients scan QR or transfer to your GCash number and input their 13-digit Reference No.',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     value: _gcashEnabled,
                     activeThumbColor: const Color(0xFF007DFE),
                     onChanged: (val) => setState(() => _gcashEnabled = val),
@@ -991,8 +1324,17 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   const Divider(height: 20),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Maya (Digital Wallet)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Direct transfer via Maya mobile number or QR Ph', style: TextStyle(fontSize: 12)),
+                    title: const Text(
+                      'Maya (Digital Wallet)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Direct transfer via Maya mobile number or QR Ph',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     value: _mayaEnabled,
                     activeThumbColor: const Color(0xFF00B14F),
                     onChanged: (val) => setState(() => _mayaEnabled = val),
@@ -1020,8 +1362,17 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                   const Divider(height: 20),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Bank Transfer (InstaPay / PESONet)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Clients transfer to your clinic bank account (BDO, BPI, UnionBank, etc.)', style: TextStyle(fontSize: 12)),
+                    title: const Text(
+                      'Bank Transfer (InstaPay / PESONet)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Clients transfer to your clinic bank account (BDO, BPI, UnionBank, etc.)',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     value: _bankEnabled,
                     activeThumbColor: accent,
                     onChanged: (val) => setState(() => _bankEnabled = val),
@@ -1030,7 +1381,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     const SizedBox(height: 8),
                     NeumorphicTextField(
                       controller: _bankNameController,
-                      labelText: 'Bank Name (e.g. BDO Unibank / BPI / UnionBank)',
+                      labelText:
+                          'Bank Name (e.g. BDO Unibank / BPI / UnionBank)',
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -1070,7 +1422,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
           NeumorphicButton(
             isPrimary: true,
             onPressed: _saveSettings,
-            child: Text(_saved ? 'Settings Saved! ✓' : 'Save Template Settings'),
+            child: Text(
+              _saved ? 'Settings Saved! ✓' : 'Save Template Settings',
+            ),
           ),
           const SizedBox(height: 32),
 
@@ -1089,7 +1443,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
   }) {
     final isSelected = _selectedModel == type;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return GestureDetector(
       onTap: () => setState(() => _selectedModel = type),
@@ -1105,7 +1461,12 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               width: 44,
               height: 44,
               color: isSelected ? accent.withValues(alpha: 0.15) : null,
-              child: Icon(icon, color: isSelected ? accent : (isDark ? Colors.white60 : Colors.black54)),
+              child: Icon(
+                icon,
+                color: isSelected
+                    ? accent
+                    : (isDark ? Colors.white60 : Colors.black54),
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1117,7 +1478,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isSelected ? accent : (isDark ? Colors.white : Colors.black87),
+                      color: isSelected
+                          ? accent
+                          : (isDark ? Colors.white : Colors.black87),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1125,7 +1488,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                     description,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                   ),
                 ],

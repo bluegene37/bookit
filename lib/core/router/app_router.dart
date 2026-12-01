@@ -1,6 +1,7 @@
 // Gene - Nov, 03, 2026: Added Authentication (/login, /signup) and Profile (/profile) routes with Web Admin redirect
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/discovery/presentation/home_discovery_screen.dart';
 import '../../features/discovery/presentation/business_detail_screen.dart';
 import '../../features/booking_engine/presentation/universal_booking_screen.dart';
@@ -13,9 +14,68 @@ import '../../features/auth/presentation/profile_screen.dart';
 // Gene - Nov, 22, 2026: Added AuthCallbackScreen import for bookit.genexis.dev email verification redirects
 import '../../features/auth/presentation/auth_callback_screen.dart';
 
-// Gene - Nov, 03, 2026: Android & iOS are strictly Client-only; Web opens into Admin Portal
+// Gene - December, 2, 2026: Strictly validate post-login redirect targets to internal routes only (blocks open redirects like //evil.com or https://evil.com — fixes #22)
+String? sanitizeInternalRedirect(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  if (trimmed.contains('://') || trimmed.contains('\\')) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+  const allowedPrefixes = [
+    '/',
+    '/admin',
+    '/my-bookings',
+    '/notifications',
+    '/profile',
+    '/business/',
+    '/book/',
+    '/booking-return',
+  ];
+  final path = uri.path;
+  final allowed = allowedPrefixes.any(
+    (p) => p == '/' ? path == '/' : path == p || path.startsWith(p),
+  );
+  return allowed ? trimmed : null;
+}
+
+/*
+// Gene - Nov, 03, 2026: Previous initialLocation forced public web visitors into /admin login gate and lacked 404 errorBuilder
 final appRouter = GoRouter(
   initialLocation: kIsWeb ? '/admin' : '/',
+*/
+// Gene - December, 2, 2026: Default all platforms (including public Web) to Client Discovery '/', add branded 404 errorBuilder, sanitize login redirect, and add /booking-return for Stripe Checkout return (#22, #35, #10)
+final appRouter = GoRouter(
+  initialLocation: '/',
+  errorBuilder: (context, state) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.explore_off_rounded, size: 52),
+            const SizedBox(height: 14),
+            const Text(
+              'Page Not Found',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The page "${state.uri.path}" could not be found.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () => context.go('/'),
+              child: const Text('Return to Home'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
   routes: [
     GoRoute(
       path: '/',
@@ -24,14 +84,13 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/login',
       builder: (context, state) {
-        final redirect = state.uri.queryParameters['redirect'];
+        final redirect = sanitizeInternalRedirect(
+          state.uri.queryParameters['redirect'],
+        );
         return LoginScreen(redirectPath: redirect);
       },
     ),
-    GoRoute(
-      path: '/signup',
-      builder: (context, state) => const SignupScreen(),
-    ),
+    GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
     // Gene - Nov, 22, 2026: Added /auth/callback route for email confirmation & password recovery redirects
     GoRoute(
       path: '/auth/callback',
@@ -86,6 +145,11 @@ final appRouter = GoRouter(
     ),
     */
 
+    // Gene - December, 2, 2026: Dedicated return landing route after Stripe Checkout redirects
+    GoRoute(
+      path: '/booking-return',
+      builder: (context, state) => const ClientBookingsScreen(),
+    ),
     // Gene - Nov, 05, 2026: Enabled universal cross-platform access to /admin so business owners can manage practices on Mobile, Tablet, Desktop, and Web
     GoRoute(
       path: '/admin',

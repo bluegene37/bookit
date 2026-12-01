@@ -182,15 +182,18 @@ class Business {
     this.serviceArea = const {},
   });
 
-  int get slotIntervalMinutes => (settings['slot_interval_minutes'] as num?)?.toInt() ?? 30;
+  int get slotIntervalMinutes =>
+      (settings['slot_interval_minutes'] as num?)?.toInt() ?? 30;
   /*
   int get bufferMinutes => (settings['buffer_minutes'] as num?)?.toInt() ?? 10;
   */
   // Gene - Nov 07, 2026: Default bufferMinutes to 0 when not explicitly configured in business settings
   int get bufferMinutes => (settings['buffer_minutes'] as num?)?.toInt() ?? 0;
-  bool get requiresApproval => (settings['requires_approval'] as bool?) ?? false;
+  bool get requiresApproval =>
+      (settings['requires_approval'] as bool?) ?? false;
 
-  Map<String, dynamic>? get workingHours => settings['working_hours'] as Map<String, dynamic>?;
+  Map<String, dynamic>? get workingHours =>
+      settings['working_hours'] as Map<String, dynamic>?;
 
   /*
   // Gene - Nov 07, 2026: Hybrid payment channels configuration helper (Stripe Card, GCash, Maya, Bank Transfer)
@@ -214,16 +217,23 @@ class Business {
   */
   // Gene - Nov, 22, 2026: Database-driven scheduling, currency, CRM labels, and production-safe paymentMethodsConfig without fake merchant numbers in live mode
   String get currency => (settings['currency'] as String?) ?? 'USD';
-  int get advanceBookingDays => ((settings['advance_booking_days'] as num?)?.toInt() ?? 14).clamp(1, 365);
-  int get minNoticeHours => ((settings['min_notice_hours'] as num?)?.toInt() ?? 0).clamp(0, 168);
-  int get minDays => ((settings['min_days'] as num?)?.toInt() ?? 1).clamp(1, 365);
-  int get maxDays => ((settings['max_days'] as num?)?.toInt() ?? 30).clamp(minDays, 365);
+  int get advanceBookingDays =>
+      ((settings['advance_booking_days'] as num?)?.toInt() ?? 14).clamp(1, 365);
+  int get minNoticeHours =>
+      ((settings['min_notice_hours'] as num?)?.toInt() ?? 0).clamp(0, 168);
+  int get minDays =>
+      ((settings['min_days'] as num?)?.toInt() ?? 1).clamp(1, 365);
+  int get maxDays =>
+      ((settings['max_days'] as num?)?.toInt() ?? 30).clamp(minDays, 365);
 
   Map<String, dynamic> get paymentMethodsConfig {
     final raw = settings['payment_methods'];
     final hasExplicitConfig = raw is Map && raw.isNotEmpty;
-    final map = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-    final allowDemoDefaults = SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
+    final map = raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : <String, dynamic>{};
+    final allowDemoDefaults =
+        SupabaseConfig.isDemoModeEnabled && !SupabaseConfig.isConfigured;
 
     if (hasExplicitConfig) {
       return {
@@ -274,13 +284,17 @@ class Business {
 
   // Gene - Nov, 04, 2026: Modular UI and resource dynamic helpers for universal booking engine
   String get resourceType => (uiConfig['resource_type'] as String?) ?? 'person';
-  String get resourceLabel => (uiConfig['resource_label'] as String?) ?? 'Specialist';
-  String get serviceLabel => (uiConfig['service_label'] as String?) ?? 'Service';
+  String get resourceLabel =>
+      (uiConfig['resource_label'] as String?) ?? 'Specialist';
+  String get serviceLabel =>
+      (uiConfig['service_label'] as String?) ?? 'Service';
   // Gene - Nov, 22, 2026: Added industry-universal DB-driven UI label getters
   String get clientLabel => (uiConfig['client_label'] as String?) ?? 'Client';
   String get venueLabel => (uiConfig['venue_label'] as String?) ?? 'Venue';
-  String get bookingLabel => (uiConfig['booking_label'] as String?) ?? 'Booking';
-  String get crmFlagLabel => (uiConfig['crm_flag_label'] as String?) ?? 'Client Alerts & Flags';
+  String get bookingLabel =>
+      (uiConfig['booking_label'] as String?) ?? 'Booking';
+  String get crmFlagLabel =>
+      (uiConfig['crm_flag_label'] as String?) ?? 'Client Alerts & Flags';
   List<String> get crmFlagPresets {
     final raw = uiConfig['crm_flag_presets'];
     if (raw is List) {
@@ -288,7 +302,9 @@ class Business {
     }
     return const [];
   }
-  bool get showStaffSelection => (uiConfig['show_staff_selection'] as bool?) ?? true;
+
+  bool get showStaffSelection =>
+      (uiConfig['show_staff_selection'] as bool?) ?? true;
   List<Map<String, dynamic>> get intakeFields {
     final fields = uiConfig['intake_fields'];
     if (fields is List) {
@@ -313,14 +329,19 @@ class Business {
   List<String> get coveredCities {
     final raw = serviceArea['covered_cities'];
     if (raw is List) {
-      return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
     }
     return const [];
   }
+
   bool get requiresManualPaymentVerification =>
       (settings['require_manual_payment_verification'] as bool?) ??
       supportsHomeService;
-  bool get showGenderFilter => (uiConfig['show_gender_filter'] as bool?) ?? false;
+  bool get showGenderFilter =>
+      (uiConfig['show_gender_filter'] as bool?) ?? false;
   bool get requiresInspectionPhotos =>
       (uiConfig['require_inspection_photos'] as bool?) ?? false;
   bool get requiresSafetyCheckIn =>
@@ -487,14 +508,18 @@ class Business {
     final parsedSettings = json['settings'] != null
         ? Map<String, dynamic>.from(json['settings'] as Map)
         : const <String, dynamic>{};
-    final rawServiceArea = json['service_area'] ?? parsedSettings['service_area'];
+    final rawServiceArea =
+        json['service_area'] ?? parsedSettings['service_area'];
     return Business(
       id: json['id'] as String? ?? '00000000-0000-0000-0000-000000000000',
-      ownerId: json['owner_id'] as String? ?? '00000000-0000-0000-0000-000000000001',
+      ownerId:
+          json['owner_id'] as String? ?? '00000000-0000-0000-0000-000000000001',
       name: json['name'] as String? ?? 'Sample Practice / Studio',
       slug: json['slug'] as String? ?? 'sample-practice',
       category: json['category'] as String? ?? 'Healthcare & Clinics',
-      bookingModel: BookingModelType.fromString(json['booking_model'] as String? ?? 'slot_based'),
+      bookingModel: BookingModelType.fromString(
+        json['booking_model'] as String? ?? 'slot_based',
+      ),
       description: json['description'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,
@@ -510,13 +535,16 @@ class Business {
       isActive: json['is_active'] as bool? ?? true,
       stripeAccountId: json['stripe_account_id'] as String?,
       stripeChargesEnabled: json['stripe_charges_enabled'] as bool? ?? false,
-      platformFeePercent: (json['platform_fee_percent'] as num?)?.toDouble() ?? 2.50,
-      platformFeeFixed: (json['platform_fee_fixed'] as num?)?.toDouble() ?? 0.30,
+      platformFeePercent:
+          (json['platform_fee_percent'] as num?)?.toDouble() ?? 2.50,
+      platformFeeFixed:
+          (json['platform_fee_fixed'] as num?)?.toDouble() ?? 0.30,
       templateId: json['template_id'] as String?,
       uiConfig: json['ui_config'] != null
           ? Map<String, dynamic>.from(json['ui_config'] as Map)
           : const {},
-      fulfillmentMode: (json['fulfillment_mode'] as String?) ??
+      fulfillmentMode:
+          (json['fulfillment_mode'] as String?) ??
           (parsedSettings['fulfillment_mode'] as String?) ??
           'in_venue',
       serviceArea: rawServiceArea is Map

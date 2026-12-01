@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly CRM load error display
 import '../../../../core/utils/app_error_formatter.dart';
@@ -24,10 +25,8 @@ class ClientsCrmTab extends ConsumerWidget {
   void _openClientDossier(BuildContext context, ClientCrmProfile client) {
     showDialog(
       context: context,
-      builder: (context) => ClientDossierModal(
-        client: client,
-        businessId: businessId,
-      ),
+      builder: (context) =>
+          ClientDossierModal(client: client, businessId: businessId),
     );
   }
 
@@ -41,7 +40,9 @@ class ClientsCrmTab extends ConsumerWidget {
     final selectedTag = ref.watch(crmSelectedTagProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -58,13 +59,18 @@ class ClientsCrmTab extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  color: isDark
+                      ? NeumorphicColors.darkTextPrimary
+                      : NeumorphicColors.lightTextPrimary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'Track ${clientLabel.toLowerCase()} visit histories, lifetime value (LTV), preferences, and staff notes',
-                style: TextStyle(fontSize: 13, color: isDark ? Colors.white60 : Colors.black54),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isDark ? Colors.white60 : Colors.black54,
+                ),
               ),
             ],
           ),
@@ -89,7 +95,8 @@ class ClientsCrmTab extends ConsumerWidget {
                 child: Text(
                   AppErrorFormatter.format(
                     err,
-                    fallback: 'Unable to load clients right now. Please try again.',
+                    fallback:
+                        'Unable to load clients right now. Please try again.',
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -98,19 +105,36 @@ class ClientsCrmTab extends ConsumerWidget {
             data: (allClients) {
               // Calculate High-Level Metrics
               final totalClients = allClients.length;
-              final returningClients = allClients.where((c) => c.totalVisits > 1).length;
-              final returningRate = totalClients > 0 ? (returningClients / totalClients) * 100 : 0.0;
-              final totalGross = allClients.fold<double>(0.0, (acc, c) => acc + c.totalSpend);
+              final returningClients = allClients
+                  .where((c) => c.totalVisits > 1)
+                  .length;
+              final returningRate = totalClients > 0
+                  ? (returningClients / totalClients) * 100
+                  : 0.0;
+              final totalGross = allClients.fold<double>(
+                0.0,
+                (acc, c) => acc + c.totalSpend,
+              );
               final avgLtv = totalClients > 0 ? totalGross / totalClients : 0.0;
-              final vipCount = allClients.where((c) => c.statusTag == 'VIP').length;
+              final vipCount = allClients
+                  .where((c) => c.statusTag == 'VIP')
+                  .length;
 
               // Filtered list
               final filtered = allClients.where((client) {
-                final matchQuery = searchQuery.isEmpty ||
-                    client.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
-                    (client.email != null && client.email!.toLowerCase().contains(searchQuery.toLowerCase())) ||
-                    (client.phone != null && client.phone!.contains(searchQuery));
-                final matchTag = selectedTag == 'All' || client.statusTag == selectedTag;
+                final matchQuery =
+                    searchQuery.isEmpty ||
+                    client.name.toLowerCase().contains(
+                      searchQuery.toLowerCase(),
+                    ) ||
+                    (client.email != null &&
+                        client.email!.toLowerCase().contains(
+                          searchQuery.toLowerCase(),
+                        )) ||
+                    (client.phone != null &&
+                        client.phone!.contains(searchQuery));
+                final matchTag =
+                    selectedTag == 'All' || client.statusTag == selectedTag;
                 return matchQuery && matchTag;
               }).toList();
 
@@ -170,20 +194,39 @@ class ClientsCrmTab extends ConsumerWidget {
                         flex: 3,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2330) : Colors.white,
+                            color: isDark
+                                ? const Color(0xFF1E2330)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF2D3748) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? const Color(0xFF2D3748)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: TextField(
-                            onChanged: (val) => ref.read(crmSearchQueryProvider.notifier).state = val,
+                            onChanged: (val) =>
+                                ref
+                                        .read(crmSearchQueryProvider.notifier)
+                                        .state =
+                                    val,
                             decoration: InputDecoration(
-                              hintText: 'Search ${clientLabel.toLowerCase()}s by name, email, or phone...',
-                              hintStyle: TextStyle(fontSize: 13, color: isDark ? Colors.white38 : Colors.black38),
-                              prefixIcon: Icon(Icons.search, size: 18, color: accent),
+                              hintText:
+                                  'Search ${clientLabel.toLowerCase()}s by name, email, or phone...',
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.search,
+                                size: 18,
+                                color: accent,
+                              ),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
                             ),
                           ),
                         ),
@@ -194,17 +237,26 @@ class ClientsCrmTab extends ConsumerWidget {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: ['All', 'VIP', 'Regular', 'New', 'Lapsed'].map((tag) {
-                              final isSelected = selectedTag == tag;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: NeumorphicChip(
-                                  label: tag,
-                                  isSelected: isSelected,
-                                  onTap: () => ref.read(crmSelectedTagProvider.notifier).state = tag,
-                                ),
-                              );
-                            }).toList(),
+                            children: ['All', 'VIP', 'Regular', 'New', 'Lapsed']
+                                .map((tag) {
+                                  final isSelected = selectedTag == tag;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: NeumorphicChip(
+                                      label: tag,
+                                      isSelected: isSelected,
+                                      onTap: () =>
+                                          ref
+                                                  .read(
+                                                    crmSelectedTagProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              tag,
+                                    ),
+                                  );
+                                })
+                                .toList(),
                           ),
                         ),
                       ),
@@ -219,13 +271,19 @@ class ClientsCrmTab extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Column(
                           children: [
-                            Icon(Icons.search_off_rounded, size: 48, color: isDark ? Colors.white24 : Colors.black26),
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 48,
+                              color: isDark ? Colors.white24 : Colors.black26,
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'No ${clientLabel.toLowerCase()}s match your search criteria',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextSecondary
+                                    : NeumorphicColors.lightTextSecondary,
                               ),
                             ),
                           ],
@@ -246,8 +304,14 @@ class ClientsCrmTab extends ConsumerWidget {
                                 radius: 22,
                                 backgroundColor: accent.withValues(alpha: 0.12),
                                 child: Text(
-                                  client.name.isNotEmpty ? client.name[0].toUpperCase() : 'P',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: accent),
+                                  client.name.isNotEmpty
+                                      ? client.name[0].toUpperCase()
+                                      : 'P',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: accent,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 16),
@@ -266,7 +330,11 @@ class ClientsCrmTab extends ConsumerWidget {
                                             style: TextStyle(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w700,
-                                              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                              color: isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextPrimary
+                                                  : NeumorphicColors
+                                                        .lightTextPrimary,
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -281,23 +349,37 @@ class ClientsCrmTab extends ConsumerWidget {
                                       '${client.email ?? 'No email'} • ${client.phone ?? 'No phone'}',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextSecondary
+                                            : NeumorphicColors
+                                                  .lightTextSecondary,
                                       ),
                                     ),
                                     if (client.medicalFlags.isNotEmpty) ...[
                                       const SizedBox(height: 4),
                                       Wrap(
                                         spacing: 4,
-                                        children: client.medicalFlags.map((flag) {
+                                        children: client.medicalFlags.map((
+                                          flag,
+                                        ) {
                                           return Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1,
+                                            ),
                                             decoration: BoxDecoration(
-                                              color: NeumorphicColors.error.withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(6),
+                                              color: NeumorphicColors.error
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                             ),
                                             child: Text(
                                               flag,
-                                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: NeumorphicColors.error),
+                                              style: const TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: NeumorphicColors.error,
+                                              ),
                                             ),
                                           );
                                         }).toList(),
@@ -318,7 +400,9 @@ class ClientsCrmTab extends ConsumerWidget {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextPrimary
+                                            : NeumorphicColors.lightTextPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -328,7 +412,9 @@ class ClientsCrmTab extends ConsumerWidget {
                                           : 'No prior visits',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? Colors.white54 : Colors.black54,
+                                        color: isDark
+                                            ? Colors.white54
+                                            : Colors.black54,
                                       ),
                                     ),
                                   ],
@@ -354,7 +440,9 @@ class ClientsCrmTab extends ConsumerWidget {
                                       'Lifetime Spend',
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: isDark ? Colors.white38 : Colors.black38,
+                                        color: isDark
+                                            ? Colors.white38
+                                            : Colors.black38,
                                       ),
                                     ),
                                   ],
@@ -364,10 +452,16 @@ class ClientsCrmTab extends ConsumerWidget {
                               // Action: Open Dossier
                               NeumorphicButton(
                                 height: 38,
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 icon: Icons.folder_shared_outlined,
-                                onPressed: () => _openClientDossier(context, client),
-                                child: const Text('Open Dossier', style: TextStyle(fontSize: 12)),
+                                onPressed: () =>
+                                    _openClientDossier(context, client),
+                                child: const Text(
+                                  'Open Dossier',
+                                  style: TextStyle(fontSize: 12),
+                                ),
                               ),
                             ],
                           ),

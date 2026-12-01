@@ -174,12 +174,17 @@ class Payment {
     return Payment(
       id: json['id'] as String? ?? 'pay-fallback-0',
       bookingId: json['booking_id'] as String? ?? 'bk-fallback-0',
-      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
-      clientId: json['client_id'] as String? ?? '00000000-0000-0000-0000-000000000003',
+      businessId:
+          json['business_id'] as String? ??
+          '00000000-0000-0000-0000-000000000000',
+      clientId:
+          json['client_id'] as String? ??
+          '00000000-0000-0000-0000-000000000003',
       stripeSessionId: json['stripe_session_id'] as String?,
       stripePaymentIntentId: json['stripe_payment_intent_id'] as String?,
       grossAmount: gross,
-      applicationFeeAmount: (json['application_fee_amount'] as num?)?.toDouble() ?? 0.0,
+      applicationFeeAmount:
+          (json['application_fee_amount'] as num?)?.toDouble() ?? 0.0,
       stripeFeeAmount: (json['stripe_fee_amount'] as num?)?.toDouble() ?? 0.0,
       netAmount: net,
       currency: json['currency'] as String? ?? 'usd',

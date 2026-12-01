@@ -1,12 +1,15 @@
 // Gene - Nov, 05, 2026: Tactile Neumorphic Digital Boarding Pass modal with scannable QR code and check-in status
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
 import '../../../../models/booking.dart';
 import '../../../../services/calendar_sync_service.dart';
+import '../../../../services/platform_config_service.dart';
 
 class BookingQrPassModal extends StatelessWidget {
   final Booking booking;
@@ -21,21 +24,45 @@ class BookingQrPassModal extends StatelessWidget {
     );
   }
 
-  String get _checkinUrl {
-    final token = booking.qrToken ?? (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id);
-    return 'https://bookit.app/checkin/${booking.id}?token=$token';
+  // Gene - December, 2, 2026: Resolve check-in pass base URL dynamically from PlatformConfig (#39)
+  String _checkinUrlFor(BuildContext context) {
+    String base = 'https://bookit.genexis.dev';
+    try {
+      final cfg = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(activePlatformConfigProvider);
+      final configured = cfg.standeePresets.publicBaseUrl.trim().replaceAll(
+        RegExp(r'/+$'),
+        '',
+      );
+      if (configured.isNotEmpty) base = configured;
+    } catch (_) {}
+    final token =
+        booking.qrToken ??
+        (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id);
+    return '$base/checkin/${booking.id}?token=$token';
   }
 
   String get _passId {
-    return booking.qrToken ?? (booking.id.length >= 8 ? booking.id.substring(0, 8).toUpperCase() : booking.id.toUpperCase());
+    return booking.qrToken ??
+        (booking.id.length >= 8
+            ? booking.id.substring(0, 8).toUpperCase()
+            : booking.id.toUpperCase());
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -59,7 +86,11 @@ class BookingQrPassModal extends StatelessWidget {
                         color: accent.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.confirmation_number_outlined, size: 20, color: accent),
+                      child: Icon(
+                        Icons.confirmation_number_outlined,
+                        size: 20,
+                        color: accent,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -90,8 +121,13 @@ class BookingQrPassModal extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded, size: 20, color: textSecondary),
-                      onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: textSecondary,
+                      ),
+                      onPressed: () =>
+                          Navigator.of(context, rootNavigator: true).pop(),
                       tooltip: 'Close',
                     ),
                   ],
@@ -109,7 +145,9 @@ class BookingQrPassModal extends StatelessWidget {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.3 : 0.06,
+                        ),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -128,7 +166,7 @@ class BookingQrPassModal extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    booking.businessName ?? 'Clinic / Practice',
+                                    booking.businessName ?? 'BookIt Venue',
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
@@ -139,11 +177,16 @@ class BookingQrPassModal extends StatelessWidget {
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: accent.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: accent.withValues(alpha: 0.3)),
+                                    border: Border.all(
+                                      color: accent.withValues(alpha: 0.3),
+                                    ),
                                   ),
                                   child: Text(
                                     _passId,
@@ -176,7 +219,7 @@ class BookingQrPassModal extends StatelessWidget {
                                   Icon(Icons.person_outline_rounded, size: 15, color: textSecondary),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Patient: ${booking.clientName}',
+                                    'Client: ${booking.clientName}',
                                     style: TextStyle(fontSize: 13, color: textPrimary, fontWeight: FontWeight.w500),
                                   ),
                                 ],
@@ -202,12 +245,20 @@ class BookingQrPassModal extends StatelessWidget {
                             if (booking.clientName != null) ...[
                               Row(
                                 children: [
-                                  Icon(Icons.person_outline_rounded, size: 15, color: textSecondary),
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 15,
+                                    color: textSecondary,
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       'Patient: ${booking.clientName}',
-                                      style: TextStyle(fontSize: 13, color: textPrimary, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -220,12 +271,20 @@ class BookingQrPassModal extends StatelessWidget {
                             if (booking.staffName != null) ...[
                               Row(
                                 children: [
-                                  Icon(Icons.badge_outlined, size: 15, color: textSecondary),
+                                  Icon(
+                                    Icons.badge_outlined,
+                                    size: 15,
+                                    color: textSecondary,
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       'Specialist: ${booking.staffName}',
-                                      style: TextStyle(fontSize: 13, color: textPrimary, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -237,7 +296,11 @@ class BookingQrPassModal extends StatelessWidget {
 
                             Row(
                               children: [
-                                Icon(Icons.access_time_rounded, size: 15, color: accent),
+                                Icon(
+                                  Icons.access_time_rounded,
+                                  size: 15,
+                                  color: accent,
+                                ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
@@ -262,8 +325,12 @@ class BookingQrPassModal extends StatelessWidget {
                             width: 14,
                             height: 24,
                             decoration: BoxDecoration(
-                              color: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
-                              borderRadius: const BorderRadius.horizontal(right: Radius.circular(12)),
+                              color: isDark
+                                  ? NeumorphicColors.darkSurface
+                                  : NeumorphicColors.lightSurface,
+                              borderRadius: const BorderRadius.horizontal(
+                                right: Radius.circular(12),
+                              ),
                             ),
                           ),
                           Expanded(
@@ -272,9 +339,12 @@ class BookingQrPassModal extends StatelessWidget {
                                 final boxWidth = constraints.constrainWidth();
                                 const dashWidth = 6.0;
                                 const dashSpace = 4.0;
-                                final dashCount = (boxWidth / (dashWidth + dashSpace)).floor();
+                                final dashCount =
+                                    (boxWidth / (dashWidth + dashSpace))
+                                        .floor();
                                 return Flex(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   direction: Axis.horizontal,
                                   children: List.generate(dashCount, (_) {
                                     return SizedBox(
@@ -282,7 +352,9 @@ class BookingQrPassModal extends StatelessWidget {
                                       height: 1.5,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                          color: isDark ? Colors.white24 : Colors.black26,
+                                          color: isDark
+                                              ? Colors.white24
+                                              : Colors.black26,
                                         ),
                                       ),
                                     );
@@ -295,8 +367,12 @@ class BookingQrPassModal extends StatelessWidget {
                             width: 14,
                             height: 24,
                             decoration: BoxDecoration(
-                              color: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
-                              borderRadius: const BorderRadius.horizontal(left: Radius.circular(12)),
+                              color: isDark
+                                  ? NeumorphicColors.darkSurface
+                                  : NeumorphicColors.lightSurface,
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(12),
+                              ),
                             ),
                           ),
                         ],
@@ -312,7 +388,10 @@ class BookingQrPassModal extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: Colors.black12, width: 1.5),
+                                border: Border.all(
+                                  color: Colors.black12,
+                                  width: 1.5,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.08),
@@ -322,7 +401,7 @@ class BookingQrPassModal extends StatelessWidget {
                                 ],
                               ),
                               child: QrImageView(
-                                data: _checkinUrl,
+                                data: _checkinUrlFor(context),
                                 version: QrVersions.auto,
                                 size: 180,
                                 backgroundColor: Colors.white,
@@ -372,18 +451,32 @@ class BookingQrPassModal extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.share_outlined, size: 16),
-                        label: const Text('Share Pass', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        label: const Text(
+                          'Share Pass',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: textPrimary,
-                          side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          side: BorderSide(
+                            color: isDark ? Colors.white24 : Colors.black12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         onPressed: () {
-                          Clipboard.setData(ClipboardData(text: _checkinUrl));
+                          Clipboard.setData(
+                            ClipboardData(text: _checkinUrlFor(context)),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Boarding pass check-in link copied to clipboard: $_checkinUrl'),
+                              content: Text(
+                                'Boarding pass check-in link copied to clipboard: $_checkinUrlFor(context)',
+                              ),
                               backgroundColor: accent,
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -395,12 +488,19 @@ class BookingQrPassModal extends StatelessWidget {
                     Expanded(
                       child: PopupMenuButton<String>(
                         tooltip: 'Add to Calendar',
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         onSelected: (val) async {
                           if (val == 'google') {
-                            await CalendarSyncService.openGoogleCalendar(booking: booking);
+                            await CalendarSyncService.openGoogleCalendar(
+                              booking: booking,
+                            );
                           } else if (val == 'ics') {
-                            final success = await CalendarSyncService.downloadIcsFile(booking: booking);
+                            final success =
+                                await CalendarSyncService.downloadIcsFile(
+                                  booking: booking,
+                                );
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -423,7 +523,10 @@ class BookingQrPassModal extends StatelessWidget {
                               children: [
                                 Icon(Icons.open_in_new, size: 16),
                                 SizedBox(width: 8),
-                                Text('Google Calendar', style: TextStyle(fontSize: 13)),
+                                Text(
+                                  'Google Calendar',
+                                  style: TextStyle(fontSize: 13),
+                                ),
                               ],
                             ),
                           ),
@@ -433,15 +536,23 @@ class BookingQrPassModal extends StatelessWidget {
                               children: [
                                 Icon(Icons.download_rounded, size: 16),
                                 SizedBox(width: 8),
-                                Text('Download .ICS File', style: TextStyle(fontSize: 13)),
+                                Text(
+                                  'Download .ICS File',
+                                  style: TextStyle(fontSize: 13),
+                                ),
                               ],
                             ),
                           ),
                         ],
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 8,
+                          ),
                           decoration: BoxDecoration(
-                            border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
+                            border: Border.all(
+                              color: isDark ? Colors.white24 : Colors.black12,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
@@ -450,7 +561,11 @@ class BookingQrPassModal extends StatelessWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.calendar_today_rounded, size: 16, color: accent),
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                  color: accent,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Add to Calendar',
@@ -472,7 +587,8 @@ class BookingQrPassModal extends StatelessWidget {
 
                 // Dismiss Button
                 NeumorphicButton(
-                  onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+                  onPressed: () =>
+                      Navigator.of(context, rootNavigator: true).pop(),
                   child: const Text('Dismiss Pass'),
                 ),
               ],

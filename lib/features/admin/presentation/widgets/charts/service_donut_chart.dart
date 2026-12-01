@@ -1,5 +1,6 @@
 // Gene - Nov 06, 2026: Service Revenue & Booking Share Donut Chart for Admin Web Dashboard
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:bookit/core/theme/neumorphic_colors.dart';
@@ -39,13 +40,25 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
-    final totalAmount = widget.items.fold<double>(0.0, (sum, i) => sum + i.amount);
+    final totalAmount = widget.items.fold<double>(
+      0.0,
+      (sum, i) => sum + i.amount,
+    );
 
-    final activeItem = (_hoveredIndex != null && _hoveredIndex! >= 0 && _hoveredIndex! < widget.items.length)
+    final activeItem =
+        (_hoveredIndex != null &&
+            _hoveredIndex! >= 0 &&
+            _hoveredIndex! < widget.items.length)
         ? widget.items[_hoveredIndex!]
         : null;
 
@@ -154,7 +167,9 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
             children: widget.items.asMap().entries.map((entry) {
               final idx = entry.key;
               final item = entry.value;
-              final pct = totalAmount > 0 ? (item.amount / totalAmount) * 100 : 0.0;
+              final pct = totalAmount > 0
+                  ? (item.amount / totalAmount) * 100
+                  : 0.0;
               final isHovered = _hoveredIndex == idx;
 
               // Gene - Nov, 14, 2026: Add Semantics button/label and >= 48dp touch height on donut legend rows
@@ -165,65 +180,72 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
                   button: true,
                   selected: isHovered,
                   excludeSemantics: true,
-                  label: '${item.name}, \$${NumberFormat('#,##0').format(item.amount)}, ${pct.toStringAsFixed(0)} percent',
+                  label:
+                      '${item.name}, \$${NumberFormat('#,##0').format(item.amount)}, ${pct.toStringAsFixed(0)} percent',
                   child: GestureDetector(
-                    onTap: () => setState(() => _hoveredIndex = isHovered ? null : idx),
+                    onTap: () =>
+                        setState(() => _hoveredIndex = isHovered ? null : idx),
                     child: AnimatedContainer(
                       constraints: const BoxConstraints(minHeight: 48),
                       duration: const Duration(milliseconds: 180),
                       margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isHovered
-                          ? item.color.withValues(alpha: 0.12)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: item.color,
-                            shape: BoxShape.circle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isHovered
+                            ? item.color.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: item.color,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isHovered
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '\$${NumberFormat('#,##0').format(item.amount)}',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: isHovered ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: FontWeight.w700,
                               color: textPrimary,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '\$${NumberFormat('#,##0').format(item.amount)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: textPrimary,
+                          const SizedBox(width: 8),
+                          Text(
+                            '${pct.toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${pct.toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: textSecondary,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 ),
               );
             }).toList(),

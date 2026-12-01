@@ -1,5 +1,6 @@
 // Gene - Nov, 05, 2026: Safe Network Image with Neumorphic loading skeleton and graceful fallback rendering
 import 'package:flutter/material.dart';
+
 import '../theme/neumorphic_colors.dart';
 
 class SafeNetworkImage extends StatelessWidget {
@@ -23,8 +24,12 @@ class SafeNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fallbackBg = isDark ? NeumorphicColors.darkHighlight : NeumorphicColors.lightShadow.withValues(alpha: 0.3);
-    final iconColor = isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted;
+    final fallbackBg = isDark
+        ? NeumorphicColors.darkHighlight
+        : NeumorphicColors.lightShadow.withValues(alpha: 0.3);
+    final iconColor = isDark
+        ? NeumorphicColors.darkTextMuted
+        : NeumorphicColors.lightTextMuted;
 
     final imageWidget = (imageUrl == null || imageUrl!.trim().isEmpty)
         ? _buildFallback(fallbackBg, iconColor)
@@ -43,20 +48,19 @@ class SafeNetworkImage extends StatelessWidget {
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     value: loadingProgress.expectedTotalBytes != null
-                        ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                        ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
                         : null,
                   ),
                 ),
               );
             },
-            errorBuilder: (context, error, stackTrace) => _buildFallback(fallbackBg, iconColor),
+            errorBuilder: (context, error, stackTrace) =>
+                _buildFallback(fallbackBg, iconColor),
           );
 
     if (borderRadius != null) {
-      return ClipRRect(
-        borderRadius: borderRadius!,
-        child: imageWidget,
-      );
+      return ClipRRect(borderRadius: borderRadius!, child: imageWidget);
     }
 
     return imageWidget;
@@ -68,7 +72,11 @@ class SafeNetworkImage extends StatelessWidget {
       height: height,
       color: bgColor,
       alignment: Alignment.center,
-      child: Icon(fallbackIcon, size: (height != null && height! < 60) ? 20 : 36, color: iconColor),
+      child: Icon(
+        fallbackIcon,
+        size: (height != null && height! < 60) ? 20 : 36,
+        color: iconColor,
+      ),
     );
   }
 }

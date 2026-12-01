@@ -9,7 +9,9 @@ import 'package:bookit/features/admin/presentation/admin_shell_screen.dart';
 
 void main() {
   group('LiveReceptionQueueTab Tests', () {
-    testWidgets('LiveReceptionQueueTab displays 4 swimlanes with wait timers', (tester) async {
+    testWidgets('LiveReceptionQueueTab displays 4 swimlanes with wait timers', (
+      tester,
+    ) async {
       final now = DateTime.now();
       final dummyBookings = [
         Booking(
@@ -52,12 +54,12 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            bookingsProvider.overrideWith((ref) => BookingNotifier()..state = dummyBookings),
+            bookingsProvider.overrideWith(
+              (ref) => BookingNotifier()..state = dummyBookings,
+            ),
           ],
           child: const MaterialApp(
-            home: Scaffold(
-              body: LiveReceptionQueueTab(businessId: 'biz-1'),
-            ),
+            home: Scaffold(body: LiveReceptionQueueTab(businessId: 'biz-1')),
           ),
         ),
       );
@@ -72,72 +74,77 @@ void main() {
       expect(find.text('Charlie In-Service'), findsOneWidget);
     });
 
-    testWidgets('LiveReceptionQueueTab renders SLA wait time badges correctly', (tester) async {
-      final now = DateTime.now();
-      final dummyBookings = [
-        // < 10m: Soft teal
-        Booking(
-          id: 'b-teal',
-          businessId: 'biz-1',
-          clientId: 'c-1',
-          clientName: 'Teal Patient',
-          serviceName: 'Consultation',
-          bookingModel: 'slot_based',
-          totalPrice: 50.0,
-          createdAt: now,
-          status: 'checked_in',
-          checkedInAt: now.subtract(const Duration(minutes: 4)),
-        ),
-        // 10-15m: Amber
-        Booking(
-          id: 'b-amber',
-          businessId: 'biz-1',
-          clientId: 'c-2',
-          clientName: 'Amber Patient',
-          serviceName: 'Cleaning',
-          bookingModel: 'slot_based',
-          totalPrice: 60.0,
-          createdAt: now,
-          status: 'checked_in',
-          checkedInAt: now.subtract(const Duration(minutes: 12)),
-        ),
-        // > 15m: Red alert SLA Target Exceeded
-        Booking(
-          id: 'b-red',
-          businessId: 'biz-1',
-          clientId: 'c-3',
-          clientName: 'Red Patient',
-          serviceName: 'Emergency',
-          bookingModel: 'slot_based',
-          totalPrice: 70.0,
-          createdAt: now,
-          status: 'checked_in',
-          checkedInAt: now.subtract(const Duration(minutes: 18)),
-        ),
-      ];
+    testWidgets(
+      'LiveReceptionQueueTab renders SLA wait time badges correctly',
+      (tester) async {
+        final now = DateTime.now();
+        final dummyBookings = [
+          // < 10m: Soft teal
+          Booking(
+            id: 'b-teal',
+            businessId: 'biz-1',
+            clientId: 'c-1',
+            clientName: 'Teal Patient',
+            serviceName: 'Consultation',
+            bookingModel: 'slot_based',
+            totalPrice: 50.0,
+            createdAt: now,
+            status: 'checked_in',
+            checkedInAt: now.subtract(const Duration(minutes: 4)),
+          ),
+          // 10-15m: Amber
+          Booking(
+            id: 'b-amber',
+            businessId: 'biz-1',
+            clientId: 'c-2',
+            clientName: 'Amber Patient',
+            serviceName: 'Cleaning',
+            bookingModel: 'slot_based',
+            totalPrice: 60.0,
+            createdAt: now,
+            status: 'checked_in',
+            checkedInAt: now.subtract(const Duration(minutes: 12)),
+          ),
+          // > 15m: Red alert SLA Target Exceeded
+          Booking(
+            id: 'b-red',
+            businessId: 'biz-1',
+            clientId: 'c-3',
+            clientName: 'Red Patient',
+            serviceName: 'Emergency',
+            bookingModel: 'slot_based',
+            totalPrice: 70.0,
+            createdAt: now,
+            status: 'checked_in',
+            checkedInAt: now.subtract(const Duration(minutes: 18)),
+          ),
+        ];
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            bookingsProvider.overrideWith((ref) => BookingNotifier()..state = dummyBookings),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: LiveReceptionQueueTab(businessId: 'biz-1'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              bookingsProvider.overrideWith(
+                (ref) => BookingNotifier()..state = dummyBookings,
+              ),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(body: LiveReceptionQueueTab(businessId: 'biz-1')),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
 
-      // Check badges
-      expect(find.textContaining('04m'), findsOneWidget);
-      expect(find.textContaining('12m'), findsOneWidget);
-      expect(find.textContaining('Target Exceeded'), findsOneWidget);
-    });
+        // Check badges
+        expect(find.textContaining('04m'), findsOneWidget);
+        expect(find.textContaining('12m'), findsOneWidget);
+        expect(find.textContaining('Target Exceeded'), findsOneWidget);
+      },
+    );
 
-    testWidgets('1-Tap workflow action buttons update booking status', (tester) async {
+    testWidgets('1-Tap workflow action buttons update booking status', (
+      tester,
+    ) async {
       final now = DateTime.now();
       final dummyBookings = [
         Booking(
@@ -179,7 +186,9 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          bookingsProvider.overrideWith((ref) => BookingNotifier()..state = dummyBookings),
+          bookingsProvider.overrideWith(
+            (ref) => BookingNotifier()..state = dummyBookings,
+          ),
         ],
       );
 
@@ -187,9 +196,7 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-            home: Scaffold(
-              body: LiveReceptionQueueTab(businessId: 'biz-1'),
-            ),
+            home: Scaffold(body: LiveReceptionQueueTab(businessId: 'biz-1')),
           ),
         ),
       );
@@ -202,7 +209,13 @@ void main() {
       await tester.tap(checkInBtn);
       await tester.pumpAndSettle();
 
-      expect(container.read(bookingsProvider).firstWhere((b) => b.id == 'b-exp').status, 'checked_in');
+      expect(
+        container
+            .read(bookingsProvider)
+            .firstWhere((b) => b.id == 'b-exp')
+            .status,
+        'checked_in',
+      );
 
       // Tap [Call In / Start] on Waiting card (b-wait)
       final callInBtns = find.widgetWithText(InkWell, 'Call In / Start');
@@ -210,7 +223,13 @@ void main() {
       await tester.tap(callInBtns.last);
       await tester.pumpAndSettle();
 
-      expect(container.read(bookingsProvider).firstWhere((b) => b.id == 'b-wait').status, 'in_service');
+      expect(
+        container
+            .read(bookingsProvider)
+            .firstWhere((b) => b.id == 'b-wait')
+            .status,
+        'in_service',
+      );
 
       // Tap [Complete & Invoice] on In-Service card (b-serv)
       final completeBtns = find.widgetWithText(InkWell, 'Complete & Invoice');
@@ -218,10 +237,18 @@ void main() {
       await tester.tap(completeBtns.last);
       await tester.pumpAndSettle();
 
-      expect(container.read(bookingsProvider).firstWhere((b) => b.id == 'b-serv').status, 'completed');
+      expect(
+        container
+            .read(bookingsProvider)
+            .firstWhere((b) => b.id == 'b-serv')
+            .status,
+        'completed',
+      );
     });
 
-    testWidgets('AdminShellScreen includes Queue navigation destination', (tester) async {
+    testWidgets('AdminShellScreen includes Queue navigation destination', (
+      tester,
+    ) async {
       final hasQueueRail = AdminShellScreen.railDestinations.any((d) {
         if (d.label is Text) {
           return (d.label as Text).data == 'Queue';

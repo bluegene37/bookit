@@ -42,18 +42,25 @@ void main() {
         'description': 'Full dental care setup',
         'icon': 'medical_information_rounded',
         'booking_model': 'slot_based',
-        'default_settings': {
-          'slot_interval_minutes': 30,
-          'buffer_minutes': 10,
-        },
+        'default_settings': {'slot_interval_minutes': 30, 'buffer_minutes': 10},
         'ui_config': {
           'resource_type': 'person',
           'resource_label': 'Dentist / Specialist',
           'service_label': 'Dental Procedure',
           'show_staff_selection': true,
           'intake_fields': [
-            {'id': 'insurance', 'label': 'Dental Insurance?', 'type': 'boolean', 'required': false},
-            {'id': 'complaint', 'label': 'Symptoms', 'type': 'textarea', 'required': true},
+            {
+              'id': 'insurance',
+              'label': 'Dental Insurance?',
+              'type': 'boolean',
+              'required': false,
+            },
+            {
+              'id': 'complaint',
+              'label': 'Symptoms',
+              'type': 'textarea',
+              'required': true,
+            },
           ],
         },
         'starter_services': [
@@ -98,7 +105,12 @@ void main() {
           'service_label': 'Treatment',
           'show_staff_selection': true,
           'intake_fields': [
-            {'id': 'allergies', 'label': 'Allergies', 'type': 'text', 'required': false},
+            {
+              'id': 'allergies',
+              'label': 'Allergies',
+              'type': 'text',
+              'required': false,
+            },
           ],
         },
       );

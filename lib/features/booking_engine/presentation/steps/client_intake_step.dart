@@ -1,6 +1,7 @@
 // Gene - Nov, 03, 2026: Step 3 - Client Intake Form for clinical symptoms and special requests
 // Gene - Nov, 04, 2026: Dynamic Intake Form rendering custom template intake fields (boolean, text, textarea)
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_text_field.dart';
 import '../../../../models/service_item.dart';
@@ -117,7 +118,8 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
     super.initState();
     final hasCustomFields =
         widget.business != null && widget.business!.intakeFields.isNotEmpty;
-    final savedGeneral = widget.initialResponses['__additional_notes']?.toString();
+    final savedGeneral = widget.initialResponses['__additional_notes']
+        ?.toString();
     _notesController = TextEditingController(
       text: hasCustomFields ? (savedGeneral ?? '') : widget.initialNotes,
     );
@@ -131,7 +133,8 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
           _dynamicBooleans[id] = saved is bool ? saved : false;
         } else if (type == 'select') {
           final options =
-              (field['options'] as List?)?.map((e) => e.toString()).toList() ?? [];
+              (field['options'] as List?)?.map((e) => e.toString()).toList() ??
+              [];
           final savedStr = saved?.toString();
           _dynamicSelects[id] = (savedStr != null && options.contains(savedStr))
               ? savedStr
@@ -223,14 +226,16 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
           if (val.isNotEmpty) {
             buffer.writeln('$label: $val');
           }
-        // Gene - Nov 06, 2026: Format multi-select choices and signed waivers into appointment clinical notes
+          // Gene - Nov 06, 2026: Format multi-select choices and signed waivers into appointment clinical notes
         } else if (type == 'multiselect') {
           final set = _dynamicMultiSelects[id] ?? <String>{};
           if (set.isNotEmpty) {
             buffer.writeln('$label: ${set.join(', ')}');
           }
         } else if (type == 'signature') {
-          final signed = _dynamicSignatures[id] == true ? 'Acknowledged & Signed' : 'Pending Signature';
+          final signed = _dynamicSignatures[id] == true
+              ? 'Acknowledged & Signed'
+              : 'Pending Signature';
           buffer.writeln('$label: $signed');
         } else {
           final val = _dynamicControllers[id]?.text.trim() ?? '';
@@ -262,7 +267,9 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
     final intakeFields = widget.business?.intakeFields ?? [];
 
     return SingleChildScrollView(
@@ -279,7 +286,9 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -287,7 +296,9 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
             'Please complete the preliminary intake details below to ensure your booking is prepared with care.',
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 20),
@@ -339,14 +350,25 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
 
               // Gene - Nov 06, 2026: Added select dropdown, contraindication alert banner, and helper text rendering
               if (type == 'select') {
-                final options = (field['options'] as List?)?.map((e) => e.toString()).toList() ?? [];
-                final selectedVal = _dynamicSelects[id] ?? (options.isNotEmpty ? options.first : '');
+                final options =
+                    (field['options'] as List?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    [];
+                final selectedVal =
+                    _dynamicSelects[id] ??
+                    (options.isNotEmpty ? options.first : '');
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -354,18 +376,28 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                       children: [
                         Text(
                           label + (required ? ' *' : ''),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
-                            value: options.contains(selectedVal) ? selectedVal : (options.isNotEmpty ? options.first : null),
+                            value: options.contains(selectedVal)
+                                ? selectedVal
+                                : (options.isNotEmpty ? options.first : null),
                             isExpanded: true,
-                            dropdownColor: isDark ? NeumorphicColors.darkSurface : NeumorphicColors.lightSurface,
+                            dropdownColor: isDark
+                                ? NeumorphicColors.darkSurface
+                                : NeumorphicColors.lightSurface,
                             items: options.map((opt) {
                               return DropdownMenuItem<String>(
                                 value: opt,
-                                child: Text(opt, style: const TextStyle(fontSize: 13)),
+                                child: Text(
+                                  opt,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
                               );
                             }).toList(),
                             onChanged: (val) {
@@ -385,15 +417,21 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
               if (type == 'boolean') {
                 final isChecked = _dynamicBooleans[id] ?? false;
                 final helperText = field['helper_text'] as String?;
-                final blockingCondition = field['blocking_condition'] as bool? ?? false;
+                final blockingCondition =
+                    field['blocking_condition'] as bool? ?? false;
                 final blockingMessage = field['blocking_message'] as String?;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -405,7 +443,10 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                             Expanded(
                               child: Text(
                                 label + (required ? ' *' : ''),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             Switch(
@@ -428,19 +469,31 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                             ),
                           ),
                         ],
-                        if (blockingCondition && isChecked && blockingMessage != null) ...[
+                        if (blockingCondition &&
+                            isChecked &&
+                            blockingMessage != null) ...[
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: NeumorphicColors.error.withValues(alpha: 0.12),
+                              color: NeumorphicColors.error.withValues(
+                                alpha: 0.12,
+                              ),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: NeumorphicColors.error.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                color: NeumorphicColors.error.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.warning_amber_rounded, size: 16, color: NeumorphicColors.error),
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 16,
+                                  color: NeumorphicColors.error,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -464,16 +517,25 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
 
               // Gene - Nov 06, 2026: Added multiselect chip group rendering (e.g. massage focus areas, chemical history, fitness limitations)
               if (type == 'multiselect') {
-                final options = (field['options'] as List?)?.map((e) => e.toString()).toList() ?? [];
+                final options =
+                    (field['options'] as List?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    [];
                 final selectedSet = _dynamicMultiSelects[id] ?? <String>{};
                 final helperText = field['helper_text'] as String?;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -481,7 +543,10 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                       children: [
                         Text(
                           label + (required ? ' *' : ''),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         if (helperText != null) ...[
                           const SizedBox(height: 4),
@@ -504,15 +569,25 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                                 opt,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark
+                                            ? Colors.white70
+                                            : Colors.black87),
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
                                 ),
                               ),
                               selected: isSelected,
                               selectedColor: accent,
                               checkmarkColor: Colors.white,
-                              backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.05),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                               onSelected: (selected) {
                                 setState(() {
                                   if (selected) {
@@ -543,11 +618,15 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSigned
-                            ? NeumorphicColors.tealPrimary.withValues(alpha: 0.5)
+                            ? NeumorphicColors.tealPrimary.withValues(
+                                alpha: 0.5,
+                              )
                             : (isDark ? Colors.white12 : Colors.black12),
                       ),
                     ),
@@ -556,14 +635,19 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                       children: [
                         Text(
                           label + (required ? ' *' : ''),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         if (disclaimer.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.black.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.7),
+                              color: isDark
+                                  ? Colors.black.withValues(alpha: 0.25)
+                                  : Colors.white.withValues(alpha: 0.7),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -583,22 +667,30 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                               value: isSigned,
                               activeColor: accent,
                               onChanged: (val) {
-                                setState(() => _dynamicSignatures[id] = val ?? false);
+                                setState(
+                                  () => _dynamicSignatures[id] = val ?? false,
+                                );
                                 _syncNotes();
                               },
                             ),
                             Expanded(
                               child: GestureDetector(
                                 onTap: () {
-                                  setState(() => _dynamicSignatures[id] = !isSigned);
+                                  setState(
+                                    () => _dynamicSignatures[id] = !isSigned,
+                                  );
                                   _syncNotes();
                                 },
                                 child: Text(
                                   'I have read, understood, and agree to the terms above',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: isSigned ? FontWeight.w600 : FontWeight.normal,
-                                    color: isDark ? Colors.white : Colors.black87,
+                                    fontWeight: isSigned
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                    color: isDark
+                                        ? Colors.white
+                                        : Colors.black87,
                                   ),
                                 ),
                               ),
@@ -629,7 +721,9 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
           // General / Additional Notes Field
           NeumorphicTextField(
             controller: _notesController,
-            labelText: intakeFields.isNotEmpty ? 'Additional Comments or Requests (Optional)' : 'Symptoms or Reason for Visit (Optional)',
+            labelText: intakeFields.isNotEmpty
+                ? 'Additional Comments or Requests (Optional)'
+                : 'Symptoms or Reason for Visit (Optional)',
             hintText: 'Any other specific instructions, accessibility needs, or inquiries...',
             maxLines: 3,
             onChanged: (_) => _syncNotes(),
@@ -640,13 +734,19 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : Colors.black.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.privacy_tip_outlined, size: 20, color: NeumorphicColors.tealPrimary),
+                const Icon(
+                  Icons.privacy_tip_outlined,
+                  size: 20,
+                  color: NeumorphicColors.tealPrimary,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -666,4 +766,3 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
     );
   }
 }
-

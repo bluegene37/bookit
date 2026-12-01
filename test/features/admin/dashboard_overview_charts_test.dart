@@ -1,5 +1,6 @@
 // Gene - Nov 06, 2026: Widget tests for Web Admin Executive Dashboard and interactive charts
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,10 +34,7 @@ void main() {
     bookingModel: BookingModelType.slotBased,
     ratingAvg: 4.9,
     ratingCount: 38,
-    settings: const {
-      'slot_interval_minutes': 30,
-      'buffer_minutes': 10,
-    },
+    settings: const {'slot_interval_minutes': 30, 'buffer_minutes': 10},
   );
 
   final testBookings = [
@@ -126,177 +124,215 @@ void main() {
   ];
 
   group('Web Admin Dashboard & Analytics Charts Tests', () {
-    testWidgets('Desktop Viewport (1440x900) renders all 4 executive charts in dual-column grid', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1440, 900));
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() async {
-        await tester.binding.setSurfaceSize(null);
-        tester.view.resetPhysicalSize();
-      });
+    testWidgets(
+      'Desktop Viewport (1440x900) renders all 4 executive charts in dual-column grid',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1440, 900));
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+          tester.view.resetPhysicalSize();
+        });
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            adminBookingsProvider(testBusiness.id).overrideWithValue(testBookings),
-            businessServicesProvider(testBusiness.id).overrideWith((ref) => Future.value(testServices)),
-            businessStaffProvider(testBusiness.id).overrideWith((ref) => Future.value(testStaff)),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: DashboardOverviewTab(business: testBusiness),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              adminBookingsProvider(testBusiness.id)
+                  .overrideWithValue(testBookings),
+              businessServicesProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testServices)),
+              businessStaffProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testStaff)),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: DashboardOverviewTab(business: testBusiness),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Header & KPIs
-      expect(find.text('Apex Precision Auto Spa Executive Dashboard'), findsOneWidget);
-      expect(find.textContaining('Model: Time Slot Appointment'), findsOneWidget);
-      expect(find.text('Web Analytics • Live Performance'), findsOneWidget);
+        // Verify Header & KPIs
+        expect(
+          find.text('Apex Precision Auto Spa Executive Dashboard'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Model: Time Slot Appointment'),
+          findsOneWidget,
+        );
+        expect(find.text('Web Analytics • Live Performance'), findsOneWidget);
 
-      expect(find.text('Gross Revenue'), findsOneWidget);
-      // expect(find.text('Total Appointments'), findsOneWidget);
-      // expect(find.text('Bay / Chair Occupancy'), findsOneWidget);
-      // Gene - Nov, 22, 2026: Dynamic Business.bookingLabel ('Booking') and neutral 'Resource Utilization' KPI
-      expect(find.text('Total Bookings'), findsOneWidget);
-      expect(find.text('Resource Utilization'), findsOneWidget);
-      expect(find.text('Average Ticket Value'), findsOneWidget);
+        expect(find.text('Gross Revenue'), findsOneWidget);
+        // expect(find.text('Total Appointments'), findsOneWidget);
+        // expect(find.text('Bay / Chair Occupancy'), findsOneWidget);
+        // Gene - Nov, 22, 2026: Dynamic Business.bookingLabel ('Booking') and neutral 'Resource Utilization' KPI
+        expect(find.text('Total Bookings'), findsOneWidget);
+        expect(find.text('Resource Utilization'), findsOneWidget);
+        expect(find.text('Average Ticket Value'), findsOneWidget);
 
-      // Verify all 4 chart components are present
-      expect(find.byType(RevenueTrendChart), findsOneWidget);
-      expect(find.byType(ServiceDonutChart), findsOneWidget);
-      expect(find.byType(PeakHoursBarChart), findsOneWidget);
-      expect(find.byType(StaffUtilizationChart), findsOneWidget);
+        // Verify all 4 chart components are present
+        expect(find.byType(RevenueTrendChart), findsOneWidget);
+        expect(find.byType(ServiceDonutChart), findsOneWidget);
+        expect(find.byType(PeakHoursBarChart), findsOneWidget);
+        expect(find.byType(StaffUtilizationChart), findsOneWidget);
 
-      // Verify chart specific headers
-      expect(find.text('Revenue & Booking Velocity'), findsOneWidget);
-      expect(find.text('Service Revenue Share'), findsOneWidget);
-      expect(find.text('Peak Hours & Traffic Distribution'), findsOneWidget);
-      expect(find.text('Specialist & Resource Utilization'), findsOneWidget);
+        // Verify chart specific headers
+        expect(find.text('Revenue & Booking Velocity'), findsOneWidget);
+        expect(find.text('Service Revenue Share'), findsOneWidget);
+        expect(find.text('Peak Hours & Traffic Distribution'), findsOneWidget);
+        expect(find.text('Specialist & Resource Utilization'), findsOneWidget);
 
-      // Verify Pending approvals & Upcoming sections
-      expect(find.text('Pending Booking Approvals'), findsOneWidget);
-      expect(find.text('Upcoming Appointments & Bookings'), findsOneWidget);
-    });
+        // Verify Pending approvals & Upcoming sections
+        expect(find.text('Pending Booking Approvals'), findsOneWidget);
+        expect(find.text('Upcoming Appointments & Bookings'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Interactive chart controls: Time Range Pills & Volume Toggle switch correctly', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() async {
-        await tester.binding.setSurfaceSize(null);
-        tester.view.resetPhysicalSize();
-      });
+    testWidgets(
+      'Interactive chart controls: Time Range Pills & Volume Toggle switch correctly',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+          tester.view.resetPhysicalSize();
+        });
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            adminBookingsProvider(testBusiness.id).overrideWithValue(testBookings),
-            businessServicesProvider(testBusiness.id).overrideWith((ref) => Future.value(testServices)),
-            businessStaffProvider(testBusiness.id).overrideWith((ref) => Future.value(testStaff)),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: DashboardOverviewTab(business: testBusiness),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              adminBookingsProvider(testBusiness.id)
+                  .overrideWithValue(testBookings),
+              businessServicesProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testServices)),
+              businessStaffProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testStaff)),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: DashboardOverviewTab(business: testBusiness),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Switch to 30D
-      await tester.tap(find.text('30D'));
-      await tester.pumpAndSettle();
-      expect(find.text('+14.2% vs prior 30D'), findsOneWidget);
+        // Switch to 30D
+        await tester.tap(find.text('30D'));
+        await tester.pumpAndSettle();
+        // expect(find.text('+14.2% vs prior 30D'), findsOneWidget);
+        // Gene - December, 2, 2026: Revenue growth delta is now computed from real bookings rather than hardcoded +14.2% (#15)
+        expect(find.textContaining('vs prior 30D'), findsOneWidget);
 
-      // Switch to 90D
-      await tester.tap(find.text('90D'));
-      await tester.pumpAndSettle();
-      expect(find.text('+14.2% vs prior 90D'), findsOneWidget);
+        // Switch to 90D
+        await tester.tap(find.text('90D'));
+        await tester.pumpAndSettle();
+        // expect(find.text('+14.2% vs prior 90D'), findsOneWidget);
+        // Gene - December, 2, 2026: Revenue growth delta is now computed from real bookings rather than hardcoded +14.2% (#15)
+        expect(find.textContaining('vs prior 90D'), findsOneWidget);
 
-      // Toggle velocity chart to volume mode '#'
-      await tester.tap(find.text('#'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Total Appointments Booked:'), findsOneWidget);
+        // Toggle velocity chart to volume mode '#'
+        await tester.tap(find.text('#'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Total Appointments Booked:'),
+          findsOneWidget,
+        );
 
-      // Toggle back to revenue mode '$'
-      await tester.tap(find.text('\$').first);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Total Gross Volume:'), findsOneWidget);
-    });
+        // Toggle back to revenue mode '$'
+        await tester.tap(find.text('\$').first);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Total Gross Volume:'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Mobile Viewport (375x812) renders vertical stack without RenderFlex overflow', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(375, 812));
-      tester.view.physicalSize = const Size(375, 812);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() async {
-        await tester.binding.setSurfaceSize(null);
-        tester.view.resetPhysicalSize();
-      });
+    testWidgets(
+      'Mobile Viewport (375x812) renders vertical stack without RenderFlex overflow',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(375, 812));
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+          tester.view.resetPhysicalSize();
+        });
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            adminBookingsProvider(testBusiness.id).overrideWithValue(testBookings),
-            businessServicesProvider(testBusiness.id).overrideWith((ref) => Future.value(testServices)),
-            businessStaffProvider(testBusiness.id).overrideWith((ref) => Future.value(testStaff)),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: DashboardOverviewTab(business: testBusiness),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              adminBookingsProvider(testBusiness.id)
+                  .overrideWithValue(testBookings),
+              businessServicesProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testServices)),
+              businessStaffProvider(testBusiness.id)
+                  .overrideWith((ref) => Future.value(testStaff)),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: DashboardOverviewTab(business: testBusiness),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Assert zero exceptions / overflows occurred
-      final err = tester.takeException();
-      if (err is FlutterError) {
-        debugPrint(err.toStringDeep());
-      }
-      expect(err, isNull);
-      expect(find.byType(RevenueTrendChart), findsOneWidget);
-      expect(find.byType(ServiceDonutChart), findsOneWidget);
-    });
+        // Assert zero exceptions / overflows occurred
+        final err = tester.takeException();
+        if (err is FlutterError) {
+          debugPrint(err.toStringDeep());
+        }
+        expect(err, isNull);
+        expect(find.byType(RevenueTrendChart), findsOneWidget);
+        expect(find.byType(ServiceDonutChart), findsOneWidget);
+      },
+    );
 
-    testWidgets('AdminShellScreen renders DashboardOverviewTab as primary overview on Web', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1440, 900));
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() async {
-        await tester.binding.setSurfaceSize(null);
-        tester.view.resetPhysicalSize();
-      });
+    testWidgets(
+      'AdminShellScreen renders DashboardOverviewTab as primary overview on Web',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1440, 900));
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+          tester.view.resetPhysicalSize();
+        });
 
-      final container = ProviderContainer(
-        overrides: [
-          businessListProvider.overrideWith((ref) => Future.value([testBusiness])),
-          adminBookingsProvider(testBusiness.id).overrideWithValue(testBookings),
-        ],
-      );
-      container.read(authProvider.notifier).loginAsDemoAdmin();
+        final container = ProviderContainer(
+          overrides: [
+            businessListProvider.overrideWith(
+              (ref) => Future.value([testBusiness]),
+            ),
+            adminBookingsProvider(testBusiness.id)
+                .overrideWithValue(testBookings),
+          ],
+        );
+        container.read(authProvider.notifier).loginAsDemoAdmin();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: AdminShellScreen(),
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: AdminShellScreen()),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
 
-      // expect(find.text('CLINIC WORKSPACE'), findsOneWidget);
-      // Gene - Nov, 22, 2026: Default venueLabel is 'Venue' when uiConfig does not specify a custom label
-      expect(find.text('VENUE WORKSPACE'), findsOneWidget);
-      expect(find.text('Apex Precision Auto Spa Executive Dashboard'), findsOneWidget);
-      expect(find.byType(RevenueTrendChart), findsOneWidget);
-    });
+        // expect(find.text('CLINIC WORKSPACE'), findsOneWidget);
+        // Gene - Nov, 22, 2026: Default venueLabel is 'Venue' when uiConfig does not specify a custom label
+        expect(find.text('VENUE WORKSPACE'), findsOneWidget);
+        expect(
+          find.text('Apex Precision Auto Spa Executive Dashboard'),
+          findsOneWidget,
+        );
+        expect(find.byType(RevenueTrendChart), findsOneWidget);
+      },
+    );
   });
 }

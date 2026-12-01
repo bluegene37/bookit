@@ -1,6 +1,7 @@
 // Gene - Nov, 03, 2026: Step 2C - Daily single-date session picker
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../models/business.dart';
@@ -35,10 +36,16 @@ class DailyPickerStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final minCutoff = DateTime.now().add(Duration(hours: business.minNoticeHours));
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final minCutoff = DateTime.now().add(
+      Duration(hours: business.minNoticeHours),
+    );
     final firstDate = DateTime(minCutoff.year, minCutoff.month, minCutoff.day);
-    final dayCount = business.advanceBookingDays;
+    // Gene - December, 2, 2026: Cap inline grid to 30 days (avoid 365-item unvirtualized shrinkWrap lag) (#37)
+    final maxHorizon = business.advanceBookingDays.clamp(1, 365);
+    final dayCount = maxHorizon > 30 ? 30 : maxHorizon;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -50,7 +57,9 @@ class DailyPickerStep extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -58,7 +67,9 @@ class DailyPickerStep extends StatelessWidget {
             'This business offers full-day sessions and passes. Choose your scheduled date.',
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 20),
@@ -77,7 +88,8 @@ class DailyPickerStep extends StatelessWidget {
             itemBuilder: (context, index) {
               final date = firstDate.add(Duration(days: index));
               final isOpen = _isDayOpen(date);
-              final isSelected = isOpen && DateUtils.isSameDay(date, selectedDate);
+              final isSelected =
+                  isOpen && DateUtils.isSameDay(date, selectedDate);
 
               return GestureDetector(
                 onTap: isOpen ? () => onDateSelected(date) : null,
@@ -86,8 +98,13 @@ class DailyPickerStep extends StatelessWidget {
                   child: NeumorphicContainer(
                     borderRadius: 16.0,
                     isInset: isSelected,
-                    border: isSelected ? Border.all(color: accent, width: 2) : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    border: isSelected
+                        ? Border.all(color: accent, width: 2)
+                        : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -104,7 +121,9 @@ class DailyPickerStep extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isOpen ? 'Full Day Pass Available' : 'Closed on this day',
+                          isOpen
+                              ? 'Full Day Pass Available'
+                              : 'Closed on this day',
                           style: TextStyle(
                             fontSize: 11,
                             color: isDark ? Colors.white54 : Colors.black54,

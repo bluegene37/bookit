@@ -76,10 +76,14 @@ class PaymentChannelOption {
       channelTitle: json['channel_title'] as String? ?? 'Card Payment',
       subtitle: json['subtitle'] as String? ?? '',
       requiresReference: json['requires_reference'] as bool? ?? false,
-      referenceLabel: json['reference_label'] as String? ?? 'Transaction Reference No.',
-      referenceHint: json['reference_hint'] as String? ?? 'Enter transaction reference number',
+      referenceLabel:
+          json['reference_label'] as String? ?? 'Transaction Reference No.',
+      referenceHint:
+          json['reference_hint'] as String? ??
+          'Enter transaction reference number',
       senderLabel: json['sender_label'] as String? ?? 'Sending Account / Name',
-      senderHint: json['sender_hint'] as String? ?? 'Enter sender name or account',
+      senderHint:
+          json['sender_hint'] as String? ?? 'Enter sender name or account',
     );
   }
 }
@@ -95,8 +99,30 @@ class SchedulingPresets {
   const SchedulingPresets({
     this.slotIntervals = const [15, 30, 45, 60],
     this.bufferOptions = const [0, 5, 10, 15, 30],
-    this.openTimes = const ['06:00', '07:00', '08:00', '08:30', '09:00', '09:30', '10:00', '11:00', '12:00'],
-    this.closeTimes = const ['14:00', '15:00', '16:00', '17:00', '17:30', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
+    this.openTimes = const [
+      '06:00',
+      '07:00',
+      '08:00',
+      '08:30',
+      '09:00',
+      '09:30',
+      '10:00',
+      '11:00',
+      '12:00',
+    ],
+    this.closeTimes = const [
+      '14:00',
+      '15:00',
+      '16:00',
+      '17:00',
+      '17:30',
+      '18:00',
+      '19:00',
+      '20:00',
+      '21:00',
+      '22:00',
+      '23:00',
+    ],
     this.defaultAdvanceBookingDays = 14,
     this.defaultMinNoticeHours = 0,
   });
@@ -122,8 +148,10 @@ class SchedulingPresets {
       bufferOptions: parseInts(json['buffer_options'], def.bufferOptions),
       openTimes: parseStrings(json['open_times'], def.openTimes),
       closeTimes: parseStrings(json['close_times'], def.closeTimes),
-      defaultAdvanceBookingDays: (json['default_advance_booking_days'] as num?)?.toInt() ?? 14,
-      defaultMinNoticeHours: (json['default_min_notice_hours'] as num?)?.toInt() ?? 0,
+      defaultAdvanceBookingDays:
+          (json['default_advance_booking_days'] as num?)?.toInt() ?? 14,
+      defaultMinNoticeHours:
+          (json['default_min_notice_hours'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -191,37 +219,63 @@ class CrmConfig {
     if (rawMap is Map) {
       rawMap.forEach((k, v) {
         if (v is List) {
-          parsedPresets[k.toString().toLowerCase()] = v.map((e) => e.toString()).toList();
+          parsedPresets[k.toString().toLowerCase()] = v
+              .map((e) => e.toString())
+              .toList();
         }
       });
     }
     return CrmConfig(
-      vipSpendThreshold: (json['vip_spend_threshold'] as num?)?.toDouble() ?? 350.0,
+      vipSpendThreshold:
+          (json['vip_spend_threshold'] as num?)?.toDouble() ?? 350.0,
       vipVisitsThreshold: (json['vip_visits_threshold'] as num?)?.toInt() ?? 3,
-      regularVisitsThreshold: (json['regular_visits_threshold'] as num?)?.toInt() ?? 2,
+      regularVisitsThreshold:
+          (json['regular_visits_threshold'] as num?)?.toInt() ?? 2,
       lapsedDays: (json['lapsed_days'] as num?)?.toInt() ?? 90,
-      flagPresetsByCategory: parsedPresets.isNotEmpty ? parsedPresets : _defaultPresetsByCategory,
+      flagPresetsByCategory: parsedPresets.isNotEmpty
+          ? parsedPresets
+          : _defaultPresetsByCategory,
     );
   }
 
   List<String> presetsForCategory(String? category) {
     final lower = (category ?? '').toLowerCase();
-    if (lower.contains('health') || lower.contains('dental') || lower.contains('medical') || lower.contains('clinic')) {
-      return flagPresetsByCategory['healthcare'] ?? _defaultPresetsByCategory['healthcare']!;
+    if (lower.contains('health') ||
+        lower.contains('dental') ||
+        lower.contains('medical') ||
+        lower.contains('clinic')) {
+      return flagPresetsByCategory['healthcare'] ??
+          _defaultPresetsByCategory['healthcare']!;
     }
-    if (lower.contains('wellness') || lower.contains('spa') || lower.contains('therapy') || lower.contains('recovery')) {
-      return flagPresetsByCategory['wellness'] ?? _defaultPresetsByCategory['wellness']!;
+    if (lower.contains('wellness') ||
+        lower.contains('spa') ||
+        lower.contains('therapy') ||
+        lower.contains('recovery')) {
+      return flagPresetsByCategory['wellness'] ??
+          _defaultPresetsByCategory['wellness']!;
     }
-    if (lower.contains('beauty') || lower.contains('salon') || lower.contains('barber')) {
-      return flagPresetsByCategory['beauty'] ?? _defaultPresetsByCategory['beauty']!;
+    if (lower.contains('beauty') ||
+        lower.contains('salon') ||
+        lower.contains('barber')) {
+      return flagPresetsByCategory['beauty'] ??
+          _defaultPresetsByCategory['beauty']!;
     }
-    if (lower.contains('fitness') || lower.contains('yoga') || lower.contains('pilates') || lower.contains('train')) {
-      return flagPresetsByCategory['fitness'] ?? _defaultPresetsByCategory['fitness']!;
+    if (lower.contains('fitness') ||
+        lower.contains('yoga') ||
+        lower.contains('pilates') ||
+        lower.contains('train')) {
+      return flagPresetsByCategory['fitness'] ??
+          _defaultPresetsByCategory['fitness']!;
     }
-    if (lower.contains('auto') || lower.contains('car') || lower.contains('wash') || lower.contains('detail')) {
-      return flagPresetsByCategory['automotive'] ?? _defaultPresetsByCategory['automotive']!;
+    if (lower.contains('auto') ||
+        lower.contains('car') ||
+        lower.contains('wash') ||
+        lower.contains('detail')) {
+      return flagPresetsByCategory['automotive'] ??
+          _defaultPresetsByCategory['automotive']!;
     }
-    return flagPresetsByCategory['default'] ?? _defaultPresetsByCategory['default']!;
+    return flagPresetsByCategory['default'] ??
+        _defaultPresetsByCategory['default']!;
   }
 }
 
@@ -267,10 +321,16 @@ class BrandingConfig {
   factory BrandingConfig.fromJson(Map<String, dynamic> json) {
     return BrandingConfig(
       appName: json['app_name'] as String? ?? 'BookIt',
-      discoverySubtitle: json['discovery_subtitle'] as String? ?? 'Discover businesses, specialists & services',
-      searchPlaceholder: json['search_placeholder'] as String? ?? 'Search businesses, services, or specialists...',
-      defaultLatitude: (json['default_latitude'] as num?)?.toDouble() ?? 37.7749,
-      defaultLongitude: (json['default_longitude'] as num?)?.toDouble() ?? -122.4194,
+      discoverySubtitle:
+          json['discovery_subtitle'] as String? ??
+          'Discover businesses, specialists & services',
+      searchPlaceholder:
+          json['search_placeholder'] as String? ??
+          'Search businesses, services, or specialists...',
+      defaultLatitude:
+          (json['default_latitude'] as num?)?.toDouble() ?? 37.7749,
+      defaultLongitude:
+          (json['default_longitude'] as num?)?.toDouble() ?? -122.4194,
     );
   }
 }
@@ -305,7 +365,10 @@ class PlatformConfig {
     'JPY': '¥',
   };
 
-  static String symbolFor(String? currencyCode, {List<CurrencyOption>? currencies}) {
+  static String symbolFor(
+    String? currencyCode, {
+    List<CurrencyOption>? currencies,
+  }) {
     final normalized = (currencyCode ?? 'USD').trim().toUpperCase();
     if (currencies != null) {
       for (final c in currencies) {
@@ -439,7 +502,8 @@ class PlatformConfig {
     }
 
     List<CurrencyOption> currencies = defaults.supportedCurrencies;
-    if (map['supported_currencies'] is List && (map['supported_currencies'] as List).isNotEmpty) {
+    if (map['supported_currencies'] is List &&
+        (map['supported_currencies'] as List).isNotEmpty) {
       currencies = (map['supported_currencies'] as List)
           .whereType<Map>()
           .map((e) => CurrencyOption.fromJson(Map<String, dynamic>.from(e)))
@@ -447,7 +511,8 @@ class PlatformConfig {
     }
 
     List<BookingModelOption> bookingModels = defaults.bookingModels;
-    if (map['booking_models'] is List && (map['booking_models'] as List).isNotEmpty) {
+    if (map['booking_models'] is List &&
+        (map['booking_models'] as List).isNotEmpty) {
       bookingModels = (map['booking_models'] as List)
           .whereType<Map>()
           .map((e) => BookingModelOption.fromJson(Map<String, dynamic>.from(e)))
@@ -455,10 +520,13 @@ class PlatformConfig {
     }
 
     List<PaymentChannelOption> paymentChannels = defaults.paymentChannels;
-    if (map['payment_channels'] is List && (map['payment_channels'] as List).isNotEmpty) {
+    if (map['payment_channels'] is List &&
+        (map['payment_channels'] as List).isNotEmpty) {
       paymentChannels = (map['payment_channels'] as List)
           .whereType<Map>()
-          .map((e) => PaymentChannelOption.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) => PaymentChannelOption.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     }
 
@@ -466,17 +534,25 @@ class PlatformConfig {
       supportedCurrencies: currencies,
       bookingModels: bookingModels,
       schedulingPresets: map['scheduling_presets'] is Map
-          ? SchedulingPresets.fromJson(Map<String, dynamic>.from(map['scheduling_presets'] as Map))
+          ? SchedulingPresets.fromJson(
+              Map<String, dynamic>.from(map['scheduling_presets'] as Map),
+            )
           : defaults.schedulingPresets,
       paymentChannels: paymentChannels,
       crmConfig: map['crm_config'] is Map
-          ? CrmConfig.fromJson(Map<String, dynamic>.from(map['crm_config'] as Map))
+          ? CrmConfig.fromJson(
+              Map<String, dynamic>.from(map['crm_config'] as Map),
+            )
           : defaults.crmConfig,
       standeePresets: map['standee_presets'] is Map
-          ? StandeePresets.fromJson(Map<String, dynamic>.from(map['standee_presets'] as Map))
+          ? StandeePresets.fromJson(
+              Map<String, dynamic>.from(map['standee_presets'] as Map),
+            )
           : defaults.standeePresets,
       branding: map['branding'] is Map
-          ? BrandingConfig.fromJson(Map<String, dynamic>.from(map['branding'] as Map))
+          ? BrandingConfig.fromJson(
+              Map<String, dynamic>.from(map['branding'] as Map),
+            )
           : defaults.branding,
     );
   }

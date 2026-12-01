@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly reschedule error notifications
 import '../../../../core/utils/app_error_formatter.dart';
@@ -28,7 +29,8 @@ class RescheduleBookingDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<RescheduleBookingDialog> createState() => _RescheduleBookingDialogState();
+  ConsumerState<RescheduleBookingDialog> createState() =>
+      _RescheduleBookingDialogState();
 }
 
 /*
@@ -60,33 +62,110 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
 
 // Gene - Nov 07, 2026: Conflict-safe RescheduleBookingDialog using SlotCalculator time slots (excluding current booking ID)
 // Gene - Nov, 22, 2026: Use businessStaffProvider, advanceBookingDays/minNoticeHours, awaited reschedule RPC feedback, and universal wording
-class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialog> {
+class _RescheduleBookingDialogState
+    extends ConsumerState<RescheduleBookingDialog> {
   late DateTime _selectedDate;
   TimeSlot? _selectedSlot;
   DateTimeRange? _selectedDateRange;
   bool _isSubmitting = false;
+  // Gene - December, 2, 2026: Live RPC slot cache + race guard for multi-tenant conflict-free rescheduling (#30)
+  List<TimeSlot>? _liveSlots;
+  bool _loadingLiveSlots = false;
+  int _fetchSeq = 0;
+
+  bool get _isDaily => widget.booking.bookingModel == 'daily';
 
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
     if (widget.booking.isSlotBased) {
-      final candidate = widget.booking.startTime?.add(const Duration(days: 1)) ??
-          DateTime.now().add(const Duration(days: 1));
-      _selectedDate = candidate.weekday == DateTime.sunday
-          ? candidate.add(const Duration(days: 1))
-          : candidate;
+      final base =
+          widget.booking.startTime != null &&
+              widget.booking.startTime!.isAfter(now)
+          ? widget.booking.startTime!.add(const Duration(days: 1))
+          : now.add(const Duration(days: 1));
+      _selectedDate = DateTime(base.year, base.month, base.day);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadLiveSlots());
+    } else if (_isDaily) {
+      final base =
+          widget.booking.dateFrom != null &&
+              widget.booking.dateFrom!.isAfter(now)
+          ? widget.booking.dateFrom!.add(const Duration(days: 1))
+          : now.add(const Duration(days: 1));
+      _selectedDate = DateTime(base.year, base.month, base.day);
     } else {
-      final from = widget.booking.dateFrom?.add(const Duration(days: 3)) ??
-          DateTime.now().add(const Duration(days: 3));
-      final to = widget.booking.dateTo?.add(const Duration(days: 3)) ??
-          DateTime.now().add(const Duration(days: 6));
+      final from =
+          widget.booking.dateFrom?.add(const Duration(days: 3)) ??
+          now.add(const Duration(days: 3));
+      final to =
+          widget.booking.dateTo?.add(const Duration(days: 3)) ??
+          now.add(const Duration(days: 6));
       _selectedDateRange = DateTimeRange(start: from, end: to);
       _selectedDate = from;
     }
   }
 
+  Future<void> _loadLiveSlots() async {
+    if (!widget.booking.isSlotBased || SupabaseService.client == null) return;
+    final seq = ++_fetchSeq;
+    setState(() {
+      _loadingLiveSlots = true;
+      _liveSlots = null;
+    });
+    try {
+      final business =
+          ref
+              .read(businessDetailProvider(widget.booking.businessId))
+              .valueOrNull ??
+          Business.fallback(
+            id: widget.booking.businessId,
+            name: widget.booking.businessName ?? 'BookIt Business',
+          );
+      final staffList =
+          ref
+              .read(businessStaffProvider(widget.booking.businessId))
+              .valueOrNull ??
+          const [];
+      final staffMember = widget.booking.staffId != null
+          ? staffList.where((s) => s.id == widget.booking.staffId).firstOrNull
+          : null;
+      final durationMinutes =
+          (widget.booking.endTime != null && widget.booking.startTime != null)
+          ? widget.booking.endTime!
+                .difference(widget.booking.startTime!)
+                .inMinutes
+          : business.slotIntervalMinutes;
+      final slots = await ref
+          .read(bookingsProvider.notifier)
+          .fetchAvailableSlots(
+            business: business,
+            date: _selectedDate,
+            customDurationMinutes: durationMinutes > 0 ? durationMinutes : null,
+            filterStaffId: widget.booking.staffId,
+            staffMember: staffMember,
+            excludeBookingId: widget.booking.id,
+          );
+      if (mounted && seq == _fetchSeq) {
+        setState(() {
+          _liveSlots = slots;
+          _loadingLiveSlots = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && seq == _fetchSeq) {
+        setState(() {
+          _liveSlots = null;
+          _loadingLiveSlots = false;
+        });
+      }
+    }
+  }
+
   void _handlePickDate(Business business) async {
-    final minCutoff = DateTime.now().add(Duration(hours: business.minNoticeHours));
+    final minCutoff = DateTime.now().add(
+      Duration(hours: business.minNoticeHours),
+    );
     final firstDate = DateTime(minCutoff.year, minCutoff.month, minCutoff.day);
     final lastDate = firstDate.add(Duration(days: business.advanceBookingDays));
     final initial = _selectedDate.isBefore(firstDate)
@@ -103,14 +182,21 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
         _selectedDate = picked;
         _selectedSlot = null;
       });
+      _loadLiveSlots();
     }
   }
 
   void _handlePickDateRange(Business business) async {
-    final minCutoff = DateTime.now().add(Duration(hours: business.minNoticeHours));
+    final minCutoff = DateTime.now().add(
+      Duration(hours: business.minNoticeHours),
+    );
     final firstDate = DateTime(minCutoff.year, minCutoff.month, minCutoff.day);
     final lastDate = firstDate.add(
-      Duration(days: business.advanceBookingDays > 180 ? business.advanceBookingDays : 180),
+      Duration(
+        days: business.advanceBookingDays > 180
+            ? business.advanceBookingDays
+            : 180,
+      ),
     );
     final picked = await showDateRangePicker(
       context: context,
@@ -125,19 +211,33 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
 
   Future<void> _submitReschedule(TimeSlot? activeSlot) async {
     setState(() => _isSubmitting = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       if (widget.booking.isSlotBased) {
         if (activeSlot == null) {
           setState(() => _isSubmitting = false);
           return;
         }
-        await ref.read(bookingsProvider.notifier).rescheduleBooking(
+        await ref
+            .read(bookingsProvider.notifier)
+            .rescheduleBooking(
               bookingId: widget.booking.id,
               newStartTime: activeSlot.startTime,
               newEndTime: activeSlot.endTime,
             );
+      } else if (_isDaily) {
+        // Gene - December, 2, 2026: Support daily single-day booking reschedule cleanly (#30)
+        await ref
+            .read(bookingsProvider.notifier)
+            .rescheduleBooking(
+              bookingId: widget.booking.id,
+              newDateFrom: _selectedDate,
+              newDateTo: _selectedDate,
+            );
       } else if (_selectedDateRange != null) {
-        await ref.read(bookingsProvider.notifier).rescheduleBooking(
+        await ref
+            .read(bookingsProvider.notifier)
+            .rescheduleBooking(
               bookingId: widget.booking.id,
               newDateFrom: _selectedDateRange!.start,
               newDateTo: _selectedDateRange!.end,
@@ -146,7 +246,7 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
 
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger?.showSnackBar(
         SnackBar(
           content: Text(
             'Booking with ${widget.booking.businessName ?? 'provider'} rescheduled successfully!',
@@ -184,11 +284,20 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
-    final textSecondary = isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
 
-    final business = ref.watch(businessDetailProvider(widget.booking.businessId)).valueOrNull ??
+    final business =
+        ref
+            .watch(businessDetailProvider(widget.booking.businessId))
+            .valueOrNull ??
         SupabaseService.mockBusinesses
             .where((b) => b.id == widget.booking.businessId)
             .firstOrNull ??
@@ -197,7 +306,10 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
           name: widget.booking.businessName ?? 'BookIt Business',
         );
 
-    final staffList = ref.watch(businessStaffProvider(widget.booking.businessId)).valueOrNull ??
+    final staffList =
+        ref
+            .watch(businessStaffProvider(widget.booking.businessId))
+            .valueOrNull ??
         SupabaseService.mockStaff;
     final staffMember = widget.booking.staffId != null
         ? staffList.where((s) => s.id == widget.booking.staffId).firstOrNull
@@ -205,26 +317,39 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
 
     final otherBookings = ref
         .watch(bookingsProvider)
-        .where((b) => b.businessId == widget.booking.businessId && b.id != widget.booking.id)
+        .where(
+          (b) =>
+              b.businessId == widget.booking.businessId &&
+              b.id != widget.booking.id,
+        )
         .toList();
 
-    final durationMinutes = (widget.booking.endTime != null && widget.booking.startTime != null)
-        ? widget.booking.endTime!.difference(widget.booking.startTime!).inMinutes
+    final durationMinutes =
+        (widget.booking.endTime != null && widget.booking.startTime != null)
+        ? widget.booking.endTime!
+              .difference(widget.booking.startTime!)
+              .inMinutes
         : business.slotIntervalMinutes;
 
     final slots = widget.booking.isSlotBased
-        ? SlotCalculator.calculateAvailableSlots(
-            business: business,
-            date: _selectedDate,
-            existingBookings: otherBookings,
-            customDurationMinutes: durationMinutes > 0 ? durationMinutes : null,
-            filterStaffId: widget.booking.staffId,
-            staffMember: staffMember,
-          )
+        ? (_liveSlots ??
+              SlotCalculator.calculateAvailableSlots(
+                business: business,
+                date: _selectedDate,
+                existingBookings: otherBookings,
+                customDurationMinutes: durationMinutes > 0
+                    ? durationMinutes
+                    : null,
+                filterStaffId: widget.booking.staffId,
+                staffMember: staffMember,
+              ))
         : <TimeSlot>[];
 
-    final effectiveSlot = _selectedSlot != null &&
-            slots.any((s) => s.isAvailable && s.startTime == _selectedSlot!.startTime)
+    final effectiveSlot =
+        _selectedSlot != null &&
+            slots.any(
+              (s) => s.isAvailable && s.startTime == _selectedSlot!.startTime,
+            )
         ? _selectedSlot
         : slots.where((s) => s.isAvailable).firstOrNull;
 
@@ -248,10 +373,20 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
 
               if (widget.booking.isSlotBased) ...[
                 // Date Picker Field
-                Text('New Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary)),
+                Text(
+                  'New Date',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 NeumorphicContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   borderRadius: 14,
                   onTap: () => _handlePickDate(business),
                   child: Row(
@@ -259,9 +394,17 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                     children: [
                       Text(
                         DateFormat('EEE, MMM d, yyyy').format(_selectedDate),
-                        style: TextStyle(fontSize: 14, color: textPrimary, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      Icon(Icons.calendar_today_rounded, size: 18, color: accent),
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                        color: accent,
+                      ),
                     ],
                   ),
                 ),
@@ -273,16 +416,31 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                   children: [
                     Text(
                       'Available Time Slots ($durationMinutes min)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                      ),
                     ),
                     Text(
                       '${slots.where((s) => s.isAvailable).length} open',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accent),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (slots.where((s) => s.isAvailable).isEmpty)
+                if (_loadingLiveSlots)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else if (slots.where((s) => s.isAvailable).isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
@@ -292,7 +450,11 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                     ),
                     child: const Text(
                       'No available slots on this date. Please choose another date.',
-                      style: TextStyle(fontSize: 12, color: NeumorphicColors.error, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: NeumorphicColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   )
                 else
@@ -300,15 +462,21 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                     spacing: 8,
                     runSpacing: 8,
                     children: slots.map((slot) {
-                      final isSelected = effectiveSlot?.startTime == slot.startTime;
+                      final isSelected =
+                          effectiveSlot?.startTime == slot.startTime;
                       if (!slot.isAvailable) {
                         return Opacity(
                           opacity: 0.35,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                color: Colors.grey.withValues(alpha: 0.3),
+                              ),
                             ),
                             child: Text(
                               slot.formattedTime,
@@ -325,7 +493,9 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                           slot.formattedTime,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                             color: isSelected ? accent : textPrimary,
                           ),
                         ),
@@ -335,12 +505,59 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                       );
                     }).toList(),
                   ),
-              ] else ...[
-                // Date Range Picker Field
-                Text('New Stay Date Range', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textPrimary)),
+              ] else if (_isDaily) ...[
+                // Gene - December, 2, 2026: Single-date picker for daily bookings (#30)
+                Text(
+                  'New Booking Date',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 NeumorphicContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  borderRadius: 14,
+                  onTap: () => _handlePickDate(business),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        DateFormat('EEE, MMM d, yyyy').format(_selectedDate),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                        color: accent,
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                // Date Range Picker Field
+                Text(
+                  'New Stay Date Range',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                NeumorphicContainer(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   borderRadius: 14,
                   onTap: () => _handlePickDateRange(business),
                   child: Row(
@@ -350,7 +567,11 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
                         _selectedDateRange != null
                             ? '${DateFormat('MMM d').format(_selectedDateRange!.start)} → ${DateFormat('MMM d, yyyy').format(_selectedDateRange!.end)}'
                             : 'Select range',
-                        style: TextStyle(fontSize: 14, color: textPrimary, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Icon(Icons.date_range_rounded, size: 18, color: accent),
                     ],
@@ -370,10 +591,15 @@ class _RescheduleBookingDialogState extends ConsumerState<RescheduleBookingDialo
           isPrimary: true,
           isLoading: _isSubmitting,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          onPressed: (!_isSubmitting && (!widget.booking.isSlotBased || effectiveSlot != null))
+          onPressed:
+              (!_isSubmitting &&
+                  (!widget.booking.isSlotBased || effectiveSlot != null))
               ? () => _submitReschedule(effectiveSlot)
               : null,
-          child: const Text('Confirm Reschedule', style: TextStyle(fontSize: 13)),
+          child: const Text(
+            'Confirm Reschedule',
+            style: TextStyle(fontSize: 13),
+          ),
         ),
       ],
     );

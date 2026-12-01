@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly business load error display
 import '../../../core/utils/app_error_formatter.dart';
@@ -43,7 +44,8 @@ class UniversalBookingScreen extends ConsumerWidget {
     // final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
 
     return businessAsync.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       /*
       // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in UniversalBookingScreen
       error: (e, _) => Scaffold(body: Center(child: Text('Error loading business: $e'))),
@@ -77,7 +79,10 @@ class UniversalBookingScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     const Text(
                       'Business not found',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     NeumorphicButton(
@@ -93,7 +98,9 @@ class UniversalBookingScreen extends ConsumerWidget {
         }
 
         final wizardState = ref.watch(bookingWizardProvider(business));
-        final wizardNotifier = ref.read(bookingWizardProvider(business).notifier);
+        final wizardNotifier = ref.read(
+          bookingWizardProvider(business).notifier,
+        );
         final platformConfig = ref.watch(activePlatformConfigProvider);
 
         // final services = servicesAsync.value ?? [];
@@ -124,7 +131,9 @@ class UniversalBookingScreen extends ConsumerWidget {
           // Gene - Nov, 04, 2026: Integrated PaymentCheckoutStep into universal booking wizard and enhanced confirmation receipt
           appBar: AppBar(
             title: Text(
-              wizardState.currentStep == 4 ? 'Confirmed' : 'Book at ${business.name}',
+              wizardState.currentStep == 4
+                  ? 'Confirmed'
+                  : 'Book at ${business.name}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             // Gene - Nov, 04, 2026: AppBar leading without tooltip or deep-link GoRouter.canPop() safety
@@ -147,7 +156,8 @@ class UniversalBookingScreen extends ConsumerWidget {
               tooltip: 'Back',
               icon: const Icon(Icons.arrow_back_ios_new, size: 18),
               onPressed: () {
-                if (wizardState.currentStep > 0 && wizardState.currentStep < 4) {
+                if (wizardState.currentStep > 0 &&
+                    wizardState.currentStep < 4) {
                   wizardNotifier.prevStep();
                 } else {
                   if (wizardState.currentStep == 4) {
@@ -204,7 +214,12 @@ class UniversalBookingScreen extends ConsumerWidget {
                 // Gene - Nov, 7, 2026: Made completed step indicator nodes tappable so users can jump back to earlier steps directly
                 if (wizardState.currentStep < 4) ...[
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 380 ? 10 : 20, vertical: 8),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: MediaQuery.sizeOf(context).width < 380
+                          ? 10
+                          : 20,
+                      vertical: 8,
+                    ),
                     /*
                     // Gene - Nov, 7, 2026: Step indicator Row without Expanded step nodes overflowed 320px @ 1.5x
                     child: Row(
@@ -251,30 +266,45 @@ class UniversalBookingScreen extends ConsumerWidget {
                             step: 0,
                             currentStep: wizardState.currentStep,
                             label: 'Service',
-                            onTap: wizardState.currentStep > 0 ? () => wizardNotifier.goToStep(0) : null,
+                            onTap: wizardState.currentStep > 0
+                                ? () => wizardNotifier.goToStep(0)
+                                : null,
                           ),
                         ),
-                        _buildStepLine(context, isActive: wizardState.currentStep > 0),
+                        _buildStepLine(
+                          context,
+                          isActive: wizardState.currentStep > 0,
+                        ),
                         Expanded(
                           child: _buildStepNode(
                             context,
                             step: 1,
                             currentStep: wizardState.currentStep,
                             label: 'Schedule',
-                            onTap: wizardState.currentStep > 1 ? () => wizardNotifier.goToStep(1) : null,
+                            onTap: wizardState.currentStep > 1
+                                ? () => wizardNotifier.goToStep(1)
+                                : null,
                           ),
                         ),
-                        _buildStepLine(context, isActive: wizardState.currentStep > 1),
+                        _buildStepLine(
+                          context,
+                          isActive: wizardState.currentStep > 1,
+                        ),
                         Expanded(
                           child: _buildStepNode(
                             context,
                             step: 2,
                             currentStep: wizardState.currentStep,
                             label: 'Intake',
-                            onTap: wizardState.currentStep > 2 ? () => wizardNotifier.goToStep(2) : null,
+                            onTap: wizardState.currentStep > 2
+                                ? () => wizardNotifier.goToStep(2)
+                                : null,
                           ),
                         ),
-                        _buildStepLine(context, isActive: wizardState.currentStep > 2),
+                        _buildStepLine(
+                          context,
+                          isActive: wizardState.currentStep > 2,
+                        ),
                         Expanded(
                           child: _buildStepNode(
                             context,
@@ -310,24 +340,36 @@ class UniversalBookingScreen extends ConsumerWidget {
                               children: [
                                 if (business.isHybridFulfillment) ...[
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 6, bottom: 12),
+                                    padding: const EdgeInsets.only(
+                                      top: 6,
+                                      bottom: 12,
+                                    ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: NeumorphicChip(
                                             label: 'Home Service',
                                             icon: Icons.home_work_outlined,
-                                            isSelected: wizardState.fulfillmentType == 'home_service',
-                                            onTap: () => wizardNotifier.setFulfillmentType('home_service'),
+                                            isSelected:
+                                                wizardState.fulfillmentType ==
+                                                'home_service',
+                                            onTap: () => wizardNotifier
+                                                .setFulfillmentType(
+                                                  'home_service',
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: NeumorphicChip(
-                                            label: 'Visit ${business.venueLabel}',
+                                            label:
+                                                'Visit ${business.venueLabel}',
                                             icon: Icons.storefront_outlined,
-                                            isSelected: wizardState.fulfillmentType == 'in_venue',
-                                            onTap: () => wizardNotifier.setFulfillmentType('in_venue'),
+                                            isSelected:
+                                                wizardState.fulfillmentType ==
+                                                'in_venue',
+                                            onTap: () => wizardNotifier
+                                                .setFulfillmentType('in_venue'),
                                           ),
                                         ),
                                       ],
@@ -337,7 +379,8 @@ class UniversalBookingScreen extends ConsumerWidget {
                                 Expanded(
                                   child: SelectServiceStep(
                                     services: services,
-                                    selectedService: wizardState.selectedService,
+                                    selectedService:
+                                        wizardState.selectedService,
                                     onSelect: (srv) {
                                       wizardNotifier.selectService(srv);
                                     },
@@ -368,16 +411,21 @@ class UniversalBookingScreen extends ConsumerWidget {
                                 return SlotTimePickerStep(
                                   business: business,
                                   staffList: staff,
-                                  existingBookings: allBookings.where((b) => b.businessId == business.id).toList(),
+                                  existingBookings: allBookings
+                                      .where((b) => b.businessId == business.id)
+                                      .toList(),
                                   selectedDate: wizardState.selectedDate,
                                   selectedSlot: wizardState.selectedSlot,
                                   selectedStaff: wizardState.selectedStaff,
-                                  serviceDurationMinutes: wizardState.selectedService?.durationMinutes,
+                                  serviceDurationMinutes: wizardState
+                                      .selectedService
+                                      ?.durationMinutes,
                                   onDateSelected: wizardNotifier.selectDate,
                                   onSlotSelected: wizardNotifier.selectSlot,
                                   onStaffSelected: wizardNotifier.selectStaff,
                                   genderFilter: wizardState.genderFilter,
-                                  onGenderFilterChanged: wizardNotifier.setGenderFilter,
+                                  onGenderFilterChanged:
+                                      wizardNotifier.setGenderFilter,
                                 );
 
                               case BookingModelType.dateRange:
@@ -388,7 +436,8 @@ class UniversalBookingScreen extends ConsumerWidget {
                                   endDate: wizardState.dateRangeEnd,
                                   minDays: business.minDays,
                                   maxDays: business.maxDays,
-                                  onRangeSelected: wizardNotifier.selectDateRange,
+                                  onRangeSelected:
+                                      wizardNotifier.selectDateRange,
                                 );
 
                               case BookingModelType.daily:
@@ -409,25 +458,26 @@ class UniversalBookingScreen extends ConsumerWidget {
                               onNotesChanged: wizardNotifier.updateNotes,
                               onBlockerChanged: wizardNotifier.setIntakeBlocker,
                               initialResponses: wizardState.intakeResponses,
-                              headerWidget: wizardState.fulfillmentType == 'home_service'
+                              headerWidget:
+                                  wizardState.fulfillmentType == 'home_service'
                                   ? HomeServiceLocationSection(
                                       business: business,
                                       service: wizardState.selectedService,
-                                      initialAddress: wizardState.serviceAddress,
+                                      initialAddress:
+                                          wizardState.serviceAddress,
                                       travelFee: wizardState.travelFee,
-                                      isOutOfCoverage: wizardState.isOutOfCoverage,
+                                      isOutOfCoverage:
+                                          wizardState.isOutOfCoverage,
                                       distanceKm: wizardState.distanceKm,
-                                      onAddressChanged: wizardNotifier.updateServiceAddress,
+                                      onAddressChanged:
+                                          wizardNotifier.updateServiceAddress,
                                     )
                                   : null,
-                              onResponsesChanged: (responses) => wizardNotifier.updateIntakeResponses(
-                                responses,
-                                hasMissingRequired: wizardState.hasMissingRequiredIntake,
-                              ),
-                              onValidationChanged: (hasMissing) => wizardNotifier.updateIntakeResponses(
-                                wizardState.intakeResponses,
-                                hasMissingRequired: hasMissing,
-                              ),
+                              // Gene - December, 2, 2026: Decouple responses & validation updates so back-to-back callbacks never lose the latest edit (#20)
+                              onResponsesChanged: (responses) => wizardNotifier
+                                  .updateIntakeResponses(responses),
+                              onValidationChanged:
+                                  wizardNotifier.updateIntakeValidation,
                             );
 
                           case 3:
@@ -440,20 +490,31 @@ class UniversalBookingScreen extends ConsumerWidget {
                               dueAtVenue: wizardState.dueAtVenueAmount,
                               practitionerName: wizardState.selectedStaff?.name,
                               isLoading: wizardState.isSubmitting,
-                              selectedPaymentMethod: wizardState.selectedPaymentMethod,
-                              onPaymentMethodChanged: wizardNotifier.selectPaymentMethod,
-                              initialReferenceNumber: wizardState.paymentReference,
-                              onReferenceNumberChanged: wizardNotifier.updatePaymentReference,
+                              selectedPaymentMethod:
+                                  wizardState.selectedPaymentMethod,
+                              onPaymentMethodChanged:
+                                  wizardNotifier.selectPaymentMethod,
+                              initialReferenceNumber:
+                                  wizardState.paymentReference,
+                              onReferenceNumberChanged:
+                                  wizardNotifier.updatePaymentReference,
                               initialSenderAccount: wizardState.paymentSender,
-                              onSenderAccountChanged: wizardNotifier.updatePaymentSender,
-                              isHomeService: wizardState.fulfillmentType == 'home_service',
+                              onSenderAccountChanged:
+                                  wizardNotifier.updatePaymentSender,
+                              isHomeService:
+                                  wizardState.fulfillmentType == 'home_service',
                               travelFee: wizardState.travelFee,
-                              serviceAddressSummary: wizardState.fulfillmentType == 'home_service'
+                              serviceAddressSummary:
+                                  wizardState.fulfillmentType == 'home_service'
                                   ? wizardState.serviceAddress.singleLineSummary
                                   : null,
                               onProceed: () async {
-                                final paymentService = ref.read(paymentServiceProvider);
-                                await wizardNotifier.proceedToPaymentAndConfirm(paymentService);
+                                final paymentService = ref.read(
+                                  paymentServiceProvider,
+                                );
+                                await wizardNotifier.proceedToPaymentAndConfirm(
+                                  paymentService,
+                                );
                               },
                             );
 
@@ -480,7 +541,9 @@ class UniversalBookingScreen extends ConsumerWidget {
                                 },
                               );
                             }
-                            return const Center(child: Text('Booking finalized'));
+                            return const Center(
+                              child: Text('Booking finalized'),
+                            );
                         }
                       },
                     ),
@@ -533,7 +596,10 @@ class UniversalBookingScreen extends ConsumerWidget {
                 // Gene - Nov, 04, 2026: Updated Bottom Action Bar to advance from Step 2 to Step 3 payment review
                 if (wizardState.currentStep < 3) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
                         if (wizardState.currentStep > 0) ...[
@@ -577,19 +643,29 @@ class UniversalBookingScreen extends ConsumerWidget {
                   ),
                 ],
                 // Gene - Nov, 22, 2026: Surface wizard validation/auth/payment error banner with Sign In shortcut when unauthenticated
-                if (wizardState.errorMessage != null && wizardState.currentStep < 4) ...[
+                if (wizardState.errorMessage != null &&
+                    wizardState.currentStep < 4) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: NeumorphicColors.error.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: NeumorphicColors.error.withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: NeumorphicColors.error.withValues(alpha: 0.4),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.error_outline, size: 18, color: NeumorphicColors.error),
+                          Icon(
+                            Icons.error_outline,
+                            size: 18,
+                            color: NeumorphicColors.error,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -601,7 +677,9 @@ class UniversalBookingScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          if (wizardState.errorMessage!.toLowerCase().contains('sign in'))
+                          if (wizardState.errorMessage!.toLowerCase().contains(
+                            'sign in',
+                          ))
                             TextButton(
                               onPressed: () => context.push('/login'),
                               child: const Text('Sign In'),
@@ -673,7 +751,9 @@ class UniversalBookingScreen extends ConsumerWidget {
     final isDone = currentStep > step;
     final isCurrent = currentStep == step;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     final node = Column(
       children: [
@@ -685,39 +765,45 @@ class UniversalBookingScreen extends ConsumerWidget {
           border: isCurrent ? Border.all(color: accent, width: 2) : null,
           color: isDone ? accent : null,
           onTap: onTap,
-                  child: Center(
-                    child: isDone
-                        ? const Icon(Icons.check, size: 16, color: Colors.white)
-                        : Text(
-                            '${step + 1}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              // color: isCurrent ? accent : (isDark ? Colors.white60 : Colors.black54),
-                              // Gene - Nov, 14, 2026: Upgraded inactive step number contrast to WCAG AA secondary tokens
-                              color: isCurrent
-                                  ? accent
-                                  : (isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary),
-                            ),
-                          ),
+          child: Center(
+            child: isDone
+                ? const Icon(Icons.check, size: 16, color: Colors.white)
+                : Text(
+                    '${step + 1}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      // color: isCurrent ? accent : (isDark ? Colors.white60 : Colors.black54),
+                      // Gene - Nov, 14, 2026: Upgraded inactive step number contrast to WCAG AA secondary tokens
+                      color: isCurrent
+                          ? accent
+                          : (isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                    // color: isCurrent ? accent : (isDark ? Colors.white38 : Colors.black38),
-                    // Gene - Nov, 14, 2026: Upgraded inactive step label contrast to WCAG AA muted tokens with ellipsis clamp
-                    color: isCurrent ? accent : (isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted),
-                  ),
-                ),
-              ],
-            );
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+            // color: isCurrent ? accent : (isDark ? Colors.white38 : Colors.black38),
+            // Gene - Nov, 14, 2026: Upgraded inactive step label contrast to WCAG AA muted tokens with ellipsis clamp
+            color: isCurrent
+                ? accent
+                : (isDark
+                      ? NeumorphicColors.darkTextMuted
+                      : NeumorphicColors.lightTextMuted),
+          ),
+        ),
+      ],
+    );
 
     if (onTap != null) {
       return GestureDetector(
@@ -731,7 +817,9 @@ class UniversalBookingScreen extends ConsumerWidget {
 
   Widget _buildStepLine(BuildContext context, {required bool isActive}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     /*
     return Expanded(

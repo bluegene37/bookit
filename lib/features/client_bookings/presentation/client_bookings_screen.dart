@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../models/business_staff.dart';
 import '../../../core/theme/neumorphic_colors.dart';
+import '../../../core/utils/app_error_formatter.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_chip.dart';
 import '../../../core/widgets/status_badge.dart';
@@ -32,29 +34,41 @@ class ClientBookingsScreen extends ConsumerStatefulWidget {
   const ClientBookingsScreen({super.key});
 
   @override
-  ConsumerState<ClientBookingsScreen> createState() => _ClientBookingsScreenState();
+  ConsumerState<ClientBookingsScreen> createState() =>
+      _ClientBookingsScreenState();
 }
 
 class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   bool _showUpcoming = true;
 
   // Gene - Dec, 01, 2026: Gate Pass / Verified Provider ID modal with 1-tap copy for condo admin/guards & Safety SOS dialog
-  void _showGatePassDialog(BuildContext context, Booking booking, BusinessStaff? staff) {
+  void _showGatePassDialog(
+    BuildContext context,
+    Booking booking,
+    BusinessStaff? staff,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final providerName = staff?.name ?? booking.staffName ?? 'Assigned Verified Provider';
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final providerName =
+        staff?.name ?? booking.staffName ?? 'Assigned Verified Provider';
     final badges = staff?.verifiedBadges ?? const ['ID Verified'];
     final plate = staff?.vehiclePlate;
     final vehicle = staff?.vehicleType;
     final addr = booking.parsedServiceAddress;
     final guardText = StringBuffer()
       ..writeln('BOOKIT VERIFIED PROVIDER GATE PASS')
-      ..writeln('Service: ${booking.serviceName ?? 'Home Service'} (${booking.businessName ?? ''})')
+      ..writeln(
+        'Service: ${booking.serviceName ?? 'Home Service'} (${booking.businessName ?? ''})',
+      )
       ..writeln('Provider: $providerName')
       ..writeln('Verification: ${badges.join(', ')}')
-      ..writeln(plate != null && plate.isNotEmpty
-          ? 'Vehicle / Plate: ${vehicle ?? 'Vehicle'} ($plate)'
-          : 'Arrival Mode: ${vehicle ?? 'Foot / Commute'}')
+      ..writeln(
+        plate != null && plate.isNotEmpty
+            ? 'Vehicle / Plate: ${vehicle ?? 'Vehicle'} ($plate)'
+            : 'Arrival Mode: ${vehicle ?? 'Foot / Commute'}',
+      )
       ..writeln('Destination: ${addr.singleLineSummary}')
       ..writeln('Schedule: ${booking.formattedSchedule}');
 
@@ -66,7 +80,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
             Icon(Icons.badge_outlined, color: accent),
             const SizedBox(width: 8),
             const Expanded(
-              child: Text('Verified Provider Gate Pass', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              child: Text(
+                'Verified Provider Gate Pass',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
@@ -77,11 +94,21 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
             children: [
               Text(
                 providerName,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               if (staff?.specialty != null) ...[
                 const SizedBox(height: 2),
-                Text(staff!.specialty!, style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w600)),
+                Text(
+                  staff!.specialty!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
               const SizedBox(height: 10),
               Wrap(
@@ -90,8 +117,18 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                 children: badges
                     .map(
                       (b) => Chip(
-                        avatar: Icon(Icons.verified_rounded, size: 14, color: NeumorphicColors.successFor(isDark)),
-                        label: Text(b, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        avatar: Icon(
+                          Icons.verified_rounded,
+                          size: 14,
+                          color: NeumorphicColors.successFor(isDark),
+                        ),
+                        label: Text(
+                          b,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                     )
@@ -99,18 +136,35 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
               ),
               const SizedBox(height: 10),
               if (plate != null && plate.isNotEmpty)
-                Text('Vehicle / Plate #: ${vehicle ?? ''} • $plate', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))
+                Text(
+                  'Vehicle / Plate #: ${vehicle ?? ''} • $plate',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
               else if (vehicle != null && vehicle.isNotEmpty)
-                Text('Transport: $vehicle', style: const TextStyle(fontSize: 13)),
+                Text(
+                  'Transport: $vehicle',
+                  style: const TextStyle(fontSize: 13),
+                ),
               if (addr.singleLineSummary.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text('Address: ${addr.singleLineSummary}', style: const TextStyle(fontSize: 12.5)),
+                Text(
+                  'Address: ${addr.singleLineSummary}',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
               ],
-              if (booking.arrivalPin != null && booking.arrivalPin!.isNotEmpty) ...[
+              if (booking.arrivalPin != null &&
+                  booking.arrivalPin!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
                   'Your Doorstep Arrival PIN: ${booking.arrivalPin} (Do not include in guard pass — share only in person).',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
                 ),
               ],
             ],
@@ -129,7 +183,9 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
               Navigator.pop(dialogCtx);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: const Text('Gate Pass details copied for condo admin / guard!'),
+                  content: const Text(
+                    'Gate Pass details copied for condo admin / guard!',
+                  ),
                   backgroundColor: accent,
                 ),
               );
@@ -140,115 +196,18 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
     );
   }
 
+  // Gene - December, 2, 2026: Delegate SOS & Cancel dialogs to dedicated StatefulWidgets ensuring controller disposal & error handling (#36)
   void _showSafetySosDialog(BuildContext context, Booking booking) {
-    final notesCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final errColor = NeumorphicColors.errorFor(isDark);
-
     showDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.emergency_share_rounded, color: errColor),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('Safety SOS Alert', style: TextStyle(fontWeight: FontWeight.w800))),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Triggering Safety SOS immediately alerts ${booking.businessName ?? 'dispatch'} and logs an urgent incident for booking #${booking.formattedId}. For life-threatening emergencies in the Philippines, call 911.',
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: notesCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Incident / Concern Details (Optional)',
-                hintText: 'Describe what happened...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: errColor, foregroundColor: Colors.white),
-            icon: const Icon(Icons.warning_amber_rounded, size: 16),
-            label: const Text('Send SOS Alert'),
-            onPressed: () async {
-              await ref.read(bookingsProvider.notifier).triggerSafetySos(
-                    bookingId: booking.id,
-                    reporterRole: 'client',
-                    notes: notesCtrl.text.trim(),
-                  );
-              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('Safety SOS alert sent to dispatch. Call 911 if immediate police/medical help is needed.'),
-                    backgroundColor: errColor,
-                  ),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+      builder: (_) => _SafetySosDialog(booking: booking),
     );
   }
 
   void _showCancelDialog(BuildContext context, Booking booking) {
-    final reasonController = TextEditingController();
-
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Cancel Booking'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Are you sure you want to cancel your booking with ${booking.businessName}?'),
-              const SizedBox(height: 14),
-              TextField(
-                controller: reasonController,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for cancellation',
-                  hintText: 'e.g., Scheduling conflict, personal plans...',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Keep Booking'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: NeumorphicColors.error),
-              onPressed: () {
-                ref.read(bookingsProvider.notifier).cancelBooking(
-                  booking.id,
-                  reasonController.text.isNotEmpty ? reasonController.text : 'Client requested cancellation',
-                );
-                Navigator.pop(context);
-              },
-              child: const Text('Confirm Cancellation', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        );
-      },
+      builder: (_) => _CancelBookingDialog(booking: booking),
     );
   }
 
@@ -256,8 +215,12 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   Widget build(BuildContext context) {
     final bookings = ref.watch(clientBookingsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
-    final textPrimary = isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
 
     /*
     final upcoming = bookings.where((b) => b.status == 'confirmed' || b.status == 'pending').toList();
@@ -281,22 +244,37 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
     */
     // Gene - Dec, 01, 2026: Include home-service 'en_route' dispatch status in active upcoming bookings
     final upcoming = bookings
-        .where((b) =>
-            b.status == 'confirmed' ||
-            b.status == 'pending' ||
-            b.status == 'en_route' ||
-            b.status == 'checked_in' ||
-            b.status == 'arrived' ||
-            b.status == 'in_service' ||
-            b.status == 'in_session' ||
-            b.status == 'awaiting_payment')
+        .where(
+          (b) =>
+              b.status == 'confirmed' ||
+              b.status == 'pending' ||
+              b.status == 'en_route' ||
+              b.status == 'checked_in' ||
+              b.status == 'arrived' ||
+              b.status == 'in_service' ||
+              b.status == 'in_session' ||
+              b.status == 'awaiting_payment',
+        )
         .toList();
-    final past = bookings.where((b) => b.status == 'completed' || b.status == 'cancelled' || b.status == 'rejected').toList();
+    // final past = bookings.where((b) => b.status == 'completed' || b.status == 'cancelled' || b.status == 'rejected').toList();
+    // Gene - December, 2, 2026: Include 'no_show' bookings in Past tab so they don't vanish from client history (#28)
+    final past = bookings
+        .where(
+          (b) =>
+              b.status == 'completed' ||
+              b.status == 'cancelled' ||
+              b.status == 'rejected' ||
+              b.status == 'no_show',
+        )
+        .toList();
     final displayedList = _showUpcoming ? upcoming : past;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Appointments', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'My Appointments',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         /*
         // Gene - Nov, 03, 2026: Back IconButton missing tooltip
         leading: IconButton(
@@ -401,7 +379,9 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
 
             // Bookings List
             Expanded(
-              child: (SupabaseService.client != null || !SupabaseConfig.isDemoModeEnabled) &&
+              child:
+                  (SupabaseService.client != null ||
+                          !SupabaseConfig.isDemoModeEnabled) &&
                       ref.watch(authProvider).user == null
                   ? Center(
                       child: Padding(
@@ -409,7 +389,11 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.lock_outline_rounded, size: 48, color: accent),
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 48,
+                              color: accent,
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               'Sign In to View Your Bookings',
@@ -444,10 +428,16 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.event_busy, size: 48, color: isDark ? Colors.white24 : Colors.black26),
+                          Icon(
+                            Icons.event_busy,
+                            size: 48,
+                            color: isDark ? Colors.white24 : Colors.black26,
+                          ),
                           const SizedBox(height: 12),
                           Text(
-                            _showUpcoming ? 'No upcoming bookings found' : 'No past bookings found',
+                            _showUpcoming
+                                ? 'No upcoming bookings found'
+                                : 'No past bookings found',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -477,7 +467,8 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     /*
                                     Expanded(
@@ -493,10 +484,15 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                     Expanded(
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(6),
-                                        onTap: () => context.push('/business/${booking.businessId}'),
+                                        onTap: () => context.push(
+                                          '/business/${booking.businessId}',
+                                        ),
                                         child: Text(
                                           booking.businessName ?? 'Clinic',
-                                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -510,7 +506,9 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                   booking.serviceName ?? 'General Appointment',
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                                    color: isDark
+                                        ? NeumorphicColors.darkTextSecondary
+                                        : NeumorphicColors.lightTextSecondary,
                                   ),
                                 ),
                                 const Divider(height: 20),
@@ -535,12 +533,19 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                 if (booking.staffName != null) ...[
                                   Row(
                                     children: [
-                                      Icon(Icons.badge_outlined, size: 15, color: accent),
+                                      Icon(
+                                        Icons.badge_outlined,
+                                        size: 15,
+                                        color: accent,
+                                      ),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
                                           booking.staffName!,
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -552,34 +557,53 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
 
                                 Row(
                                   children: [
-                                    Icon(Icons.schedule, size: 15, color: accent),
+                                    Icon(
+                                      Icons.schedule,
+                                      size: 15,
+                                      color: accent,
+                                    ),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
                                         booking.formattedSchedule,
-                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 // Gene - Dec, 01, 2026: Display Home Service address, Arrival PIN, and payment verification badge
                                 if (booking.isHomeService) ...[
-                                  if (booking.parsedServiceAddress.singleLineSummary.isNotEmpty) ...[
+                                  if (booking
+                                      .parsedServiceAddress
+                                      .singleLineSummary
+                                      .isNotEmpty) ...[
                                     const SizedBox(height: 6),
                                     Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         // Icon(Icons.home_pin_outlined, size: 15, color: accent),
-                                        Icon(Icons.location_on_outlined, size: 15, color: accent),
+                                        Icon(
+                                          Icons.location_on_outlined,
+                                          size: 15,
+                                          color: accent,
+                                        ),
                                         const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            booking.parsedServiceAddress.singleLineSummary,
+                                            booking
+                                                .parsedServiceAddress
+                                                .singleLineSummary,
                                             style: TextStyle(
                                               fontSize: 12.5,
                                               color: isDark
-                                                  ? NeumorphicColors.darkTextSecondary
-                                                  : NeumorphicColors.lightTextSecondary,
+                                                  ? NeumorphicColors
+                                                        .darkTextSecondary
+                                                  : NeumorphicColors
+                                                        .lightTextSecondary,
                                             ),
                                           ),
                                         ),
@@ -595,14 +619,26 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                     Wrap(
                                       spacing: 8,
                                       runSpacing: 6,
-                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
                                       children: [
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: accent.withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(color: accent.withValues(alpha: 0.35)),
+                                            color: accent.withValues(
+                                              alpha: 0.14,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            border: Border.all(
+                                              color: accent.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                            ),
                                           ),
                                           child: Text(
                                             'Arrival PIN: ${booking.arrivalPin}',
@@ -614,13 +650,19 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                             ),
                                           ),
                                         ),
-                                        if (booking.isPendingPaymentVerification)
-                                          const StatusBadge(status: 'pending_verification'),
+                                        if (booking
+                                            .isPendingPaymentVerification)
+                                          const StatusBadge(
+                                            status: 'pending_verification',
+                                          ),
                                       ],
                                     ),
-                                  ] else if (booking.isPendingPaymentVerification) ...[
+                                  ] else if (booking
+                                      .isPendingPaymentVerification) ...[
                                     const SizedBox(height: 8),
-                                    const StatusBadge(status: 'pending_verification'),
+                                    const StatusBadge(
+                                      status: 'pending_verification',
+                                    ),
                                   ],
                                 ],
                                 const SizedBox(height: 14),
@@ -642,7 +684,8 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                     spacing: 10,
                                     runSpacing: 10,
                                     alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       // Gene - Nov, 22, 2026: Use dynamic booking currency symbol in My Bookings price pill
                                       Text(
@@ -666,24 +709,56 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               booking.status == 'in_service'))
                                         Builder(
                                           builder: (context) {
-                                            final staffList = ref
-                                                    .watch(businessStaffProvider(booking.businessId))
+                                            final staffList =
+                                                ref
+                                                    .watch(
+                                                      businessStaffProvider(
+                                                        booking.businessId,
+                                                      ),
+                                                    )
                                                     .valueOrNull ??
                                                 const <BusinessStaff>[];
                                             final matchedStaff = staffList
-                                                .where((s) => s.id == booking.staffId)
+                                                .where(
+                                                  (s) =>
+                                                      s.id == booking.staffId,
+                                                )
                                                 .firstOrNull;
                                             return OutlinedButton.icon(
-                                              icon: const Icon(Icons.badge_outlined, size: 14),
-                                              label: const Text('Gate Pass / ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                              icon: const Icon(
+                                                Icons.badge_outlined,
+                                                size: 14,
+                                              ),
+                                              label: const Text(
+                                                'Gate Pass / ID',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
                                               style: OutlinedButton.styleFrom(
                                                 foregroundColor: accent,
-                                                side: BorderSide(color: accent, width: 1.2),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                                side: BorderSide(
+                                                  color: accent,
+                                                  width: 1.2,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
                                                 minimumSize: const Size(48, 48),
                                               ),
-                                              onPressed: () => _showGatePassDialog(context, booking, matchedStaff),
+                                              onPressed: () =>
+                                                  _showGatePassDialog(
+                                                    context,
+                                                    booking,
+                                                    matchedStaff,
+                                                  ),
                                             );
                                           },
                                         ),
@@ -692,64 +767,132 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               booking.status == 'arrived' ||
                                               booking.status == 'in_service'))
                                         OutlinedButton.icon(
-                                          icon: Icon(Icons.emergency_share_rounded, size: 14, color: NeumorphicColors.errorFor(isDark)),
+                                          icon: Icon(
+                                            Icons.emergency_share_rounded,
+                                            size: 14,
+                                            color: NeumorphicColors.errorFor(
+                                              isDark,
+                                            ),
+                                          ),
                                           label: Text(
-                                            booking.safetyStatus == 'sos_triggered' ? 'SOS Active' : 'Safety SOS',
+                                            booking.safetyStatus ==
+                                                    'sos_triggered'
+                                                ? 'SOS Active'
+                                                : 'Safety SOS',
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
-                                              color: NeumorphicColors.errorFor(isDark),
+                                              color: NeumorphicColors.errorFor(
+                                                isDark,
+                                              ),
                                             ),
                                           ),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor: NeumorphicColors.errorFor(isDark),
-                                            side: BorderSide(color: NeumorphicColors.errorFor(isDark), width: 1.2),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            foregroundColor:
+                                                NeumorphicColors.errorFor(
+                                                  isDark,
+                                                ),
+                                            side: BorderSide(
+                                              color: NeumorphicColors.errorFor(
+                                                isDark,
+                                              ),
+                                              width: 1.2,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => _showSafetySosDialog(context, booking),
+                                          onPressed: () => _showSafetySosDialog(
+                                            context,
+                                            booking,
+                                          ),
                                         ),
                                       if (booking.status == 'confirmed' ||
                                           booking.status == 'pending' ||
                                           booking.status == 'checked_in' ||
                                           booking.status == 'in_service')
                                         OutlinedButton.icon(
-                                          icon: const Icon(Icons.qr_code_rounded, size: 14),
-                                          label: const Text('View QR Pass', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                          icon: const Icon(
+                                            Icons.qr_code_rounded,
+                                            size: 14,
+                                          ),
+                                          label: const Text(
+                                            'View QR Pass',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                           style: OutlinedButton.styleFrom(
                                             foregroundColor: accent,
-                                            side: BorderSide(color: accent, width: 1.2),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            side: BorderSide(
+                                              color: accent,
+                                              width: 1.2,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => BookingQrPassModal.show(context, booking),
+                                          onPressed: () =>
+                                              BookingQrPassModal.show(
+                                                context,
+                                                booking,
+                                              ),
                                         ),
-                                      if (booking.status == 'confirmed' || booking.status == 'pending') ...[
+                                      if (booking.status == 'confirmed' ||
+                                          booking.status == 'pending') ...[
                                         // Gene - Nov, 05, 2026: 1-Tap Calendar Sync dropdown (Google Calendar & RFC 5545 .ics invite)
                                         PopupMenuButton<String>(
                                           tooltip: 'Add to Calendar',
-                                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                                          icon: Icon(Icons.calendar_month_rounded, size: 18, color: accent),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          icon: Icon(
+                                            Icons.calendar_month_rounded,
+                                            size: 18,
+                                            color: accent,
+                                          ),
                                           padding: const EdgeInsets.all(10),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
                                           onSelected: (val) async {
                                             if (val == 'google') {
-                                              await CalendarSyncService.openGoogleCalendar(booking: booking);
+                                              await CalendarSyncService.openGoogleCalendar(
+                                                booking: booking,
+                                              );
                                             } else if (val == 'ics') {
-                                              final success = await CalendarSyncService.downloadIcsFile(booking: booking);
+                                              final success =
+                                                  await CalendarSyncService.downloadIcsFile(
+                                                    booking: booking,
+                                                  );
                                               if (context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      success
-                                                          ? 'Calendar invite (.ics) downloaded!'
-                                                          : 'Generated calendar invite.',
-                                                    ),
-                                                    backgroundColor: accent,
-                                                  ),
-                                                );
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          success
+                                                              ? 'Calendar invite (.ics) downloaded!'
+                                                              : 'Generated calendar invite.',
+                                                        ),
+                                                        backgroundColor: accent,
+                                                      ),
+                                                    );
                                               }
                                             }
                                           },
@@ -758,9 +901,17 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               value: 'google',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.open_in_new, size: 16),
+                                                  Icon(
+                                                    Icons.open_in_new,
+                                                    size: 16,
+                                                  ),
                                                   SizedBox(width: 8),
-                                                  Text('Google Calendar', style: TextStyle(fontSize: 13)),
+                                                  Text(
+                                                    'Google Calendar',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
                                                 ],
                                               ),
                                             ),
@@ -768,35 +919,68 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               value: 'ics',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.download_rounded, size: 16),
+                                                  Icon(
+                                                    Icons.download_rounded,
+                                                    size: 16,
+                                                  ),
                                                   SizedBox(width: 8),
-                                                  Text('Download .ICS File', style: TextStyle(fontSize: 13)),
+                                                  Text(
+                                                    'Download .ICS File',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
                                                 ],
                                               ),
                                             ),
                                           ],
                                         ),
                                         OutlinedButton.icon(
-                                          icon: const Icon(Icons.edit_calendar_rounded, size: 14),
-                                          label: const Text('Reschedule', style: TextStyle(fontSize: 12)),
+                                          icon: const Icon(
+                                            Icons.edit_calendar_rounded,
+                                            size: 14,
+                                          ),
+                                          label: const Text(
+                                            'Reschedule',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
                                           style: OutlinedButton.styleFrom(
                                             foregroundColor: accent,
-                                            side: BorderSide(color: accent.withValues(alpha: 0.4)),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            side: BorderSide(
+                                              color: accent.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => RescheduleBookingDialog.show(context, booking),
+                                          onPressed: () =>
+                                              RescheduleBookingDialog.show(
+                                                context,
+                                                booking,
+                                              ),
                                         ),
                                         TextButton(
                                           style: TextButton.styleFrom(
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => _showCancelDialog(context, booking),
+                                          onPressed: () => _showCancelDialog(
+                                            context,
+                                            booking,
+                                          ),
                                           child: Text(
                                             'Cancel',
                                             style: TextStyle(
-                                              color: NeumorphicColors.errorFor(isDark),
+                                              color: NeumorphicColors.errorFor(
+                                                isDark,
+                                              ),
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -807,35 +991,72 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                       if (booking.status == 'completed') ...[
                                         Builder(
                                           builder: (context) {
-                                            final businessReviews = ref.watch(businessReviewsProvider(booking.businessId)).valueOrNull ?? [];
-                                            final existingReview = businessReviews
-                                                    .where((r) => r.bookingId == booking.id)
+                                            final businessReviews =
+                                                ref
+                                                    .watch(
+                                                      businessReviewsProvider(
+                                                        booking.businessId,
+                                                      ),
+                                                    )
+                                                    .valueOrNull ??
+                                                [];
+                                            final existingReview =
+                                                businessReviews
+                                                    .where(
+                                                      (r) =>
+                                                          r.bookingId ==
+                                                          booking.id,
+                                                    )
                                                     .firstOrNull ??
                                                 SupabaseService.mockReviews
-                                                    .where((r) => r.bookingId == booking.id)
+                                                    .where(
+                                                      (r) =>
+                                                          r.bookingId ==
+                                                          booking.id,
+                                                    )
                                                     .firstOrNull;
 
                                             if (existingReview != null) {
                                               return Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6,
+                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color: Colors.amber.withValues(alpha: 0.14),
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  border: Border.all(color: Colors.amber.withValues(alpha: 0.45)),
+                                                  color: Colors.amber
+                                                      .withValues(alpha: 0.14),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  border: Border.all(
+                                                    color: Colors.amber
+                                                        .withValues(
+                                                          alpha: 0.45,
+                                                        ),
+                                                  ),
                                                 ),
                                                 child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   children: [
-                                                    const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+                                                    const Icon(
+                                                      Icons.star_rounded,
+                                                      size: 14,
+                                                      color: Colors.amber,
+                                                    ),
                                                     const SizedBox(width: 4),
                                                     // Gene - Nov, 14, 2026: Use WCAG AA warning token for Reviewed label contrast in light and dark mode
                                                     Text(
                                                       'Reviewed (${existingReview.rating}★)',
                                                       style: TextStyle(
                                                         fontSize: 12,
-                                                        fontWeight: FontWeight.w700,
+                                                        fontWeight:
+                                                            FontWeight.w700,
                                                         // color: isDark ? Colors.amberAccent : Colors.amber.shade900,
-                                                        color: NeumorphicColors.warningFor(isDark),
+                                                        color:
+                                                            NeumorphicColors.warningFor(
+                                                              isDark,
+                                                            ),
                                                       ),
                                                     ),
                                                   ],
@@ -844,18 +1065,41 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                             }
 
                                             return ElevatedButton.icon(
-                                              icon: const Icon(Icons.star_rate_rounded, size: 15, color: Colors.amber),
-                                              label: const Text('Leave a Review', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                              icon: const Icon(
+                                                Icons.star_rate_rounded,
+                                                size: 15,
+                                                color: Colors.amber,
+                                              ),
+                                              label: const Text(
+                                                'Leave a Review',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
                                               style: ElevatedButton.styleFrom(
-                                                backgroundColor: isDark ? NeumorphicColors.darkHighlight : Colors.white,
+                                                backgroundColor: isDark
+                                                    ? NeumorphicColors
+                                                          .darkHighlight
+                                                    : Colors.white,
                                                 foregroundColor: textPrimary,
                                                 elevation: 2,
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8,
+                                                    ),
                                                 minimumSize: const Size(48, 48),
                                               ),
                                               onPressed: () async {
-                                                await ReviewSubmissionDialog.show(context, booking);
+                                                await ReviewSubmissionDialog.show(
+                                                  context,
+                                                  booking,
+                                                );
                                                 if (mounted) setState(() {});
                                               },
                                             );
@@ -863,18 +1107,44 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                         ),
                                       ],
                                       // Gene - Nov, 7, 2026: Added 1-Tap Book Again action on past/completed/cancelled appointments
-                                      if (booking.status == 'completed' || booking.status == 'cancelled' || booking.status == 'rejected')
+                                      // if (booking.status == 'completed' || booking.status == 'cancelled' || booking.status == 'rejected')
+                                      // Gene - December, 2, 2026: Include 'no_show' in Book Again CTA (#28)
+                                      if (booking.status == 'completed' ||
+                                          booking.status == 'cancelled' ||
+                                          booking.status == 'rejected' ||
+                                          booking.status == 'no_show')
                                         OutlinedButton.icon(
-                                          icon: const Icon(Icons.replay_rounded, size: 14),
-                                          label: const Text('Book Again', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                          icon: const Icon(
+                                            Icons.replay_rounded,
+                                            size: 14,
+                                          ),
+                                          label: const Text(
+                                            'Book Again',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                           style: OutlinedButton.styleFrom(
                                             foregroundColor: accent,
-                                            side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            side: BorderSide(
+                                              color: accent.withValues(
+                                                alpha: 0.45,
+                                              ),
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => context.push('/book/${booking.businessId}'),
+                                          onPressed: () => context.push(
+                                            '/book/${booking.businessId}',
+                                          ),
                                         ),
                                     ],
                                   ),
@@ -889,6 +1159,212 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Gene - December, 2, 2026: StatefulWidget dialog for Safety SOS ensuring TextEditingController disposal & live error reporting (#36)
+class _SafetySosDialog extends ConsumerStatefulWidget {
+  final Booking booking;
+
+  const _SafetySosDialog({required this.booking});
+
+  @override
+  ConsumerState<_SafetySosDialog> createState() => _SafetySosDialogState();
+}
+
+class _SafetySosDialogState extends ConsumerState<_SafetySosDialog> {
+  final TextEditingController _notesCtrl = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final errColor = NeumorphicColors.errorFor(isDark);
+    final booking = widget.booking;
+    return AlertDialog(
+      title: Row(
+        children: [
+          Icon(Icons.emergency_share_rounded, color: errColor),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Safety SOS Alert',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Triggering Safety SOS immediately alerts ${booking.businessName ?? 'dispatch'} and logs an urgent incident for booking #${booking.formattedId}. For life-threatening emergencies in the Philippines, call 911.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Incident / Concern Details (Optional)',
+              hintText: 'Describe what happened...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: errColor,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.warning_amber_rounded, size: 16),
+          label: const Text('Send SOS Alert'),
+          onPressed: _isSubmitting
+              ? null
+              : () async {
+                  setState(() => _isSubmitting = true);
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  try {
+                    await ref
+                        .read(bookingsProvider.notifier)
+                        .triggerSafetySos(
+                          bookingId: booking.id,
+                          reporterRole: 'client',
+                          notes: _notesCtrl.text.trim(),
+                        );
+                    if (mounted) Navigator.pop(context);
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        content: const Text(
+                          'Safety SOS alert sent to dispatch. Call 911 if immediate police/medical help is needed.',
+                        ),
+                        backgroundColor: errColor,
+                      ),
+                    );
+                  } catch (e) {
+                    if (mounted) setState(() => _isSubmitting = false);
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppErrorFormatter.format(
+                            e,
+                            context: AppErrorContext.booking,
+                          ),
+                        ),
+                        backgroundColor: errColor,
+                      ),
+                    );
+                  }
+                },
+        ),
+      ],
+    );
+  }
+}
+
+// Gene - December, 2, 2026: StatefulWidget dialog for Cancel Booking ensuring TextEditingController disposal & live error reporting (#36)
+class _CancelBookingDialog extends ConsumerStatefulWidget {
+  final Booking booking;
+
+  const _CancelBookingDialog({required this.booking});
+
+  @override
+  ConsumerState<_CancelBookingDialog> createState() =>
+      _CancelBookingDialogState();
+}
+
+class _CancelBookingDialogState extends ConsumerState<_CancelBookingDialog> {
+  final TextEditingController _reasonCtrl = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = widget.booking;
+    return AlertDialog(
+      title: const Text('Cancel Booking'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Are you sure you want to cancel your booking with ${booking.businessName}?',
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _reasonCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Reason for cancellation',
+              hintText: 'e.g., Scheduling conflict, personal plans...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          child: const Text('Keep Booking'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: NeumorphicColors.error,
+          ),
+          onPressed: _isSubmitting
+              ? null
+              : () async {
+                  setState(() => _isSubmitting = true);
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  try {
+                    await ref
+                        .read(bookingsProvider.notifier)
+                        .cancelBooking(
+                          booking.id,
+                          _reasonCtrl.text.trim().isNotEmpty
+                              ? _reasonCtrl.text.trim()
+                              : 'Client requested cancellation',
+                        );
+                    if (mounted) Navigator.pop(context);
+                  } catch (e) {
+                    if (mounted) setState(() => _isSubmitting = false);
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppErrorFormatter.format(
+                            e,
+                            context: AppErrorContext.booking,
+                          ),
+                        ),
+                        backgroundColor: NeumorphicColors.error,
+                      ),
+                    );
+                  }
+                },
+          child: const Text(
+            'Confirm Cancellation',
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+      ],
     );
   }
 }

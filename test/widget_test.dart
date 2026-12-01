@@ -28,55 +28,76 @@ void main() {
     SupabaseService.resetToDefaultData();
   });
 
-  testWidgets('BookIt launches and displays header brand', (WidgetTester tester) async {
+  testWidgets('BookIt launches and displays header brand', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const ProviderScope(child: BookItApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('BookIt'), findsOneWidget);
     // expect(find.text('Find clinics, doctors & services'), findsOneWidget);
     // Gene - Nov, 22, 2026: Synced with PlatformConfig BrandingConfig.discoverySubtitle
-    expect(find.text('Discover businesses, specialists & services'), findsOneWidget);
+    expect(
+      find.text('Discover businesses, specialists & services'),
+      findsOneWidget,
+    );
   });
 
-  test('BusinessService CRUD and active/archive filtering for Services & Staff', () async {
-    final service = BusinessService();
-    const bizId = '11111111-1111-1111-1111-111111111111';
+  test(
+    'BusinessService CRUD and active/archive filtering for Services & Staff',
+    () async {
+      final service = BusinessService();
+      const bizId = '11111111-1111-1111-1111-111111111111';
 
-    final newService = ServiceItem(
-      id: 'srv-test-99',
-      businessId: bizId,
-      name: 'Laser Gum Therapy',
-      durationMinutes: 60,
-      price: 250.0,
-      isActive: true,
-    );
-    await service.addService(newService);
+      final newService = ServiceItem(
+        id: 'srv-test-99',
+        businessId: bizId,
+        name: 'Laser Gum Therapy',
+        durationMinutes: 60,
+        price: 250.0,
+        isActive: true,
+      );
+      await service.addService(newService);
 
-    var clientServices = await service.getServices(bizId);
-    expect(clientServices.any((s) => s.id == 'srv-test-99'), isTrue);
+      var clientServices = await service.getServices(bizId);
+      expect(clientServices.any((s) => s.id == 'srv-test-99'), isTrue);
 
-    // Archive service
-    await service.updateService(newService.copyWith(isActive: false));
-    clientServices = await service.getServices(bizId);
-    final adminServices = await service.getAdminServices(bizId);
-    expect(clientServices.any((s) => s.id == 'srv-test-99'), isFalse);
-    expect(adminServices.any((s) => s.id == 'srv-test-99' && !s.isActive), isTrue);
+      // Archive service
+      await service.updateService(newService.copyWith(isActive: false));
+      clientServices = await service.getServices(bizId);
+      final adminServices = await service.getAdminServices(bizId);
+      expect(clientServices.any((s) => s.id == 'srv-test-99'), isFalse);
+      expect(
+        adminServices.any((s) => s.id == 'srv-test-99' && !s.isActive),
+        isTrue,
+      );
 
-    // Add & deactivate staff
-    final newStaff = BusinessStaff(
-      id: 'stf-test-99',
-      businessId: bizId,
-      name: 'Dr. Clara Oswald',
-      specialty: 'Periodontist',
-      isActive: true,
-    );
-    await service.addStaff(newStaff);
-    expect((await service.getStaff(bizId)).any((s) => s.id == 'stf-test-99'), isTrue);
+      // Add & deactivate staff
+      final newStaff = BusinessStaff(
+        id: 'stf-test-99',
+        businessId: bizId,
+        name: 'Dr. Clara Oswald',
+        specialty: 'Periodontist',
+        isActive: true,
+      );
+      await service.addStaff(newStaff);
+      expect(
+        (await service.getStaff(bizId)).any((s) => s.id == 'stf-test-99'),
+        isTrue,
+      );
 
-    await service.updateStaff(newStaff.copyWith(isActive: false));
-    expect((await service.getStaff(bizId)).any((s) => s.id == 'stf-test-99'), isFalse);
-    expect((await service.getAdminStaff(bizId)).any((s) => s.id == 'stf-test-99' && !s.isActive), isTrue);
-  });
+      await service.updateStaff(newStaff.copyWith(isActive: false));
+      expect(
+        (await service.getStaff(bizId)).any((s) => s.id == 'stf-test-99'),
+        isFalse,
+      );
+      expect(
+        (await service.getAdminStaff(bizId))
+            .any((s) => s.id == 'stf-test-99' && !s.isActive),
+        isTrue,
+      );
+    },
+  );
 
   test('SlotCalculator enforces customDurationMinutes and business.bufferMinutes while keeping clean start times', () {
     final baseBusiness = DemoData.freshBusinesses.first.copyWith(
@@ -110,48 +131,62 @@ void main() {
     // Start times step cleanly by 30 minutes (09:00, 09:30, 10:00, 10:30, 11:00)
     expect(slots[0].startTime, DateTime(2026, 11, 9, 9, 0));
     expect(slots[0].endTime, DateTime(2026, 11, 9, 9, 45));
-    expect(slots[0].isAvailable, isTrue); // 09:00 - 09:45 (+15m buffer = 10:00) does not overlap 10:00
+    expect(
+      slots[0].isAvailable,
+      isTrue,
+    ); // 09:00 - 09:45 (+15m buffer = 10:00) does not overlap 10:00
 
     // 09:30 - 10:15 overlaps 10:00 booking
-    final slot0930 = slots.firstWhere((s) => s.startTime.hour == 9 && s.startTime.minute == 30);
+    final slot0930 = slots.firstWhere(
+      (s) => s.startTime.hour == 9 && s.startTime.minute == 30,
+    );
     expect(slot0930.isAvailable, isFalse);
 
     // 10:30 - 11:15 overlaps existing booking end (10:45 + 15m buffer = 11:00)
-    final slot1030 = slots.firstWhere((s) => s.startTime.hour == 10 && s.startTime.minute == 30);
+    final slot1030 = slots.firstWhere(
+      (s) => s.startTime.hour == 10 && s.startTime.minute == 30,
+    );
     expect(slot1030.isAvailable, isFalse);
 
     // 11:00 - 11:45 starts right after 10:45 + 15m turnaround buffer
-    final slot1100 = slots.firstWhere((s) => s.startTime.hour == 11 && s.startTime.minute == 0);
+    final slot1100 = slots.firstWhere(
+      (s) => s.startTime.hour == 11 && s.startTime.minute == 0,
+    );
     expect(slot1100.isAvailable, isTrue);
   });
 
-  test('BusinessService.createReview persists review and updates ratingAvg', () async {
-    final service = BusinessService();
-    const bizId = '11111111-1111-1111-1111-111111111111';
-    final beforeReviews = await service.getReviews(bizId);
+  test(
+    'BusinessService.createReview persists review and updates ratingAvg',
+    () async {
+      final service = BusinessService();
+      const bizId = '11111111-1111-1111-1111-111111111111';
+      final beforeReviews = await service.getReviews(bizId);
 
-    final review = Review(
-      id: 'rev-unit-test',
-      businessId: bizId,
-      clientId: DemoData.clientUserId,
-      bookingId: 'bk-demo-past-1',
-      rating: 5,
-      comment: 'Superb painless cleaning!',
-      clientName: 'Michael Chen',
-      createdAt: DateTime.now(),
-    );
-    await service.createReview(review);
+      final review = Review(
+        id: 'rev-unit-test',
+        businessId: bizId,
+        clientId: DemoData.clientUserId,
+        bookingId: 'bk-demo-past-1',
+        rating: 5,
+        comment: 'Superb painless cleaning!',
+        clientName: 'Michael Chen',
+        createdAt: DateTime.now(),
+      );
+      await service.createReview(review);
 
-    final afterReviews = await service.getReviews(bizId);
-    expect(afterReviews.length, beforeReviews.length + 1);
-    expect(afterReviews.first.id, 'rev-unit-test');
-  });
+      final afterReviews = await service.getReviews(bizId);
+      expect(afterReviews.length, beforeReviews.length + 1);
+      expect(afterReviews.first.id, 'rev-unit-test');
+    },
+  );
 
   test('CrmService manages medical flags and counts checked_in/in_service/rejected statuses', () {
     final crm = CrmService();
     crm.addMedicalFlag(DemoData.clientUserId, 'Sulfa Allergy');
     var profiles = crm.aggregateClients(SupabaseService.mockBookings);
-    var clientProfile = profiles.firstWhere((p) => p.id == DemoData.clientUserId);
+    var clientProfile = profiles.firstWhere(
+      (p) => p.id == DemoData.clientUserId,
+    );
     expect(clientProfile.medicalFlags.contains('Sulfa Allergy'), isTrue);
 
     crm.removeMedicalFlag(DemoData.clientUserId, 'Sulfa Allergy');
@@ -183,19 +218,33 @@ void main() {
       clientName: 'Jordan Taylor',
     );
 
-    final created = await container.read(bookingsProvider.notifier).createBooking(walkIn);
+    final created = await container
+        .read(bookingsProvider.notifier)
+        .createBooking(walkIn);
     expect(created.status, equals('checked_in'));
     expect(created.holdExpiresAt, isNull);
 
     // Notification emitted to both client and admin
-    expect(container.read(notificationsProvider).any((n) => n.bookingId == 'bk-walkin-test'), isTrue);
-    expect(container.read(unreadNotificationCountProvider), greaterThan(initialUnread));
+    expect(
+      container
+          .read(notificationsProvider)
+          .any((n) => n.bookingId == 'bk-walkin-test'),
+      isTrue,
+    );
+    expect(
+      container.read(unreadNotificationCountProvider),
+      greaterThan(initialUnread),
+    );
 
     // Mark all read clears unread count for active user
     final activeUserId = container.read(userNotificationsProvider).first.userId;
-    container.read(notificationsProvider.notifier).markAllAsRead(userId: activeUserId);
+    container
+        .read(notificationsProvider.notifier)
+        .markAllAsRead(userId: activeUserId);
     expect(
-      container.read(notificationsProvider).where((n) => n.userId == activeUserId && !n.isRead),
+      container
+          .read(notificationsProvider)
+          .where((n) => n.userId == activeUserId && !n.isRead),
       isEmpty,
     );
   });
@@ -215,4 +264,3 @@ void main() {
   });
 }
 */
-

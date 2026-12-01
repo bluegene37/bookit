@@ -1,6 +1,7 @@
 // Gene - Nov, 03, 2026: Step 2B - Date Range Picker ("Date From" and "Date To") for stays, retreats, and rentals
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../models/business.dart';
@@ -34,15 +35,31 @@ class DateRangePickerStep extends StatelessWidget {
     final now = DateTime.now();
     final minStart = now.add(Duration(hours: business.minNoticeHours));
     final firstDate = DateTime(minStart.year, minStart.month, minStart.day);
-    final maxHorizon = business.advanceBookingDays > 30 ? business.advanceBookingDays : 365;
+    final maxHorizon = business.advanceBookingDays > 30
+        ? business.advanceBookingDays
+        : 365;
     final lastDate = firstDate.add(Duration(days: maxHorizon));
-    final initialStart = (startDate != null && !startDate!.isBefore(firstDate))
+    // Gene - December, 2, 2026: Clamp initialStart and initialEnd strictly within [firstDate, lastDate] so showDateRangePicker never throws AssertionError (#37)
+    final maxStart = lastDate.subtract(const Duration(days: 1));
+    DateTime initialStart =
+        (startDate != null && !startDate!.isBefore(firstDate))
         ? startDate!
         : firstDate.add(const Duration(days: 1));
-    final defaultEnd = initialStart.add(Duration(days: minDays ?? business.minDays));
-    final initialEnd = (endDate != null && endDate!.isAfter(initialStart))
+    if (initialStart.isAfter(maxStart)) initialStart = firstDate;
+    final defaultEnd = initialStart.add(
+      Duration(days: minDays ?? business.minDays),
+    );
+    DateTime initialEnd = (endDate != null && endDate!.isAfter(initialStart))
         ? endDate!
-        : (defaultEnd.isAfter(lastDate) ? initialStart.add(const Duration(days: 1)) : defaultEnd);
+        : defaultEnd;
+    if (initialEnd.isAfter(lastDate)) initialEnd = lastDate;
+    if (!initialEnd.isAfter(initialStart)) {
+      initialEnd = initialStart.add(const Duration(days: 1));
+      if (initialEnd.isAfter(lastDate)) {
+        initialStart = lastDate.subtract(const Duration(days: 1));
+        initialEnd = lastDate;
+      }
+    }
 
     final initialRange = DateTimeRange(start: initialStart, end: initialEnd);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -80,7 +97,9 @@ class DateRangePickerStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     final hasRange = startDate != null && endDate != null;
     final totalDays = hasRange ? endDate!.difference(startDate!).inDays : 0;
@@ -89,7 +108,8 @@ class DateRangePickerStep extends StatelessWidget {
     // Gene - Nov, 22, 2026: Enforce minDays/maxDays constraints cleanly with inline validation banner
     final effectiveMin = minDays ?? business.minDays;
     final effectiveMax = maxDays ?? business.maxDays;
-    final isRangeOutOfBounds = hasRange && (totalDays < effectiveMin || totalDays > effectiveMax);
+    final isRangeOutOfBounds =
+        hasRange && (totalDays < effectiveMin || totalDays > effectiveMax);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -101,7 +121,9 @@ class DateRangePickerStep extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              color: isDark
+                  ? NeumorphicColors.darkTextPrimary
+                  : NeumorphicColors.lightTextPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -109,7 +131,9 @@ class DateRangePickerStep extends StatelessWidget {
             'Choose your arrival check-in date and departure check-out date.',
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+              color: isDark
+                  ? NeumorphicColors.darkTextSecondary
+                  : NeumorphicColors.lightTextSecondary,
             ),
           ),
           const SizedBox(height: 20),
@@ -123,7 +147,9 @@ class DateRangePickerStep extends StatelessWidget {
                   isInset: startDate != null,
                   onTap: () => _pickDateRange(context),
                   padding: const EdgeInsets.all(16),
-                  border: startDate != null ? Border.all(color: accent.withValues(alpha: 0.5)) : null,
+                  border: startDate != null
+                      ? Border.all(color: accent.withValues(alpha: 0.5))
+                      : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -144,7 +170,9 @@ class DateRangePickerStep extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        startDate != null ? DateFormat('MMM d, yyyy').format(startDate!) : 'Select Date',
+                        startDate != null
+                            ? DateFormat('MMM d, yyyy').format(startDate!)
+                            : 'Select Date',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -156,7 +184,10 @@ class DateRangePickerStep extends StatelessWidget {
                         business.settings['checkin_time'] != null
                             ? 'Check-in: ${business.settings['checkin_time']}'
                             : 'Check-in: 2:00 PM',
-                        style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                       ),
                     ],
                   ),
@@ -169,7 +200,9 @@ class DateRangePickerStep extends StatelessWidget {
                   isInset: endDate != null,
                   onTap: () => _pickDateRange(context),
                   padding: const EdgeInsets.all(16),
-                  border: endDate != null ? Border.all(color: accent.withValues(alpha: 0.5)) : null,
+                  border: endDate != null
+                      ? Border.all(color: accent.withValues(alpha: 0.5))
+                      : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -190,7 +223,9 @@ class DateRangePickerStep extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        endDate != null ? DateFormat('MMM d, yyyy').format(endDate!) : 'Select Date',
+                        endDate != null
+                            ? DateFormat('MMM d, yyyy').format(endDate!)
+                            : 'Select Date',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -202,7 +237,10 @@ class DateRangePickerStep extends StatelessWidget {
                         business.settings['checkout_time'] != null
                             ? 'Check-out: ${business.settings['checkout_time']}'
                             : 'Check-out: 11:00 AM',
-                        style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : Colors.black38),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                       ),
                     ],
                   ),
@@ -217,11 +255,15 @@ class DateRangePickerStep extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => _pickDateRange(context),
               icon: const Icon(Icons.date_range, size: 18),
-              label: Text(hasRange ? 'Change Date Range' : 'Open Calendar Picker'),
+              label: Text(
+                hasRange ? 'Change Date Range' : 'Open Calendar Picker',
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: accent,
                 side: BorderSide(color: accent.withValues(alpha: 0.6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -240,11 +282,17 @@ class DateRangePickerStep extends StatelessWidget {
                     children: [
                       Text(
                         'Total Duration',
-                        style: TextStyle(fontSize: 14, color: isDark ? Colors.white70 : Colors.black87),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                        ),
                       ),
                       Text(
                         '$totalDays ${totalDays == 1 ? 'Night' : 'Nights'}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
@@ -270,11 +318,21 @@ class DateRangePickerStep extends StatelessWidget {
                     children: [
                       Text(
                         'Daily Rate (${PlatformConfig.formatCurrency(pricePerDay, currencyCode: business.currency, decimals: 0)} x $totalDays)',
-                        style: TextStyle(fontSize: 14, color: isDark ? Colors.white70 : Colors.black87),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                        ),
                       ),
                       Text(
-                        PlatformConfig.formatCurrency(totalPrice, currencyCode: business.currency),
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: accent),
+                        PlatformConfig.formatCurrency(
+                          totalPrice,
+                          currencyCode: business.currency,
+                        ),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                        ),
                       ),
                     ],
                   ),
@@ -285,11 +343,17 @@ class DateRangePickerStep extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: NeumorphicColors.error.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: NeumorphicColors.error.withValues(alpha: 0.45)),
+                        border: Border.all(
+                          color: NeumorphicColors.error.withValues(alpha: 0.45),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.error_outline, size: 16, color: NeumorphicColors.error),
+                          Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: NeumorphicColors.error,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
