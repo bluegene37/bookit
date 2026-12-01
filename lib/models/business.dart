@@ -87,6 +87,10 @@ class Business {
   final String? templateId;
   final Map<String, dynamic> uiConfig;
 
+  // Gene - Dec, 01, 2026: Added fulfillmentMode ('in_venue' | 'home_service' | 'hybrid') and serviceArea coverage/travel-fee config
+  final String fulfillmentMode;
+  final Map<String, dynamic> serviceArea;
+
   /*
   // Gene - Nov, 04, 2026: Previous constructor without templateId & uiConfig
   const Business({
@@ -116,6 +120,7 @@ class Business {
   });
   */
 
+  /*
   // Gene - Nov, 04, 2026: Updated constructor supporting template inheritance and uiConfig
   const Business({
     required this.id,
@@ -143,6 +148,38 @@ class Business {
     this.platformFeeFixed = 0.30,
     this.templateId,
     this.uiConfig = const {},
+  });
+  */
+
+  // Gene - Dec, 01, 2026: Extended constructor with optional fulfillmentMode and serviceArea for home-service businesses
+  const Business({
+    required this.id,
+    required this.ownerId,
+    required this.name,
+    required this.slug,
+    required this.category,
+    required this.bookingModel,
+    this.description,
+    this.address,
+    this.city,
+    this.latitude,
+    this.longitude,
+    this.contactPhone,
+    this.contactEmail,
+    this.bannerUrl,
+    this.logoUrl,
+    this.settings = const {},
+    this.ratingAvg = 0.0,
+    this.ratingCount = 0,
+    this.isActive = true,
+    this.stripeAccountId,
+    this.stripeChargesEnabled = false,
+    this.platformFeePercent = 2.50,
+    this.platformFeeFixed = 0.30,
+    this.templateId,
+    this.uiConfig = const {},
+    this.fulfillmentMode = 'in_venue',
+    this.serviceArea = const {},
   });
 
   int get slotIntervalMinutes => (settings['slot_interval_minutes'] as num?)?.toInt() ?? 30;
@@ -259,6 +296,35 @@ class Business {
     }
     return const [];
   }
+
+  // Gene - Dec, 01, 2026: Added home-service fulfillment, timezone, travel buffer, coverage, verification, and safety feature getters
+  bool get isHomeService => fulfillmentMode == 'home_service';
+  bool get isHybridFulfillment => fulfillmentMode == 'hybrid';
+  bool get supportsHomeService => isHomeService || isHybridFulfillment;
+  String get timezone =>
+      (settings['timezone'] as String?) ??
+      (currency.toUpperCase() == 'PHP' ? 'Asia/Manila' : 'UTC');
+  int get travelBufferMinutes =>
+      (serviceArea['travel_buffer_minutes'] as num?)?.toInt() ??
+      (settings['travel_buffer_minutes'] as num?)?.toInt() ??
+      (supportsHomeService ? 30 : 0);
+  double get maxServiceRadiusKm =>
+      (serviceArea['max_radius_km'] as num?)?.toDouble() ?? 15.0;
+  List<String> get coveredCities {
+    final raw = serviceArea['covered_cities'];
+    if (raw is List) {
+      return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    }
+    return const [];
+  }
+  bool get requiresManualPaymentVerification =>
+      (settings['require_manual_payment_verification'] as bool?) ??
+      supportsHomeService;
+  bool get showGenderFilter => (uiConfig['show_gender_filter'] as bool?) ?? false;
+  bool get requiresInspectionPhotos =>
+      (uiConfig['require_inspection_photos'] as bool?) ?? false;
+  bool get requiresSafetyCheckIn =>
+      (uiConfig['require_safety_checkin'] as bool?) ?? false;
 
   /*
   // Gene - Nov, 04, 2026: Previous fromJson without templateId & uiConfig
@@ -379,6 +445,7 @@ class Business {
     );
   }
 
+  /*
   // Gene - Nov, 05, 2026: Hardened fromJson with strict null-safety and default fallbacks for unassigned fields
   factory Business.fromJson(Map<String, dynamic> json) {
     return Business(
@@ -410,6 +477,50 @@ class Business {
       templateId: json['template_id'] as String?,
       uiConfig: json['ui_config'] != null
           ? Map<String, dynamic>.from(json['ui_config'] as Map)
+          : const {},
+    );
+  }
+  */
+
+  // Gene - Dec, 01, 2026: Updated fromJson to parse fulfillment_mode and service_area with backward-compatible settings fallback
+  factory Business.fromJson(Map<String, dynamic> json) {
+    final parsedSettings = json['settings'] != null
+        ? Map<String, dynamic>.from(json['settings'] as Map)
+        : const <String, dynamic>{};
+    final rawServiceArea = json['service_area'] ?? parsedSettings['service_area'];
+    return Business(
+      id: json['id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      ownerId: json['owner_id'] as String? ?? '00000000-0000-0000-0000-000000000001',
+      name: json['name'] as String? ?? 'Sample Practice / Studio',
+      slug: json['slug'] as String? ?? 'sample-practice',
+      category: json['category'] as String? ?? 'Healthcare & Clinics',
+      bookingModel: BookingModelType.fromString(json['booking_model'] as String? ?? 'slot_based'),
+      description: json['description'] as String?,
+      address: json['address'] as String?,
+      city: json['city'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      contactPhone: json['contact_phone'] as String?,
+      contactEmail: json['contact_email'] as String?,
+      bannerUrl: json['banner_url'] as String?,
+      logoUrl: json['logo_url'] as String?,
+      settings: parsedSettings,
+      ratingAvg: (json['rating_avg'] as num?)?.toDouble() ?? 0.0,
+      ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
+      isActive: json['is_active'] as bool? ?? true,
+      stripeAccountId: json['stripe_account_id'] as String?,
+      stripeChargesEnabled: json['stripe_charges_enabled'] as bool? ?? false,
+      platformFeePercent: (json['platform_fee_percent'] as num?)?.toDouble() ?? 2.50,
+      platformFeeFixed: (json['platform_fee_fixed'] as num?)?.toDouble() ?? 0.30,
+      templateId: json['template_id'] as String?,
+      uiConfig: json['ui_config'] != null
+          ? Map<String, dynamic>.from(json['ui_config'] as Map)
+          : const {},
+      fulfillmentMode: (json['fulfillment_mode'] as String?) ??
+          (parsedSettings['fulfillment_mode'] as String?) ??
+          'in_venue',
+      serviceArea: rawServiceArea is Map
+          ? Map<String, dynamic>.from(rawServiceArea)
           : const {},
     );
   }
@@ -445,6 +556,7 @@ class Business {
   }
   */
 
+  /*
   // Gene - Nov, 04, 2026: Updated toJson serializing template_id and ui_config snapshot
   Map<String, dynamic> toJson() {
     return {
@@ -475,7 +587,42 @@ class Business {
       'ui_config': uiConfig,
     };
   }
+  */
 
+  // Gene - Dec, 01, 2026: Updated toJson serializing fulfillment_mode and service_area
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'owner_id': ownerId,
+      'name': name,
+      'slug': slug,
+      'category': category,
+      'booking_model': bookingModel.toDbString(),
+      'description': description,
+      'address': address,
+      'city': city,
+      'latitude': latitude,
+      'longitude': longitude,
+      'contact_phone': contactPhone,
+      'contact_email': contactEmail,
+      'banner_url': bannerUrl,
+      'logo_url': logoUrl,
+      'settings': settings,
+      'rating_avg': ratingAvg,
+      'rating_count': ratingCount,
+      'is_active': isActive,
+      'stripe_account_id': stripeAccountId,
+      'stripe_charges_enabled': stripeChargesEnabled,
+      'platform_fee_percent': platformFeePercent,
+      'platform_fee_fixed': platformFeeFixed,
+      'template_id': templateId,
+      'ui_config': uiConfig,
+      'fulfillment_mode': fulfillmentMode,
+      'service_area': serviceArea,
+    };
+  }
+
+  /*
   // Gene - Nov 06, 2026: Added copyWith method to Business model supporting latitude and longitude updates
   Business copyWith({
     String? id,
@@ -530,6 +677,68 @@ class Business {
       platformFeeFixed: platformFeeFixed ?? this.platformFeeFixed,
       templateId: templateId ?? this.templateId,
       uiConfig: uiConfig ?? this.uiConfig,
+    );
+  }
+  */
+
+  // Gene - Dec, 01, 2026: Extended copyWith supporting fulfillmentMode and serviceArea
+  Business copyWith({
+    String? id,
+    String? ownerId,
+    String? name,
+    String? slug,
+    String? category,
+    BookingModelType? bookingModel,
+    String? description,
+    String? address,
+    String? city,
+    double? latitude,
+    double? longitude,
+    String? contactPhone,
+    String? contactEmail,
+    String? bannerUrl,
+    String? logoUrl,
+    Map<String, dynamic>? settings,
+    double? ratingAvg,
+    int? ratingCount,
+    bool? isActive,
+    String? stripeAccountId,
+    bool? stripeChargesEnabled,
+    double? platformFeePercent,
+    double? platformFeeFixed,
+    String? templateId,
+    Map<String, dynamic>? uiConfig,
+    String? fulfillmentMode,
+    Map<String, dynamic>? serviceArea,
+  }) {
+    return Business(
+      id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
+      name: name ?? this.name,
+      slug: slug ?? this.slug,
+      category: category ?? this.category,
+      bookingModel: bookingModel ?? this.bookingModel,
+      description: description ?? this.description,
+      address: address ?? this.address,
+      city: city ?? this.city,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      contactPhone: contactPhone ?? this.contactPhone,
+      contactEmail: contactEmail ?? this.contactEmail,
+      bannerUrl: bannerUrl ?? this.bannerUrl,
+      logoUrl: logoUrl ?? this.logoUrl,
+      settings: settings ?? this.settings,
+      ratingAvg: ratingAvg ?? this.ratingAvg,
+      ratingCount: ratingCount ?? this.ratingCount,
+      isActive: isActive ?? this.isActive,
+      stripeAccountId: stripeAccountId ?? this.stripeAccountId,
+      stripeChargesEnabled: stripeChargesEnabled ?? this.stripeChargesEnabled,
+      platformFeePercent: platformFeePercent ?? this.platformFeePercent,
+      platformFeeFixed: platformFeeFixed ?? this.platformFeeFixed,
+      templateId: templateId ?? this.templateId,
+      uiConfig: uiConfig ?? this.uiConfig,
+      fulfillmentMode: fulfillmentMode ?? this.fulfillmentMode,
+      serviceArea: serviceArea ?? this.serviceArea,
     );
   }
 

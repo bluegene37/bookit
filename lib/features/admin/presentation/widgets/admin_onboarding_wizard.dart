@@ -197,6 +197,7 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
         uiConfig: _selectedTemplate!.uiConfig,
       );
       */
+      /*
       // Gene - Nov 06, 2026: Included latitude and longitude captured from interactive LocationPinPicker
       // Gene - Nov, 22, 2026: Merge selected currency into defaultSettings & preserve deposit_type + currency on provisioned services
       final newBusiness = Business(
@@ -221,6 +222,38 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
           'currency': _selectedCurrency,
         },
         uiConfig: _selectedTemplate!.uiConfig,
+      );
+      */
+      // Gene - Dec, 01, 2026: Propagate template fulfillment_mode and service_area onto provisioned business
+      final rawTplServiceArea = _selectedTemplate!.defaultSettings['service_area'];
+      final newBusiness = Business(
+        id: businessId,
+        ownerId: ownerId,
+        templateId: _selectedTemplate!.id,
+        name: name,
+        slug: slug,
+        category: _selectedTemplate!.slug,
+        bookingModel: _selectedTemplate!.bookingModel,
+        description: _descriptionController.text.trim().isNotEmpty
+            ? _descriptionController.text.trim()
+            : _selectedTemplate!.description,
+        address: _addressController.text.trim().isNotEmpty ? _addressController.text.trim() : null,
+        city: _cityController.text.trim().isNotEmpty ? _cityController.text.trim() : null,
+        latitude: _latitude,
+        longitude: _longitude,
+        contactPhone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
+        contactEmail: _emailController.text.trim().isNotEmpty ? _emailController.text.trim() : null,
+        settings: {
+          ..._selectedTemplate!.defaultSettings,
+          'currency': _selectedCurrency,
+        },
+        uiConfig: _selectedTemplate!.uiConfig,
+        fulfillmentMode:
+            (_selectedTemplate!.defaultSettings['fulfillment_mode'] as String?) ??
+                'in_venue',
+        serviceArea: rawTplServiceArea is Map
+            ? Map<String, dynamic>.from(rawTplServiceArea)
+            : const {},
       );
 
       final servicesToInsert = <ServiceItem>[];

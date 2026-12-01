@@ -264,6 +264,82 @@ class BusinessDetailScreen extends ConsumerWidget {
                             const SizedBox(height: 20),
                           ],
 
+                          // Gene - Dec, 01, 2026: Home Service Coverage & Two-Way Safety summary card on BusinessDetailScreen
+                          if (business.supportsHomeService) ...[
+                            NeumorphicContainer(
+                              borderRadius: 18.0,
+                              isInset: true,
+                              padding: const EdgeInsets.all(16),
+                              border: Border.all(
+                                color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.35),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.verified_user_outlined,
+                                        size: 18,
+                                        color: NeumorphicColors.successFor(isDark),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Home Service Coverage & Safety',
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: isDark
+                                                ? NeumorphicColors.darkTextPrimary
+                                                : NeumorphicColors.lightTextPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  if (business.coveredCities.isNotEmpty)
+                                    Text(
+                                      'Service Areas: ${business.coveredCities.join(', ')} (up to ${business.maxServiceRadiusKm.toStringAsFixed(0)} km)',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextSecondary
+                                            : NeumorphicColors.lightTextSecondary,
+                                      ),
+                                    ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      _buildHomeSafetyPill(
+                                        context,
+                                        icon: Icons.badge_outlined,
+                                        label: '${staff.where((s) => s.isVerified).length}/${staff.length} KYC Verified',
+                                        color: NeumorphicColors.successFor(isDark),
+                                      ),
+                                      _buildHomeSafetyPill(
+                                        context,
+                                        icon: Icons.pin_outlined,
+                                        label: 'Doorstep Arrival PIN',
+                                        color: accent,
+                                      ),
+                                      _buildHomeSafetyPill(
+                                        context,
+                                        icon: Icons.apartment_rounded,
+                                        label: 'Condo Gate Pass Ready',
+                                        color: accent,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+
                           // Staff / Doctors Roster
                           if (staff.isNotEmpty) ...[
                             /*
@@ -289,8 +365,13 @@ class BusinessDetailScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            /*
                             SizedBox(
                               height: 130,
+                            */
+                            // Gene - Dec, 01, 2026: Allow extra vertical height for verified home-service badge pills on staff cards
+                            SizedBox(
+                              height: business.supportsHomeService ? 162 : 130,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: staff.length,
@@ -361,6 +442,42 @@ class BusinessDetailScreen extends ConsumerWidget {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
+                                            ),
+                                          ],
+                                          // Gene - Dec, 01, 2026: Show verified shield + top badge on home-service staff cards
+                                          if (business.supportsHomeService && st.isVerified) ...[
+                                            const SizedBox(height: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.verified_user_rounded,
+                                                    size: 11,
+                                                    color: NeumorphicColors.successFor(isDark),
+                                                  ),
+                                                  const SizedBox(width: 3),
+                                                  Flexible(
+                                                    child: Text(
+                                                      st.verifiedBadges.isNotEmpty
+                                                          ? st.verifiedBadges.first
+                                                          : 'Verified',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 9.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: NeumorphicColors.successFor(isDark),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ],
                                         ],
@@ -1015,6 +1132,37 @@ class BusinessDetailScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+
+  // Gene - Dec, 01, 2026: Helper pill for Home Service Coverage & Safety summary card
+  Widget _buildHomeSafetyPill(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

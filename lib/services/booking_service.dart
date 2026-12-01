@@ -14,6 +14,9 @@ import 'notification_service.dart';
 import '../core/utils/app_error_logger.dart';
 import '../models/business.dart';
 import '../models/business_staff.dart';
+// Gene - Dec, 01, 2026: Added Payment and ServiceItem imports for manual payment verification & dispatch transitions
+import '../models/payment.dart';
+import '../models/service_item.dart';
 import '../features/booking_engine/domain/slot_calculator.dart';
 
 class BookingNotifier extends StateNotifier<List<Booking>> {
@@ -409,6 +412,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
   */
 
+  /*
   // Gene - Nov 07, 2026: Updated updateBookingPayment to persist paymentMethod, paymentReference, and paymentSender
   Future<void> updateBookingPayment({
     required String bookingId,
@@ -439,6 +443,51 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       if (b.id == bookingId) {
         return b.copyWith(
           status: 'confirmed',
+          paymentStatus: paymentStatus,
+          amountPaid: amountPaid,
+          amountDue: amountDue,
+          holdExpiresAt: null,
+          paymentMethod: paymentMethod,
+          paymentReference: paymentReference,
+          paymentSender: paymentSender,
+        );
+      }
+      return b;
+    }).toList();
+  }
+  */
+
+  // Gene - Dec, 01, 2026: Added optional bookingStatus parameter to support pending_verification before dispatch confirmation
+  Future<void> updateBookingPayment({
+    required String bookingId,
+    required String paymentStatus,
+    required double amountPaid,
+    required double amountDue,
+    String bookingStatus = 'confirmed',
+    String? paymentMethod,
+    String? paymentReference,
+    String? paymentSender,
+  }) async {
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.from('bookings').update({
+          'status': bookingStatus,
+          'payment_status': paymentStatus,
+          'amount_paid': amountPaid,
+          'amount_due': amountDue,
+          'hold_expires_at': null,
+          'payment_method': ?paymentMethod,
+          'payment_reference': ?paymentReference,
+          'payment_sender': ?paymentSender,
+        }).eq('id', bookingId);
+      } catch (_) {}
+    }
+
+    state = state.map((b) {
+      if (b.id == bookingId) {
+        return b.copyWith(
+          status: bookingStatus,
           paymentStatus: paymentStatus,
           amountPaid: amountPaid,
           amountDue: amountDue,
@@ -808,6 +857,370 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         else
           b,
     ];
+  }
+
+  // Gene - Dec, 01, 2026: Home-service dispatch lifecycle (en_route, arrived, PIN-verified start, safe check-out, manual payment verification, and SOS)
+  Future<void> markEnRoute(String bookingId) async {
+    final now = DateTime.now();
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.from('bookings').update({
+          'status': 'en_route',
+          'en_route_at': now.toIso8601String(),
+        }).eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'markEnRoute',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+
+    state = [
+      for (final b in state)
+        if (b.id == bookingId)
+          () {
+            final updated = b.copyWith(status: 'en_route', enRouteAt: now);
+            _emitNotification(
+              userId: updated.clientId,
+              businessId: updated.businessId,
+              bookingId: updated.id,
+              title: 'Provider On the Way',
+              body: '${updated.staffName ?? 'Your provider'} from ${updated.businessName ?? 'BookIt Business'} is en route to your location.',
+              type: 'booking_en_route',
+            );
+            return updated;
+          }()
+        else
+          b,
+    ];
+  }
+
+  Future<void> markArrived(String bookingId) async {
+    final now = DateTime.now();
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.from('bookings').update({
+          'status': 'arrived',
+          'arrived_at': now.toIso8601String(),
+        }).eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'markArrived',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+
+    state = [
+      for (final b in state)
+        if (b.id == bookingId)
+          () {
+            final updated = b.copyWith(status: 'arrived', arrivedAt: now);
+            _emitNotification(
+              userId: updated.clientId,
+              businessId: updated.businessId,
+              bookingId: updated.id,
+              title: 'Provider Has Arrived',
+              body: '${updated.staffName ?? 'Your provider'} has arrived. Verify their ID before sharing Arrival PIN.',
+              type: 'booking_arrived',
+            );
+            return updated;
+          }()
+        else
+          b,
+    ];
+  }
+
+  Future<bool> verifyPinAndStartHomeService({
+    required String bookingId,
+    required String enteredPin,
+    bool markSafeCheckIn = true,
+    Map<String, dynamic>? beforePhotos,
+  }) async {
+    final idx = state.indexWhere((b) => b.id == bookingId);
+    if (idx == -1) return false;
+    final target = state[idx];
+
+    final expectedPin = target.arrivalPin?.trim();
+    if (expectedPin != null && expectedPin.isNotEmpty && enteredPin.trim() != expectedPin) {
+      return false;
+    }
+
+    final now = DateTime.now();
+    final nextSafetyStatus = markSafeCheckIn ? 'checked_in_safe' : target.safetyStatus;
+    final mergedPhotos = <String, dynamic>{
+      ...target.inspectionPhotos,
+      ...?beforePhotos,
+    };
+
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.from('bookings').update({
+          'status': 'in_service',
+          'in_service_at': now.toIso8601String(),
+          'safety_status': nextSafetyStatus,
+          'inspection_photos': mergedPhotos,
+        }).eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'verifyPinAndStartHomeService',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    }
+
+    final updated = target.copyWith(
+      status: 'in_service',
+      inServiceAt: now,
+      safetyStatus: nextSafetyStatus,
+      inspectionPhotos: mergedPhotos,
+    );
+    state = [
+      for (final b in state)
+        if (b.id == bookingId) updated else b,
+    ];
+
+    _emitNotification(
+      userId: updated.clientId,
+      businessId: updated.businessId,
+      bookingId: updated.id,
+      title: 'Home Service Started',
+      body: '${updated.staffName ?? 'Your provider'} verified the Arrival PIN and started ${updated.serviceName ?? 'your service'}.',
+      type: 'booking_in_service',
+    );
+    return true;
+  }
+
+  Future<void> completeHomeService({
+    required String bookingId,
+    Map<String, dynamic>? afterPhotos,
+  }) async {
+    final idx = state.indexWhere((b) => b.id == bookingId);
+    if (idx == -1) return;
+    final target = state[idx];
+    final now = DateTime.now();
+    final mergedPhotos = <String, dynamic>{
+      ...target.inspectionPhotos,
+      ...?afterPhotos,
+    };
+
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.from('bookings').update({
+          'status': 'completed',
+          'checked_out_at': now.toIso8601String(),
+          'safety_status': 'checked_out_safe',
+          'inspection_photos': mergedPhotos,
+        }).eq('id', bookingId);
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'completeHomeService',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    }
+
+    final updated = target.copyWith(
+      status: 'completed',
+      checkedOutAt: now,
+      safetyStatus: 'checked_out_safe',
+      inspectionPhotos: mergedPhotos,
+    );
+    state = [
+      for (final b in state)
+        if (b.id == bookingId) updated else b,
+    ];
+
+    _emitNotification(
+      userId: updated.clientId,
+      businessId: updated.businessId,
+      bookingId: updated.id,
+      title: 'Service Completed Safely',
+      body: 'Thank you for booking ${updated.serviceName ?? 'with us'} at ${updated.businessName ?? 'BookIt Business'}.',
+      type: 'booking_completed',
+    );
+  }
+
+  Future<void> verifyManualPayment({
+    required String bookingId,
+    required bool approve,
+    String? note,
+  }) async {
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.rpc(
+          'verify_manual_payment',
+          params: {
+            'p_booking_id': bookingId,
+            'p_approve': approve,
+            'p_note': note,
+          },
+        );
+        await loadBookings();
+        return;
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'verifyManualPayment',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    }
+
+    final idx = state.indexWhere((b) => b.id == bookingId);
+    if (idx == -1) return;
+    final target = state[idx];
+
+    final service = target.serviceId != null
+        ? SupabaseService.mockServices.cast<ServiceItem?>().firstWhere(
+              (s) => s?.id == target.serviceId,
+              orElse: () => null,
+            )
+        : null;
+
+    final double total = target.totalPrice;
+    final double paidAmount = approve
+        ? (service != null ? service.calculateDepositAmount(totalOverride: total) : total)
+        : 0.0;
+    final double remainingDue = approve
+        ? double.parse((total - paidAmount).clamp(0.0, double.infinity).toStringAsFixed(2))
+        : total;
+    final String newPaymentStatus = approve
+        ? (paidAmount <= 0 ? 'unpaid' : (remainingDue <= 0 ? 'paid_in_full' : 'deposit_paid'))
+        : 'unpaid';
+    final String newBookingStatus = approve ? 'confirmed' : 'awaiting_payment';
+
+    final updated = target.copyWith(
+      status: newBookingStatus,
+      paymentStatus: newPaymentStatus,
+      amountPaid: paidAmount,
+      amountDue: remainingDue,
+      adminNotes: (note != null && note.trim().isNotEmpty) ? note.trim() : target.adminNotes,
+    );
+
+    state = [
+      for (final b in state)
+        if (b.id == bookingId) updated else b,
+    ];
+
+    final mockIdx = SupabaseService.mockBookings.indexWhere((b) => b.id == bookingId);
+    if (mockIdx != -1) {
+      SupabaseService.mockBookings[mockIdx] = updated;
+    }
+
+    for (int i = 0; i < SupabaseService.mockPayments.length; i++) {
+      final p = SupabaseService.mockPayments[i];
+      if (p.bookingId == bookingId && p.paymentStatus == 'pending') {
+        SupabaseService.mockPayments[i] = Payment(
+          id: p.id,
+          bookingId: p.bookingId,
+          businessId: p.businessId,
+          clientId: p.clientId,
+          stripeSessionId: p.stripeSessionId,
+          stripePaymentIntentId: p.stripePaymentIntentId,
+          grossAmount: p.grossAmount,
+          applicationFeeAmount: p.applicationFeeAmount,
+          stripeFeeAmount: p.stripeFeeAmount,
+          netAmount: p.netAmount,
+          currency: p.currency,
+          paymentStatus: approve ? 'succeeded' : 'failed',
+          receiptUrl: p.receiptUrl,
+          createdAt: p.createdAt,
+          paymentMethod: p.paymentMethod,
+          referenceNumber: p.referenceNumber,
+          senderAccount: p.senderAccount,
+        );
+      }
+    }
+
+    _emitNotification(
+      userId: updated.clientId,
+      businessId: updated.businessId,
+      bookingId: updated.id,
+      title: approve ? 'Payment Verified & Confirmed' : 'Payment Reference Rejected',
+      body: approve
+          ? 'Your transfer for ${updated.businessName ?? 'your booking'} has been verified and confirmed.'
+          : 'Your payment reference could not be verified. Please contact ${updated.businessName ?? 'the provider'} or resubmit.',
+      type: approve ? 'payment_verified' : 'payment_rejected',
+    );
+  }
+
+  Future<void> triggerSafetySos({
+    required String bookingId,
+    required String reporterRole,
+    String? notes,
+    double? lat,
+    double? lng,
+  }) async {
+    final client = SupabaseService.client;
+    if (client != null) {
+      try {
+        await client.rpc(
+          'trigger_safety_sos',
+          params: {
+            'p_booking_id': bookingId,
+            'p_reporter_role': reporterRole,
+            'p_notes': notes,
+            'p_latitude': lat,
+            'p_longitude': lng,
+          },
+        );
+      } catch (e, st) {
+        AppErrorLogger.report(
+          service: 'BookingNotifier',
+          operation: 'triggerSafetySos',
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
+    }
+
+    final idx = state.indexWhere((b) => b.id == bookingId);
+    if (idx != -1) {
+      final updated = state[idx].copyWith(safetyStatus: 'sos_triggered');
+      state = [
+        for (final b in state)
+          if (b.id == bookingId) updated else b,
+      ];
+      final business = SupabaseService.mockBusinesses
+          .cast<Business?>()
+          .firstWhere((b) => b?.id == updated.businessId, orElse: () => null);
+      _emitNotification(
+        userId: business?.ownerId ?? DemoData.adminOwnerId,
+        businessId: updated.businessId,
+        bookingId: updated.id,
+        title: 'URGENT: Safety SOS Triggered',
+        body: 'SOS triggered by $reporterRole for booking #${updated.formattedId}. ${notes ?? ''}'.trim(),
+        type: 'safety_sos',
+      );
+      _emitNotification(
+        userId: updated.clientId,
+        businessId: updated.businessId,
+        bookingId: updated.id,
+        title: 'Safety SOS Logged',
+        body: 'Emergency dispatch alert sent for booking #${updated.formattedId}.',
+        type: 'safety_sos',
+      );
+    }
   }
 }
 

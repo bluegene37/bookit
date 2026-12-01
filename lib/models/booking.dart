@@ -1,5 +1,8 @@
 // Gene - Nov, 03, 2026: Universal Booking model supporting slot appointments, date ranges, and daily sessions
+// Gene - Dec, 01, 2026: Added dart:math and ServiceAddress import for secure Arrival PIN generation and home-service address parsing
+import 'dart:math' as math;
 import 'package:intl/intl.dart';
+import 'service_address.dart';
 
 class Booking {
   final String id;
@@ -49,6 +52,20 @@ class Booking {
   final Map<String, dynamic> intakeResponses;
   final String? walkinClientName;
   final String currency;
+
+  // Gene - Dec, 01, 2026: Added home-service fulfillment, address, travel fee, doorstep PIN, dispatch/safety timestamps, and inspection photo metadata
+  final String fulfillmentType;
+  final Map<String, dynamic> serviceAddress;
+  final double travelFee;
+  final String? arrivalPin;
+  final DateTime? enRouteAt;
+  final DateTime? arrivedAt;
+  final DateTime? checkedOutAt;
+  final String safetyStatus;
+  final Map<String, dynamic> inspectionPhotos;
+
+  static final math.Random _secureRandom = math.Random.secure();
+  static String generateArrivalPin() => (1000 + _secureRandom.nextInt(9000)).toString();
 
   static final RegExp _uuidRegex = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -162,6 +179,7 @@ class Booking {
   });
   */
 
+  /*
   // Gene - Nov 07, 2026: Updated constructor supporting paymentMethod, paymentReference, and paymentSender
   // Gene - Nov, 22, 2026: Extended constructor with optional intakeResponses, walkinClientName, and currency
   const Booking({
@@ -200,6 +218,55 @@ class Booking {
     this.intakeResponses = const {},
     this.walkinClientName,
     this.currency = 'USD',
+  });
+  */
+
+  // Gene - Dec, 01, 2026: Extended Booking constructor with home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection metadata
+  const Booking({
+    required this.id,
+    required this.businessId,
+    required this.clientId,
+    this.serviceId,
+    this.staffId,
+    required this.bookingModel,
+    this.startTime,
+    this.endTime,
+    this.dateFrom,
+    this.dateTo,
+    this.status = 'pending',
+    required this.totalPrice,
+    this.clientNotes,
+    this.adminNotes,
+    this.cancellationReason,
+    required this.createdAt,
+    this.businessName,
+    this.serviceName,
+    this.staffName,
+    this.clientName,
+    this.paymentStatus = 'unpaid',
+    this.holdExpiresAt,
+    this.amountPaid = 0.0,
+    this.amountDue = 0.0,
+    this.reminder24hSent,
+    this.reminder2hSent,
+    this.checkedInAt,
+    this.inServiceAt,
+    this.qrToken,
+    this.paymentMethod,
+    this.paymentReference,
+    this.paymentSender,
+    this.intakeResponses = const {},
+    this.walkinClientName,
+    this.currency = 'USD',
+    this.fulfillmentType = 'in_venue',
+    this.serviceAddress = const {},
+    this.travelFee = 0.0,
+    this.arrivalPin,
+    this.enRouteAt,
+    this.arrivedAt,
+    this.checkedOutAt,
+    this.safetyStatus = 'none',
+    this.inspectionPhotos = const {},
   });
 
   /*
@@ -330,6 +397,7 @@ class Booking {
   }
   */
 
+  /*
   // Gene - Nov 07, 2026: Extended copyWith supporting paymentMethod, paymentReference, and paymentSender
   // Gene - Nov, 22, 2026: Extended copyWith supporting intakeResponses, walkinClientName, and currency
   Booking copyWith({
@@ -407,6 +475,102 @@ class Booking {
       currency: currency ?? this.currency,
     );
   }
+  */
+
+  // Gene - Dec, 01, 2026: Extended copyWith supporting home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection fields
+  Booking copyWith({
+    String? id,
+    String? businessId,
+    String? clientId,
+    String? serviceId,
+    String? staffId,
+    String? bookingModel,
+    DateTime? startTime,
+    DateTime? endTime,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String? status,
+    double? totalPrice,
+    String? clientNotes,
+    String? adminNotes,
+    String? cancellationReason,
+    DateTime? createdAt,
+    String? businessName,
+    String? serviceName,
+    String? staffName,
+    String? clientName,
+    String? paymentStatus,
+    DateTime? holdExpiresAt,
+    double? amountPaid,
+    double? amountDue,
+    DateTime? reminder24hSent,
+    DateTime? reminder2hSent,
+    DateTime? checkedInAt,
+    DateTime? inServiceAt,
+    String? qrToken,
+    String? paymentMethod,
+    String? paymentReference,
+    String? paymentSender,
+    Map<String, dynamic>? intakeResponses,
+    String? walkinClientName,
+    String? currency,
+    String? fulfillmentType,
+    Map<String, dynamic>? serviceAddress,
+    double? travelFee,
+    String? arrivalPin,
+    DateTime? enRouteAt,
+    DateTime? arrivedAt,
+    DateTime? checkedOutAt,
+    String? safetyStatus,
+    Map<String, dynamic>? inspectionPhotos,
+  }) {
+    return Booking(
+      id: id ?? this.id,
+      businessId: businessId ?? this.businessId,
+      clientId: clientId ?? this.clientId,
+      serviceId: serviceId ?? this.serviceId,
+      staffId: staffId ?? this.staffId,
+      bookingModel: bookingModel ?? this.bookingModel,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      dateFrom: dateFrom ?? this.dateFrom,
+      dateTo: dateTo ?? this.dateTo,
+      status: status ?? this.status,
+      totalPrice: totalPrice ?? this.totalPrice,
+      clientNotes: clientNotes ?? this.clientNotes,
+      adminNotes: adminNotes ?? this.adminNotes,
+      cancellationReason: cancellationReason ?? this.cancellationReason,
+      createdAt: createdAt ?? this.createdAt,
+      businessName: businessName ?? this.businessName,
+      serviceName: serviceName ?? this.serviceName,
+      staffName: staffName ?? this.staffName,
+      clientName: clientName ?? this.clientName,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
+      amountPaid: amountPaid ?? this.amountPaid,
+      amountDue: amountDue ?? this.amountDue,
+      reminder24hSent: reminder24hSent ?? this.reminder24hSent,
+      reminder2hSent: reminder2hSent ?? this.reminder2hSent,
+      checkedInAt: checkedInAt ?? this.checkedInAt,
+      inServiceAt: inServiceAt ?? this.inServiceAt,
+      qrToken: qrToken ?? this.qrToken,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      paymentReference: paymentReference ?? this.paymentReference,
+      paymentSender: paymentSender ?? this.paymentSender,
+      intakeResponses: intakeResponses ?? this.intakeResponses,
+      walkinClientName: walkinClientName ?? this.walkinClientName,
+      currency: currency ?? this.currency,
+      fulfillmentType: fulfillmentType ?? this.fulfillmentType,
+      serviceAddress: serviceAddress ?? this.serviceAddress,
+      travelFee: travelFee ?? this.travelFee,
+      arrivalPin: arrivalPin ?? this.arrivalPin,
+      enRouteAt: enRouteAt ?? this.enRouteAt,
+      arrivedAt: arrivedAt ?? this.arrivedAt,
+      checkedOutAt: checkedOutAt ?? this.checkedOutAt,
+      safetyStatus: safetyStatus ?? this.safetyStatus,
+      inspectionPhotos: inspectionPhotos ?? this.inspectionPhotos,
+    );
+  }
 
   bool get isSlotBased => bookingModel == 'slot_based';
   bool get isDateRange => bookingModel == 'date_range';
@@ -415,6 +579,13 @@ class Booking {
   // Gene - Nov, 05, 2026: Check-in, in-service status checks and wait duration calculator
   bool get isCheckedIn => status == 'checked_in';
   bool get isInService => status == 'in_service';
+
+  // Gene - Dec, 01, 2026: Home-service dispatch, verification, and parsed address getters
+  bool get isHomeService => fulfillmentType == 'home_service';
+  bool get isEnRoute => status == 'en_route';
+  bool get isArrived => status == 'arrived';
+  bool get isPendingPaymentVerification => paymentStatus == 'pending_verification';
+  ServiceAddress get parsedServiceAddress => ServiceAddress.fromJson(serviceAddress);
 
   Duration? get currentWaitDuration {
     if (checkedInAt == null) return null;
@@ -681,6 +852,26 @@ class Booking {
       currency: bMap?['currency'] as String? ??
           (json['currency'] as String?) ??
           'USD',
+      // Gene - Dec, 01, 2026: Parse home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection fields
+      fulfillmentType: json['fulfillment_type'] as String? ?? 'in_venue',
+      serviceAddress: json['service_address'] is Map
+          ? Map<String, dynamic>.from(json['service_address'] as Map)
+          : const {},
+      travelFee: (json['travel_fee'] as num?)?.toDouble() ?? 0.0,
+      arrivalPin: json['arrival_pin'] as String?,
+      enRouteAt: json['en_route_at'] != null
+          ? DateTime.tryParse(json['en_route_at'].toString())
+          : null,
+      arrivedAt: json['arrived_at'] != null
+          ? DateTime.tryParse(json['arrived_at'].toString())
+          : null,
+      checkedOutAt: json['checked_out_at'] != null
+          ? DateTime.tryParse(json['checked_out_at'].toString())
+          : null,
+      safetyStatus: json['safety_status'] as String? ?? 'none',
+      inspectionPhotos: json['inspection_photos'] is Map
+          ? Map<String, dynamic>.from(json['inspection_photos'] as Map)
+          : const {},
     );
   }
 
@@ -826,6 +1017,16 @@ class Booking {
       'payment_sender': paymentSender,
       'intake_responses': intakeResponses,
       'currency': currency,
+      // Gene - Dec, 01, 2026: Serialize home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection metadata
+      'fulfillment_type': fulfillmentType,
+      'service_address': serviceAddress,
+      'travel_fee': travelFee,
+      'arrival_pin': arrivalPin,
+      'en_route_at': enRouteAt?.toIso8601String(),
+      'arrived_at': arrivedAt?.toIso8601String(),
+      'checked_out_at': checkedOutAt?.toIso8601String(),
+      'safety_status': safetyStatus,
+      'inspection_photos': inspectionPhotos,
     };
   }
 

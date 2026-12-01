@@ -76,6 +76,15 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
   late TextEditingController _bankAccountNameController;
   late TextEditingController _bankAccountNumberController;
 
+  // Gene - Dec, 01, 2026: Added Fulfillment Mode, Home Service Area coverage, mobilization fee & transfer verification state
+  late String _fulfillmentMode;
+  late bool _requireManualPaymentVerification;
+  late TextEditingController _coveredCitiesController;
+  late TextEditingController _maxRadiusKmController;
+  late TextEditingController _freeRadiusKmController;
+  late TextEditingController _perKmFeeController;
+  late TextEditingController _travelBufferController;
+
   @override
   void initState() {
     super.initState();
@@ -109,6 +118,28 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _bankNameController = TextEditingController(text: payCfg['bank_name'] as String? ?? '');
     _bankAccountNameController = TextEditingController(text: payCfg['bank_account_name'] as String? ?? widget.business.name);
     _bankAccountNumberController = TextEditingController(text: payCfg['bank_account_number'] as String? ?? '');
+
+    // Gene - Dec, 01, 2026: Initialize home-service fulfillment & coverage controllers from business config
+    _fulfillmentMode = const ['in_venue', 'home_service', 'hybrid'].contains(widget.business.fulfillmentMode)
+        ? widget.business.fulfillmentMode
+        : 'in_venue';
+    _requireManualPaymentVerification = widget.business.requiresManualPaymentVerification;
+    final area = widget.business.serviceArea;
+    _coveredCitiesController = TextEditingController(
+      text: widget.business.coveredCities.join(', '),
+    );
+    _maxRadiusKmController = TextEditingController(
+      text: ((area['max_radius_km'] as num?)?.toDouble() ?? 15.0).toStringAsFixed(0),
+    );
+    _freeRadiusKmController = TextEditingController(
+      text: ((area['free_radius_km'] as num?)?.toDouble() ?? 3.0).toStringAsFixed(0),
+    );
+    _perKmFeeController = TextEditingController(
+      text: ((area['per_km_fee'] as num?)?.toDouble() ?? 25.0).toStringAsFixed(0),
+    );
+    _travelBufferController = TextEditingController(
+      text: widget.business.travelBufferMinutes.toString(),
+    );
 
     _addressController.addListener(_onAddressChanged);
   }
@@ -169,6 +200,12 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _bankNameController.dispose();
     _bankAccountNameController.dispose();
     _bankAccountNumberController.dispose();
+    // Gene - Dec, 01, 2026: Dispose home-service area controllers
+    _coveredCitiesController.dispose();
+    _maxRadiusKmController.dispose();
+    _freeRadiusKmController.dispose();
+    _perKmFeeController.dispose();
+    _travelBufferController.dispose();
     super.dispose();
   }
 
@@ -189,6 +226,27 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
   */
   // Gene - Nov 06, 2026: Persist updated business profile, coordinates, and address via BusinessService
   void _saveSettings() async {
+    // Gene - Dec, 01, 2026: Build updated home-service coverage & mobilization fee config
+    final parsedCities = _coveredCitiesController.text
+        .split(',')
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toList();
+    final parsedMaxRadius = double.tryParse(_maxRadiusKmController.text.trim()) ?? 15.0;
+    final parsedFreeRadius = double.tryParse(_freeRadiusKmController.text.trim()) ?? 3.0;
+    final parsedPerKmFee = double.tryParse(_perKmFeeController.text.trim()) ?? 25.0;
+    final parsedTravelBuffer = int.tryParse(_travelBufferController.text.trim()) ??
+        (_fulfillmentMode == 'in_venue' ? 0 : 30);
+
+    final updatedServiceArea = <String, dynamic>{
+      ...widget.business.serviceArea,
+      'covered_cities': parsedCities,
+      'max_radius_km': parsedMaxRadius,
+      'free_radius_km': parsedFreeRadius,
+      'per_km_fee': parsedPerKmFee,
+      'travel_buffer_minutes': parsedTravelBuffer,
+    };
+
     final updatedBusiness = widget.business.copyWith(
       name: _nameController.text.trim(),
       address: _addressController.text.trim(),
@@ -196,28 +254,16 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
       bookingModel: _selectedModel,
       latitude: _latitude,
       longitude: _longitude,
-      /*
-      settings: {
-        ...widget.business.settings,
-        'slot_interval_minutes': _slotInterval,
-        'buffer_minutes': _bufferMinutes,
-        'requires_approval': _requiresApproval,
-      },
-      */
-      /*
-      // Gene - Nov 07, 2026: Persist updated working_hours map alongside slot and buffer settings
-      settings: {
-        ...widget.business.settings,
-        'slot_interval_minutes': _slotInterval,
-        'buffer_minutes': _bufferMinutes,
-        'requires_approval': _requiresApproval,
-        'working_hours': _workingHours,
-      },
-      */
+      fulfillmentMode: _fulfillmentMode,
+      serviceArea: updatedServiceArea,
       // Gene - Nov, 22, 2026: Persist DB-driven currency, advance booking horizon, min notice, min/max nights, working hours & payment methods
       settings: {
         ...widget.business.settings,
         'currency': _selectedCurrency,
+        'fulfillment_mode': _fulfillmentMode,
+        'require_manual_payment_verification': _requireManualPaymentVerification,
+        'travel_buffer_minutes': parsedTravelBuffer,
+        'service_area': updatedServiceArea,
         'advance_booking_days': _advanceBookingDays,
         'min_notice_hours': _minNoticeHours,
         'min_days': _minDays,
@@ -729,6 +775,116 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             ),
           ),
           */
+          const SizedBox(height: 24),
+
+          // Gene - Dec, 01, 2026: Fulfillment Mode & Philippine Home Service Coverage / Travel Fee Settings Card
+          Text(
+            'Fulfillment & Home Service Area',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          NeumorphicContainer(
+            borderRadius: 18.0,
+            padding: const EdgeInsets.all(16),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: _fulfillmentMode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Service Fulfillment Mode',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'in_venue', child: Text('At Venue / Shop Only')),
+                      DropdownMenuItem(value: 'home_service', child: Text('Home Service Dispatch Only')),
+                      DropdownMenuItem(value: 'hybrid', child: Text('Hybrid (Home Service + Venue)')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _fulfillmentMode = val;
+                          if (val != 'in_venue' && _travelBufferController.text.trim() == '0') {
+                            _travelBufferController.text = '30';
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  if (_fulfillmentMode != 'in_venue') ...[
+                    const SizedBox(height: 12),
+                    NeumorphicTextField(
+                      controller: _coveredCitiesController,
+                      labelText: 'Covered Cities / Areas (comma-separated)',
+                      hintText: 'e.g. Makati, Taguig, BGC, Pasig, Quezon City',
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        SizedBox(
+                          width: 150,
+                          child: NeumorphicTextField(
+                            controller: _freeRadiusKmController,
+                            labelText: 'Free Radius (km)',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 150,
+                          child: NeumorphicTextField(
+                            controller: _maxRadiusKmController,
+                            labelText: 'Max Radius (km)',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 150,
+                          child: NeumorphicTextField(
+                            controller: _perKmFeeController,
+                            labelText: 'Per-km Fee',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 150,
+                          child: NeumorphicTextField(
+                            controller: _travelBufferController,
+                            labelText: 'Travel Buffer (min)',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Require Manual Payment Verification Before Dispatch',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'Hold GCash / Maya / Bank references in Verifying Payment until staff approves.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    value: _requireManualPaymentVerification,
+                    activeThumbColor: accent,
+                    onChanged: (val) => setState(() => _requireManualPaymentVerification = val),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
 
           // Clinic Details

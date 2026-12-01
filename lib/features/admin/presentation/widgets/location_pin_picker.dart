@@ -157,6 +157,7 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
             ],
           ),
           */
+          /*
           // Gene - Nov 06, 2026: Wrapped location label in Expanded with ellipsis to prevent RenderFlex overflow on constrained widths
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -185,6 +186,36 @@ class LocationPinPickerState extends ConsumerState<LocationPinPicker> {
                 ),
               ],
             ],
+          ),
+          */
+          // Gene - Dec, 01, 2026: Use full-width Wrap for LocationPinPicker header so 320px @ 1.5x scale never overflows
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  widget.label!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  ),
+                ),
+                if (widget.isInteractive)
+                  Text(
+                    'Tap map to set pin',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
         ],

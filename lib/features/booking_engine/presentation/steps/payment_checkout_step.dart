@@ -52,6 +52,31 @@ class PaymentCheckoutStep extends StatefulWidget {
   final ValueChanged<String>? onReferenceNumberChanged;
   final String initialSenderAccount;
   final ValueChanged<String>? onSenderAccountChanged;
+  // Gene - Dec, 01, 2026: Added optional home-service mobilization fee & address summary display fields
+  final bool isHomeService;
+  final double travelFee;
+  final String? serviceAddressSummary;
+
+  /*
+  const PaymentCheckoutStep({
+    super.key,
+    this.service,
+    this.business,
+    this.platformConfig,
+    required this.totalPrice,
+    required this.dueToday,
+    required this.dueAtVenue,
+    this.practitionerName,
+    required this.onProceed,
+    this.isLoading = false,
+    this.selectedPaymentMethod = 'stripe_card',
+    this.onPaymentMethodChanged,
+    this.initialReferenceNumber = '',
+    this.onReferenceNumberChanged,
+    this.initialSenderAccount = '',
+    this.onSenderAccountChanged,
+  });
+  */
 
   const PaymentCheckoutStep({
     super.key,
@@ -70,6 +95,9 @@ class PaymentCheckoutStep extends StatefulWidget {
     this.onReferenceNumberChanged,
     this.initialSenderAccount = '',
     this.onSenderAccountChanged,
+    this.isHomeService = false,
+    this.travelFee = 0.0,
+    this.serviceAddressSummary,
   });
 
   @override
@@ -338,6 +366,30 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     ],
                   ],
                 ),
+                // Gene - Dec, 01, 2026: Show Home Service address snippet inside checkout summary when applicable
+                if (widget.isHomeService &&
+                    widget.serviceAddressSummary != null &&
+                    widget.serviceAddressSummary!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Icon(Icons.home_pin_outlined, size: 16, color: accent),
+                      Icon(Icons.location_on_outlined, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          widget.serviceAddressSummary!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -366,6 +418,36 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                   ],
                 ),
                 const Divider(height: 24),
+
+                // Gene - Dec, 01, 2026: Break out service price and mobilization fee for home-service bookings
+                if (widget.isHomeService) ...[
+                  _buildFeeRow(
+                    context,
+                    label: 'Service Package',
+                    amount: PlatformConfig.formatCurrency(
+                      (totalPrice - widget.travelFee).clamp(0.0, double.infinity),
+                      currencyCode: currencyCode,
+                      currencies: config.supportedCurrencies,
+                    ),
+                    isBold: false,
+                    textColor: textSecondary,
+                  ),
+                  const SizedBox(height: 8),
+                  _buildFeeRow(
+                    context,
+                    label: 'Mobilization / Travel Fee',
+                    amount: widget.travelFee <= 0
+                        ? 'FREE'
+                        : PlatformConfig.formatCurrency(
+                            widget.travelFee,
+                            currencyCode: currencyCode,
+                            currencies: config.supportedCurrencies,
+                          ),
+                    isBold: false,
+                    textColor: textSecondary,
+                  ),
+                  const SizedBox(height: 10),
+                ],
 
                 // Total Fee
                 _buildFeeRow(
@@ -403,7 +485,9 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                   const SizedBox(height: 12),
                   _buildFeeRow(
                     context,
-                    label: 'Remaining Balance (Due at $venueLabel)',
+                    label: widget.isHomeService
+                        ? 'Remaining Balance (On Arrival / Completion)'
+                        : 'Remaining Balance (Due at $venueLabel)',
                     amount: PlatformConfig.formatCurrency(
                       dueAtVenue,
                       currencyCode: currencyCode,
@@ -411,6 +495,25 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     ),
                     isBold: false,
                     textColor: textSecondary,
+                  ),
+                ],
+                if (widget.business?.requiresManualPaymentVerification == true &&
+                    !isPayOnArrival &&
+                    _activeMethod != 'stripe_card') ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: NeumorphicColors.infoFor(isDark).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Dispatch Safety Hold: Transfers are checked by the provider before dispatching to your home.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: textPrimary,
+                      ),
+                    ),
                   ),
                 ],
               ],

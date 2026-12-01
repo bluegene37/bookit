@@ -7,6 +7,8 @@ import '../../../models/business.dart';
 import '../../../models/business_staff.dart';
 import '../../../models/service_item.dart';
 import '../../../models/booking.dart';
+// Gene - Dec, 01, 2026: Added ServiceAddress and HomeServiceGeoHelper for home-service coverage & mobilization fee computation
+import '../../../models/service_address.dart';
 import '../domain/slot_calculator.dart';
 import '../../../services/booking_service.dart';
 import '../../../services/auth_service.dart';
@@ -38,6 +40,13 @@ class BookingWizardState {
   final Map<String, dynamic> intakeResponses;
   final bool hasMissingRequiredIntake;
   final String? errorMessage;
+  // Gene - Dec, 01, 2026: Added home-service fulfillmentType, serviceAddress, distanceKm, travelFee, isOutOfCoverage, and genderFilter
+  final String fulfillmentType;
+  final ServiceAddress serviceAddress;
+  final double? distanceKm;
+  final double travelFee;
+  final bool isOutOfCoverage;
+  final String? genderFilter;
 
   /*
   BookingWizardState({
@@ -93,6 +102,7 @@ class BookingWizardState {
   }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
   */
 
+  /*
   // Gene - Nov, 22, 2026: Extended BookingWizardState constructor with intakeResponses, hasMissingRequiredIntake, and errorMessage
   BookingWizardState({
     this.currentStep = 0,
@@ -122,6 +132,47 @@ class BookingWizardState {
       return selectedService!.price * count;
     }
     return selectedService!.price;
+  }
+  */
+
+  // Gene - Dec, 01, 2026: Extended constructor & calculateTotalPrice with home-service fulfillment, address, travel fee, and gender filter
+  BookingWizardState({
+    this.currentStep = 0,
+    this.selectedService,
+    this.selectedStaff,
+    DateTime? selectedDate,
+    this.selectedSlot,
+    this.dateRangeStart,
+    this.dateRangeEnd,
+    this.clientNotes = '',
+    this.isSubmitting = false,
+    this.completedBooking,
+    this.selectedPaymentMethod = 'stripe_card',
+    this.paymentReference = '',
+    this.paymentSender = '',
+    this.hasIntakeBlocker = false,
+    this.intakeResponses = const {},
+    this.hasMissingRequiredIntake = false,
+    this.errorMessage,
+    this.fulfillmentType = 'in_venue',
+    this.serviceAddress = const ServiceAddress(),
+    this.distanceKm,
+    this.travelFee = 0.0,
+    this.isOutOfCoverage = false,
+    this.genderFilter,
+  }) : selectedDate = selectedDate ?? DateTime.now().add(const Duration(days: 1));
+
+  double calculateTotalPrice() {
+    if (selectedService == null) return 0.0;
+    final double basePrice;
+    if (dateRangeStart != null && dateRangeEnd != null) {
+      final days = dateRangeEnd!.difference(dateRangeStart!).inDays;
+      final count = days <= 0 ? 1 : days;
+      basePrice = selectedService!.price * count;
+    } else {
+      basePrice = selectedService!.price;
+    }
+    return basePrice + (fulfillmentType == 'home_service' ? travelFee : 0.0);
   }
 
   /*
@@ -254,8 +305,17 @@ class BookingWizardState {
         } else {
           return true; // daily: selectedDate is always set
         }
+      /*
       case 2: // Intake notes & waivers
         return !hasIntakeBlocker && !hasMissingRequiredIntake;
+      */
+      // Gene - Dec, 01, 2026: Enforce complete in-coverage Philippine address on Step 2 for home-service bookings
+      case 2: // Intake notes, waivers & home-service location
+        final intakeOk = !hasIntakeBlocker && !hasMissingRequiredIntake;
+        if (fulfillmentType == 'home_service') {
+          return intakeOk && serviceAddress.isComplete && !isOutOfCoverage;
+        }
+        return intakeOk;
       case 3: // Payment review
         return true;
       default:
@@ -328,6 +388,7 @@ class BookingWizardState {
   }
   */
 
+  /*
   // Gene - Nov, 22, 2026: Extended copyWith with clearStaff, clearError, intakeResponses, hasMissingRequiredIntake, and errorMessage
   BookingWizardState copyWith({
     int? currentStep,
@@ -371,6 +432,65 @@ class BookingWizardState {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
+  */
+
+  // Gene - Dec, 01, 2026: Extended copyWith supporting home-service fulfillment, address, distanceKm, travelFee, coverage, and genderFilter
+  BookingWizardState copyWith({
+    int? currentStep,
+    ServiceItem? selectedService,
+    BusinessStaff? selectedStaff,
+    DateTime? selectedDate,
+    TimeSlot? selectedSlot,
+    DateTime? dateRangeStart,
+    DateTime? dateRangeEnd,
+    String? clientNotes,
+    bool? isSubmitting,
+    Booking? completedBooking,
+    bool clearSlot = false,
+    bool clearStaff = false,
+    bool clearError = false,
+    bool clearGenderFilter = false,
+    bool clearDistanceKm = false,
+    String? selectedPaymentMethod,
+    String? paymentReference,
+    String? paymentSender,
+    bool? hasIntakeBlocker,
+    Map<String, dynamic>? intakeResponses,
+    bool? hasMissingRequiredIntake,
+    String? errorMessage,
+    String? fulfillmentType,
+    ServiceAddress? serviceAddress,
+    double? distanceKm,
+    double? travelFee,
+    bool? isOutOfCoverage,
+    String? genderFilter,
+  }) {
+    return BookingWizardState(
+      currentStep: currentStep ?? this.currentStep,
+      selectedService: selectedService ?? this.selectedService,
+      selectedStaff: clearStaff ? null : (selectedStaff ?? this.selectedStaff),
+      selectedDate: selectedDate ?? this.selectedDate,
+      selectedSlot: clearSlot ? null : (selectedSlot ?? this.selectedSlot),
+      dateRangeStart: dateRangeStart ?? this.dateRangeStart,
+      dateRangeEnd: dateRangeEnd ?? this.dateRangeEnd,
+      clientNotes: clientNotes ?? this.clientNotes,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
+      completedBooking: completedBooking ?? this.completedBooking,
+      selectedPaymentMethod: selectedPaymentMethod ?? this.selectedPaymentMethod,
+      paymentReference: paymentReference ?? this.paymentReference,
+      paymentSender: paymentSender ?? this.paymentSender,
+      hasIntakeBlocker: hasIntakeBlocker ?? this.hasIntakeBlocker,
+      intakeResponses: intakeResponses ?? this.intakeResponses,
+      hasMissingRequiredIntake: hasMissingRequiredIntake ?? this.hasMissingRequiredIntake,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      fulfillmentType: fulfillmentType ?? this.fulfillmentType,
+      serviceAddress: serviceAddress ?? this.serviceAddress,
+      distanceKm: clearDistanceKm ? null : (distanceKm ?? this.distanceKm),
+      travelFee: travelFee ?? this.travelFee,
+      isOutOfCoverage: isOutOfCoverage ?? this.isOutOfCoverage,
+      genderFilter: clearGenderFilter ? null : (genderFilter ?? this.genderFilter),
+    );
+  }
 }
 
 class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
@@ -386,10 +506,31 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
     return 'stripe_card';
   }
 
+  static String _initialFulfillmentType(Business business) =>
+      business.isHomeService ? 'home_service' : 'in_venue';
+
+  static double _initialTravelFee(Business business) => business.isHomeService
+      ? HomeServiceGeoHelper.calculateTravelFee(
+          distanceKm: null,
+          serviceAreaConfig: business.serviceArea,
+        )
+      : 0.0;
+
+  /*
   BookingWizardNotifier(this.ref, this.business)
       : super(
           BookingWizardState(
             selectedPaymentMethod: _initialPaymentMethod(business),
+          ),
+        );
+  */
+  // Gene - Dec, 01, 2026: Initialize home-service fulfillmentType and baseline mobilization fee from business config
+  BookingWizardNotifier(this.ref, this.business)
+      : super(
+          BookingWizardState(
+            selectedPaymentMethod: _initialPaymentMethod(business),
+            fulfillmentType: _initialFulfillmentType(business),
+            travelFee: _initialTravelFee(business),
           ),
         );
 
@@ -470,9 +611,84 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
     }
   }
 
+  /*
   void reset() {
     state = BookingWizardState(
       selectedPaymentMethod: _initialPaymentMethod(business),
+    );
+  }
+  */
+  // Gene - Dec, 01, 2026: Added fulfillmentType, serviceAddress geo-calculation, genderFilter updaters, and preserved home-service defaults on reset
+  void setFulfillmentType(String type) {
+    final normalized = type == 'home_service' ? 'home_service' : 'in_venue';
+    if (normalized == 'in_venue') {
+      state = state.copyWith(
+        fulfillmentType: 'in_venue',
+        travelFee: 0.0,
+        isOutOfCoverage: false,
+        clearDistanceKm: true,
+        clearError: true,
+      );
+      return;
+    }
+    state = state.copyWith(fulfillmentType: 'home_service', clearError: true);
+    updateServiceAddress(state.serviceAddress);
+  }
+
+  void updateServiceAddress(ServiceAddress address) {
+    double? distKm;
+    if (address.latitude != null &&
+        address.longitude != null &&
+        business.latitude != null &&
+        business.longitude != null) {
+      distKm = HomeServiceGeoHelper.distanceKm(
+        business.latitude!,
+        business.longitude!,
+        address.latitude!,
+        address.longitude!,
+      );
+    }
+    final inCoverage = HomeServiceGeoHelper.isWithinCoverage(
+      distanceKm: distKm,
+      city: address.city,
+      serviceAreaConfig: business.serviceArea,
+    );
+    final fee = state.fulfillmentType == 'home_service'
+        ? HomeServiceGeoHelper.calculateTravelFee(
+            distanceKm: distKm,
+            serviceAreaConfig: business.serviceArea,
+          )
+        : 0.0;
+    state = state.copyWith(
+      serviceAddress: address,
+      distanceKm: distKm,
+      clearDistanceKm: distKm == null,
+      travelFee: fee,
+      isOutOfCoverage: !inCoverage,
+      clearError: true,
+    );
+  }
+
+  void setGenderFilter(String? gender) {
+    final normalized = (gender == null || gender.isEmpty) ? null : gender;
+    final staffMismatch = normalized != null &&
+        state.selectedStaff != null &&
+        (state.selectedStaff!.gender?.toLowerCase() ?? '') !=
+            normalized.toLowerCase();
+    state = state.copyWith(
+      genderFilter: normalized,
+      clearGenderFilter: normalized == null,
+      clearStaff: staffMismatch,
+      clearSlot: staffMismatch,
+      clearError: true,
+    );
+  }
+
+  void reset() {
+    state = BookingWizardState(
+      selectedPaymentMethod: _initialPaymentMethod(business),
+      fulfillmentType: _initialFulfillmentType(business),
+      travelFee: _initialTravelFee(business),
     );
   }
 
@@ -574,6 +790,15 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         clientName: clientName,
         intakeResponses: state.intakeResponses,
         currency: business.currency,
+        // Gene - Dec, 01, 2026: Attach home-service fulfillment, structured PH address, travel fee, and doorstep Arrival PIN
+        fulfillmentType: state.fulfillmentType,
+        serviceAddress: state.fulfillmentType == 'home_service'
+            ? state.serviceAddress.toJson()
+            : const {},
+        travelFee: state.fulfillmentType == 'home_service' ? state.travelFee : 0.0,
+        arrivalPin: state.fulfillmentType == 'home_service'
+            ? Booking.generateArrivalPin()
+            : null,
       );
 
       final created = await ref.read(bookingsProvider.notifier).createBooking(booking);
@@ -661,6 +886,15 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         amountDue: total,
         intakeResponses: state.intakeResponses,
         currency: business.currency,
+        // Gene - Dec, 01, 2026: Attach home-service fulfillment, structured PH address, travel fee, and doorstep Arrival PIN
+        fulfillmentType: state.fulfillmentType,
+        serviceAddress: state.fulfillmentType == 'home_service'
+            ? state.serviceAddress.toJson()
+            : const {},
+        travelFee: state.fulfillmentType == 'home_service' ? state.travelFee : 0.0,
+        arrivalPin: state.fulfillmentType == 'home_service'
+            ? Booking.generateArrivalPin()
+            : null,
       );
 
       final created = await ref.read(bookingsProvider.notifier).createBooking(booking);
@@ -687,6 +921,7 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         senderAccount: sender,
         onSuccess: (isMock) {
           final updatedList = ref.read(bookingsProvider);
+          /*
           final updated = updatedList.firstWhere(
             (b) => b.id == bookingId,
             orElse: () => created.copyWith(
@@ -694,6 +929,27 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
               paymentStatus: deposit < total ? 'deposit_paid' : 'paid_in_full',
               amountPaid: deposit,
               amountDue: total - deposit,
+              paymentMethod: method,
+              paymentReference: refNum,
+              paymentSender: sender,
+            ),
+          );
+          */
+          // Gene - Dec, 01, 2026: Respect manual payment verification status in confirmation fallback
+          final needsManualVerify = business.requiresManualPaymentVerification &&
+              method != 'stripe_card' &&
+              deposit > 0;
+          final updated = updatedList.firstWhere(
+            (b) => b.id == bookingId,
+            orElse: () => created.copyWith(
+              status: needsManualVerify
+                  ? 'pending'
+                  : (business.requiresApproval ? 'pending' : 'confirmed'),
+              paymentStatus: needsManualVerify
+                  ? 'pending_verification'
+                  : (deposit < total ? 'deposit_paid' : 'paid_in_full'),
+              amountPaid: needsManualVerify ? 0.0 : deposit,
+              amountDue: needsManualVerify ? total : total - deposit,
               paymentMethod: method,
               paymentReference: refNum,
               paymentSender: sender,

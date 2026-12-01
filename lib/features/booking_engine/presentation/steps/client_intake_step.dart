@@ -39,6 +39,22 @@ class ClientIntakeStep extends StatefulWidget {
   final Map<String, dynamic> initialResponses;
   final ValueChanged<Map<String, dynamic>>? onResponsesChanged;
   final ValueChanged<bool>? onValidationChanged;
+  // Gene - Dec, 01, 2026: Added optional headerWidget so HomeServiceLocationSection scrolls cleanly inside Step 2 without nested ScrollViews
+  final Widget? headerWidget;
+
+  /*
+  const ClientIntakeStep({
+    super.key,
+    this.business,
+    required this.service,
+    required this.initialNotes,
+    required this.onNotesChanged,
+    this.onBlockerChanged,
+    this.initialResponses = const {},
+    this.onResponsesChanged,
+    this.onValidationChanged,
+  });
+  */
 
   const ClientIntakeStep({
     super.key,
@@ -50,6 +66,7 @@ class ClientIntakeStep extends StatefulWidget {
     this.initialResponses = const {},
     this.onResponsesChanged,
     this.onValidationChanged,
+    this.headerWidget,
   });
 
   @override
@@ -253,6 +270,8 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Gene - Dec, 01, 2026: Render optional headerWidget (e.g. HomeServiceLocationSection) inside the same scroll view
+          if (widget.headerWidget != null) widget.headerWidget!,
           Text(
             widget.business != null
                 ? '${widget.business!.serviceLabel} Intake & Requirements'

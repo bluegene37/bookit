@@ -790,22 +790,57 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                   ),
                                   */
                                   // Gene - Nov 06, 2026: Wrapped booking model badge in Flexible with text ellipsis to prevent RenderFlex overflow on narrow mobile screens
+                                  // Gene - Dec, 01, 2026: Added compact Home Service / Home & Venue pill alongside booking model pill inside Wrap
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: accent.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            business.bookingModel.displayName.split('(').first.trim(),
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accent),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                                      Expanded(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: accent.withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                business.bookingModel.displayName.split('(').first.trim(),
+                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accent),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            if (business.supportsHomeService)
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.14),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.home_work_outlined,
+                                                      size: 12,
+                                                      color: NeumorphicColors.successFor(isDark),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      business.isHybridFulfillment ? 'Home & Venue' : 'Home Service',
+                                                      style: TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: NeumorphicColors.successFor(isDark),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                       const SizedBox(width: 8),

@@ -63,6 +63,34 @@ class StaffManagerTab extends ConsumerWidget {
     final specialtyCtrl = TextEditingController(text: existingStaff?.specialty ?? '');
     final bioCtrl = TextEditingController(text: existingStaff?.bio ?? '');
     bool isActive = existingStaff?.isActive ?? true;
+    // Gene - Dec, 01, 2026: Added home-service provider gender, client preference, KYC verification status, badges, vehicle, and equipment controls
+    String selectedGender = (existingStaff?.gender != null &&
+            const ['female', 'male', 'non_binary'].contains(existingStaff!.gender))
+        ? existingStaff.gender!
+        : '';
+    String selectedAcceptedGenders = const ['all', 'female_only', 'female_and_couples']
+            .contains(existingStaff?.acceptedClientGenders)
+        ? existingStaff!.acceptedClientGenders
+        : 'all';
+    String selectedVerificationStatus = const ['unverified', 'pending_review', 'verified', 'expired']
+            .contains(existingStaff?.verificationStatus)
+        ? existingStaff!.verificationStatus
+        : 'unverified';
+    final selectedBadges = <String>{...?existingStaff?.verifiedBadges};
+    final vehicleTypeCtrl = TextEditingController(text: existingStaff?.vehicleType ?? '');
+    final vehiclePlateCtrl = TextEditingController(text: existingStaff?.vehiclePlate ?? '');
+    final equipmentTagsCtrl = TextEditingController(
+      text: existingStaff?.equipmentTags.join(', ') ?? '',
+    );
+    const badgePresets = [
+      'Gov ID Verified',
+      'NBI Cleared',
+      'DOH LMT',
+      'TESDA NC II',
+      'Health Cleared',
+      'Condo-Safe Certified',
+      'OR/CR On File',
+    ];
 
     showDialog(
       context: context,
@@ -75,6 +103,7 @@ class StaffManagerTab extends ConsumerWidget {
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextField(
                       controller: nameCtrl,
@@ -90,6 +119,112 @@ class StaffManagerTab extends ConsumerWidget {
                       controller: bioCtrl,
                       maxLines: 2,
                       decoration: const InputDecoration(labelText: 'Bio & Credentials (Optional)'),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Home Service Verification & Capabilities',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGender,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Provider Gender',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: '', child: Text('Not Specified')),
+                        DropdownMenuItem(value: 'female', child: Text('Female')),
+                        DropdownMenuItem(value: 'male', child: Text('Male')),
+                        DropdownMenuItem(value: 'non_binary', child: Text('Non-Binary')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedGender = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedAcceptedGenders,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Accepted Client Preference',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('All Clients')),
+                        DropdownMenuItem(value: 'female_only', child: Text('Female Clients Only')),
+                        DropdownMenuItem(value: 'female_and_couples', child: Text('Female & Couples / Families')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedAcceptedGenders = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedVerificationStatus,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'KYC Verification Status',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'unverified', child: Text('Unverified')),
+                        DropdownMenuItem(value: 'pending_review', child: Text('Pending Review')),
+                        DropdownMenuItem(value: 'verified', child: Text('Verified (ID & Clearances Checked)')),
+                        DropdownMenuItem(value: 'expired', child: Text('Expired (Needs Renewal)')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedVerificationStatus = v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('Verified Badges', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: badgePresets.map((badge) {
+                        final isSelected = selectedBadges.contains(badge);
+                        return FilterChip(
+                          label: Text(badge, style: const TextStyle(fontSize: 11)),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setDialogState(() {
+                              if (val) {
+                                selectedBadges.add(badge);
+                              } else {
+                                selectedBadges.remove(badge);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: vehicleTypeCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle / Transport (e.g. Motorcycle, Service Van)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: vehiclePlateCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Plate # for Condo Guard Pass (Optional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: equipmentTagsCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Equipment Tags (comma-separated)',
+                        hintText: 'e.g. Waterless / Condo-Safe, Foldable Bed, Fresh Linens',
+                      ),
                     ),
                     if (isEditing) ...[
                       const SizedBox(height: 12),
@@ -158,12 +293,33 @@ class StaffManagerTab extends ConsumerWidget {
                     final parsedBio = bioCtrl.text.trim().isEmpty ? null : bioCtrl.text.trim();
 
                     try {
+                      // Gene - Dec, 01, 2026: Persist home-service verification, gender, equipment, and vehicle fields
+                      final parsedEquipment = equipmentTagsCtrl.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+                      final parsedGender = selectedGender.isEmpty ? null : selectedGender;
+                      final parsedVehicleType = vehicleTypeCtrl.text.trim().isEmpty
+                          ? null
+                          : vehicleTypeCtrl.text.trim();
+                      final parsedVehiclePlate = vehiclePlateCtrl.text.trim().isEmpty
+                          ? null
+                          : vehiclePlateCtrl.text.trim();
+
                       if (isEditing) {
                         final updated = existingStaff.copyWith(
                           name: parsedName,
                           specialty: parsedSpecialty,
                           bio: parsedBio,
                           isActive: isActive,
+                          gender: parsedGender,
+                          acceptedClientGenders: selectedAcceptedGenders,
+                          verificationStatus: selectedVerificationStatus,
+                          verifiedBadges: selectedBadges.toList(),
+                          equipmentTags: parsedEquipment,
+                          vehicleType: parsedVehicleType,
+                          vehiclePlate: parsedVehiclePlate,
                         );
                         await ref.read(businessServiceProvider).updateStaff(updated);
                       } else {
@@ -175,6 +331,13 @@ class StaffManagerTab extends ConsumerWidget {
                           bio: parsedBio,
                           scheduleOverride: BusinessStaff.defaultSchedule(),
                           isActive: true,
+                          gender: parsedGender,
+                          acceptedClientGenders: selectedAcceptedGenders,
+                          verificationStatus: selectedVerificationStatus,
+                          verifiedBadges: selectedBadges.toList(),
+                          equipmentTags: parsedEquipment,
+                          vehicleType: parsedVehicleType,
+                          vehiclePlate: parsedVehiclePlate,
                         );
                         await ref.read(businessServiceProvider).addStaff(newStaff);
                       }
@@ -510,6 +673,56 @@ class StaffManagerTab extends ConsumerWidget {
                                     ],
                                   ),
                                 ),
+                                // Gene - Dec, 01, 2026: Render verified KYC & equipment badges on staff roster cards
+                                if (st.isVerified || st.verifiedBadges.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      if (st.isVerified)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: NeumorphicColors.successFor(isDark).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.verified_user_rounded, size: 11, color: NeumorphicColors.successFor(isDark)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Verified',
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: NeumorphicColors.successFor(isDark),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ...st.verifiedBadges.take(3).map(
+                                            (badge) => Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: accent.withValues(alpha: 0.1),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                badge,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),

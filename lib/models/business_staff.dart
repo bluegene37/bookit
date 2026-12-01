@@ -9,7 +9,17 @@ class BusinessStaff {
   final String? avatarUrl;
   final Map<String, dynamic> scheduleOverride;
   final bool isActive;
+  // Gene - Dec, 01, 2026: Added public home-service provider gender, client gender preference, KYC verification badges, equipment, vehicle & languages
+  final String? gender;
+  final String acceptedClientGenders;
+  final String verificationStatus;
+  final List<String> verifiedBadges;
+  final List<String> equipmentTags;
+  final String? vehicleType;
+  final String? vehiclePlate;
+  final List<String> languages;
 
+  /*
   const BusinessStaff({
     required this.id,
     required this.businessId,
@@ -21,6 +31,46 @@ class BusinessStaff {
     this.scheduleOverride = const {},
     this.isActive = true,
   });
+  */
+
+  // Gene - Dec, 01, 2026: Extended constructor with home-service verification and capability metadata
+  const BusinessStaff({
+    required this.id,
+    required this.businessId,
+    this.userId,
+    required this.name,
+    this.specialty,
+    this.bio,
+    this.avatarUrl,
+    this.scheduleOverride = const {},
+    this.isActive = true,
+    this.gender,
+    this.acceptedClientGenders = 'all',
+    this.verificationStatus = 'unverified',
+    this.verifiedBadges = const [],
+    this.equipmentTags = const [],
+    this.vehicleType,
+    this.vehiclePlate,
+    this.languages = const [],
+  });
+
+  // Gene - Dec, 01, 2026: Helper getters for home-service verification badges, condo-safe equipment, and gender labels
+  bool get isVerified => verificationStatus == 'verified';
+  bool get isCondoSafe => equipmentTags.any(
+        (t) => t.toLowerCase().contains('waterless') || t.toLowerCase().contains('condo'),
+      );
+  String get genderDisplayLabel {
+    switch (gender?.toLowerCase()) {
+      case 'female':
+        return 'Female';
+      case 'male':
+        return 'Male';
+      case 'non_binary':
+        return 'Non-Binary';
+      default:
+        return '';
+    }
+  }
 
   /*
   // Gene - Nov, 03, 2026: Original fromJson
@@ -56,6 +106,7 @@ class BusinessStaff {
     );
   }
 
+  /*
   // Gene - Nov, 05, 2026: Hardened fromJson with strict null-safety and default fallbacks
   factory BusinessStaff.fromJson(Map<String, dynamic> json) {
     return BusinessStaff(
@@ -107,6 +158,101 @@ class BusinessStaff {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       scheduleOverride: scheduleOverride ?? this.scheduleOverride,
       isActive: isActive ?? this.isActive,
+    );
+  }
+  */
+
+  // Gene - Dec, 01, 2026: Updated fromJson, toJson, and copyWith supporting home-service verification, gender, vehicle, and equipment attributes
+  static List<String> _parseStringList(dynamic raw) {
+    if (raw is List) {
+      return raw.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    }
+    return const [];
+  }
+
+  factory BusinessStaff.fromJson(Map<String, dynamic> json) {
+    return BusinessStaff(
+      id: json['id'] as String? ?? 'staff-fallback-0',
+      businessId: json['business_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      userId: json['user_id'] as String?,
+      name: json['name'] as String? ?? 'Available Specialist',
+      specialty: json['specialty'] as String?,
+      bio: json['bio'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+      scheduleOverride: json['schedule_override'] is Map
+          ? Map<String, dynamic>.from(json['schedule_override'] as Map)
+          : const {},
+      isActive: json['is_active'] as bool? ?? true,
+      gender: json['gender'] as String?,
+      acceptedClientGenders: json['accepted_client_genders'] as String? ?? 'all',
+      verificationStatus: json['verification_status'] as String? ?? 'unverified',
+      verifiedBadges: _parseStringList(json['verified_badges']),
+      equipmentTags: _parseStringList(json['equipment_tags']),
+      vehicleType: json['vehicle_type'] as String?,
+      vehiclePlate: json['vehicle_plate'] as String?,
+      languages: _parseStringList(json['languages']),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'business_id': businessId,
+      'user_id': userId,
+      'name': name,
+      'specialty': specialty,
+      'bio': bio,
+      'avatar_url': avatarUrl,
+      'schedule_override': scheduleOverride,
+      'is_active': isActive,
+      'gender': gender,
+      'accepted_client_genders': acceptedClientGenders,
+      'verification_status': verificationStatus,
+      'verified_badges': verifiedBadges,
+      'equipment_tags': equipmentTags,
+      'vehicle_type': vehicleType,
+      'vehicle_plate': vehiclePlate,
+      'languages': languages,
+    };
+  }
+
+  BusinessStaff copyWith({
+    String? id,
+    String? businessId,
+    String? userId,
+    String? name,
+    String? specialty,
+    String? bio,
+    String? avatarUrl,
+    Map<String, dynamic>? scheduleOverride,
+    bool? isActive,
+    String? gender,
+    String? acceptedClientGenders,
+    String? verificationStatus,
+    List<String>? verifiedBadges,
+    List<String>? equipmentTags,
+    String? vehicleType,
+    String? vehiclePlate,
+    List<String>? languages,
+  }) {
+    return BusinessStaff(
+      id: id ?? this.id,
+      businessId: businessId ?? this.businessId,
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      specialty: specialty ?? this.specialty,
+      bio: bio ?? this.bio,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      scheduleOverride: scheduleOverride ?? this.scheduleOverride,
+      isActive: isActive ?? this.isActive,
+      gender: gender ?? this.gender,
+      acceptedClientGenders: acceptedClientGenders ?? this.acceptedClientGenders,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+      verifiedBadges: verifiedBadges ?? this.verifiedBadges,
+      equipmentTags: equipmentTags ?? this.equipmentTags,
+      vehicleType: vehicleType ?? this.vehicleType,
+      vehiclePlate: vehiclePlate ?? this.vehiclePlate,
+      languages: languages ?? this.languages,
     );
   }
 

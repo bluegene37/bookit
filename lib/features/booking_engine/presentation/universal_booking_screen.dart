@@ -7,6 +7,10 @@ import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../core/utils/app_error_formatter.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
+// Gene - Dec, 01, 2026: Added NeumorphicChip and HomeServiceLocationSection imports for hybrid & home-service booking flow
+import '../../../core/widgets/neumorphic_chip.dart';
+// import '../../../models/service_address.dart';
+import 'widgets/home_service_location_section.dart';
 import '../../../../models/business.dart';
 // Gene - Nov, 22, 2026: Added PlatformConfig and PlatformConfigService imports for DB-driven payment channels and multi-currency formatting
 import '../../../../models/platform_config.dart';
@@ -292,12 +296,54 @@ class UniversalBookingScreen extends ConsumerWidget {
                       builder: (context) {
                         switch (wizardState.currentStep) {
                           case 0:
+                            /*
                             return SelectServiceStep(
                               services: services,
                               selectedService: wizardState.selectedService,
                               onSelect: (srv) {
                                 wizardNotifier.selectService(srv);
                               },
+                            );
+                            */
+                            // Gene - Dec, 01, 2026: Render optional Home Service / Visit Venue toggle for hybrid fulfillment businesses
+                            return Column(
+                              children: [
+                                if (business.isHybridFulfillment) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6, bottom: 12),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: NeumorphicChip(
+                                            label: 'Home Service',
+                                            icon: Icons.home_work_outlined,
+                                            isSelected: wizardState.fulfillmentType == 'home_service',
+                                            onTap: () => wizardNotifier.setFulfillmentType('home_service'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: NeumorphicChip(
+                                            label: 'Visit ${business.venueLabel}',
+                                            icon: Icons.storefront_outlined,
+                                            isSelected: wizardState.fulfillmentType == 'in_venue',
+                                            onTap: () => wizardNotifier.setFulfillmentType('in_venue'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                Expanded(
+                                  child: SelectServiceStep(
+                                    services: services,
+                                    selectedService: wizardState.selectedService,
+                                    onSelect: (srv) {
+                                      wizardNotifier.selectService(srv);
+                                    },
+                                  ),
+                                ),
+                              ],
                             );
 
                           case 1:
@@ -312,12 +358,13 @@ class UniversalBookingScreen extends ConsumerWidget {
                                   selectedDate: wizardState.selectedDate,
                                   selectedSlot: wizardState.selectedSlot,
                                   selectedStaff: wizardState.selectedStaff,
+                                  serviceDurationMinutes: wizardState.selectedService?.durationMinutes,
                                   onDateSelected: wizardNotifier.selectDate,
                                   onSlotSelected: wizardNotifier.selectSlot,
                                   onStaffSelected: wizardNotifier.selectStaff,
                                 );
                                 */
-                                // Gene - Nov 07, 2026: Pass selectedService?.durationMinutes to SlotTimePickerStep for accurate slot duration & buffer checks
+                                // Gene - Dec, 01, 2026: Pass genderFilter & onGenderFilterChanged to SlotTimePickerStep
                                 return SlotTimePickerStep(
                                   business: business,
                                   staffList: staff,
@@ -329,6 +376,8 @@ class UniversalBookingScreen extends ConsumerWidget {
                                   onDateSelected: wizardNotifier.selectDate,
                                   onSlotSelected: wizardNotifier.selectSlot,
                                   onStaffSelected: wizardNotifier.selectStaff,
+                                  genderFilter: wizardState.genderFilter,
+                                  onGenderFilterChanged: wizardNotifier.setGenderFilter,
                                 );
 
                               case BookingModelType.dateRange:
@@ -351,6 +400,7 @@ class UniversalBookingScreen extends ConsumerWidget {
                             }
 
                           // Gene - Nov, 22, 2026: Pass initialResponses, onResponsesChanged, and onValidationChanged to persist Step 2 answers & gate required fields
+                          // Gene - Dec, 01, 2026: Embed HomeServiceLocationSection via headerWidget when fulfillmentType == 'home_service'
                           case 2:
                             return ClientIntakeStep(
                               business: business,
@@ -359,6 +409,17 @@ class UniversalBookingScreen extends ConsumerWidget {
                               onNotesChanged: wizardNotifier.updateNotes,
                               onBlockerChanged: wizardNotifier.setIntakeBlocker,
                               initialResponses: wizardState.intakeResponses,
+                              headerWidget: wizardState.fulfillmentType == 'home_service'
+                                  ? HomeServiceLocationSection(
+                                      business: business,
+                                      service: wizardState.selectedService,
+                                      initialAddress: wizardState.serviceAddress,
+                                      travelFee: wizardState.travelFee,
+                                      isOutOfCoverage: wizardState.isOutOfCoverage,
+                                      distanceKm: wizardState.distanceKm,
+                                      onAddressChanged: wizardNotifier.updateServiceAddress,
+                                    )
+                                  : null,
                               onResponsesChanged: (responses) => wizardNotifier.updateIntakeResponses(
                                 responses,
                                 hasMissingRequired: wizardState.hasMissingRequiredIntake,
@@ -385,6 +446,11 @@ class UniversalBookingScreen extends ConsumerWidget {
                               onReferenceNumberChanged: wizardNotifier.updatePaymentReference,
                               initialSenderAccount: wizardState.paymentSender,
                               onSenderAccountChanged: wizardNotifier.updatePaymentSender,
+                              isHomeService: wizardState.fulfillmentType == 'home_service',
+                              travelFee: wizardState.travelFee,
+                              serviceAddressSummary: wizardState.fulfillmentType == 'home_service'
+                                  ? wizardState.serviceAddress.singleLineSummary
+                                  : null,
                               onProceed: () async {
                                 final paymentService = ref.read(paymentServiceProvider);
                                 await wizardNotifier.proceedToPaymentAndConfirm(paymentService);
@@ -491,9 +557,17 @@ class UniversalBookingScreen extends ConsumerWidget {
                                     wizardNotifier.nextStep();
                                   }
                                 : null,
+                            /*
                             child: Text(
                               wizardState.currentStep == 2
                                   ? 'Review & Pay (${business.bookingModel == BookingModelType.dateRange ? PlatformConfig.formatCurrency(wizardState.calculateTotalPrice(), currencyCode: business.currency, decimals: 0, currencies: platformConfig.supportedCurrencies) : wizardState.selectedService?.formattedPrice ?? ''})'
+                                  : 'Continue',
+                            ),
+                            */
+                            // Gene - Dec, 01, 2026: Include mobilization fee in Step 2 Review & Pay button total for home-service bookings
+                            child: Text(
+                              wizardState.currentStep == 2
+                                  ? 'Review & Pay (${(business.bookingModel == BookingModelType.dateRange || wizardState.fulfillmentType == 'home_service') ? PlatformConfig.formatCurrency(wizardState.calculateTotalPrice(), currencyCode: business.currency, decimals: 0, currencies: platformConfig.supportedCurrencies) : wizardState.selectedService?.formattedPrice ?? ''})'
                                   : 'Continue',
                             ),
                           ),

@@ -292,6 +292,10 @@ class SlotCalculator {
       staffId: filterStaffId,
     );
 
+    // Gene - Dec, 01, 2026: Add home-service travel buffer padding on top of base turnaround buffer
+    final effectiveBufferMinutes =
+        business.bufferMinutes + (business.supportsHomeService ? business.travelBufferMinutes : 0);
+
     if (workingHoursMap == null || !workingHoursMap.containsKey(weekdayName)) {
       return _generateDefaultSlots(
         date,
@@ -300,7 +304,8 @@ class SlotCalculator {
         filterStaffId,
         staffMember: staffMember,
         slotDurationMinutes: slotDuration,
-        bufferMinutes: business.bufferMinutes,
+        // bufferMinutes: business.bufferMinutes,
+        bufferMinutes: effectiveBufferMinutes,
       );
     }
 
@@ -330,7 +335,8 @@ class SlotCalculator {
         slotEnd: slotEnd,
         bookings: dayBookings,
         staffId: filterStaffId,
-        bufferMinutes: business.bufferMinutes,
+        // bufferMinutes: business.bufferMinutes,
+        bufferMinutes: effectiveBufferMinutes,
       );
 
       final isStaffAvailable = staffMember != null

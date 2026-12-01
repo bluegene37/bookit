@@ -114,6 +114,33 @@ class StatusBadge extends StatelessWidget {
         label = 'Confirmed';
         icon = Icons.check_circle_rounded;
         break;
+      // Gene - Dec, 01, 2026: Added home-service dispatch, check-in, in-service, and transfer verification status variants
+      case 'en_route':
+        color = NeumorphicColors.infoFor(isDark);
+        label = 'On the Way';
+        icon = Icons.directions_car_rounded;
+        break;
+      case 'arrived':
+        color = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+        label = 'Arrived';
+        icon = Icons.location_on_rounded;
+        break;
+      case 'checked_in':
+        color = NeumorphicColors.infoFor(isDark);
+        label = 'Checked In';
+        icon = Icons.how_to_reg_rounded;
+        break;
+      case 'in_service':
+      case 'in_session':
+        color = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+        label = 'In Service';
+        icon = Icons.play_circle_outline_rounded;
+        break;
+      case 'pending_verification':
+        color = NeumorphicColors.warningFor(isDark);
+        label = 'Verifying Payment';
+        icon = Icons.verified_user_outlined;
+        break;
       case 'completed':
         color = NeumorphicColors.infoFor(isDark);
         label = 'Completed';

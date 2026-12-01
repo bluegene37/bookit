@@ -54,11 +54,22 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
         : allBookings.where((b) => b.businessId == widget.businessId).toList();
 
     // 4 reactive swimlane partitions
+    /*
     final expectedBookings = bookings.where((b) {
       return b.status == 'confirmed' || b.status == 'pending' || b.status == 'awaiting_payment';
     }).toList();
 
     final waitingBookings = bookings.where((b) => b.status == 'checked_in').toList();
+    */
+    // Gene - Dec, 01, 2026: Include home-service 'en_route' and 'arrived' dispatches in active dispatch swimlane
+    final isHomeDispatch = widget.business?.supportsHomeService ?? false;
+    final expectedBookings = bookings.where((b) {
+      return b.status == 'confirmed' || b.status == 'pending' || b.status == 'awaiting_payment';
+    }).toList();
+
+    final waitingBookings = bookings
+        .where((b) => b.status == 'checked_in' || b.status == 'en_route' || b.status == 'arrived')
+        .toList();
     final inServiceBookings = bookings.where((b) => b.status == 'in_service').toList();
     final completedBookings = bookings.where((b) => b.status == 'completed').toList();
 
@@ -90,37 +101,43 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                 final columns = [
                   _buildSwimlaneColumn(
                     context: context,
-                    title: 'Expected (Upcoming)',
+                    title: isHomeDispatch ? 'Scheduled / Verify' : 'Expected (Upcoming)',
                     icon: Icons.event_available_rounded,
                     accentColor: isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary,
                     columnBookings: expectedBookings,
                     isDark: isDark,
                     accent: accent,
-                    emptyMessage: 'No upcoming expected appointments',
+                    emptyMessage: isHomeDispatch
+                        ? 'No scheduled home dispatches'
+                        : 'No upcoming expected appointments',
                   ),
                   _buildSwimlaneColumn(
                     context: context,
-                    title: 'In Waiting Room (Checked-In)',
-                    icon: Icons.hourglass_top_rounded,
+                    title: isHomeDispatch ? 'En Route / Arrived' : 'In Waiting Room (Checked-In)',
+                    icon: isHomeDispatch ? Icons.local_shipping_outlined : Icons.hourglass_top_rounded,
                     accentColor: NeumorphicColors.warning,
                     columnBookings: waitingBookings,
                     isDark: isDark,
                     accent: accent,
-                    emptyMessage: 'Waiting room is currently clear',
+                    emptyMessage: isHomeDispatch
+                        ? 'No providers en route or arrived'
+                        : 'Waiting room is currently clear',
                   ),
                   _buildSwimlaneColumn(
                     context: context,
-                    title: 'In-Service (With Provider)',
-                    icon: Icons.medical_services_rounded,
+                    title: isHomeDispatch ? 'In Service (Safe Check-In)' : 'In-Service (With Provider)',
+                    icon: isHomeDispatch ? Icons.verified_user_outlined : Icons.medical_services_rounded,
                     accentColor: Colors.purpleAccent,
                     columnBookings: inServiceBookings,
                     isDark: isDark,
                     accent: accent,
-                    emptyMessage: 'No treatments currently in progress',
+                    emptyMessage: isHomeDispatch
+                        ? 'No active home sessions'
+                        : 'No treatments currently in progress',
                   ),
                   _buildSwimlaneColumn(
                     context: context,
-                    title: 'Completed (Discharged)',
+                    title: isHomeDispatch ? 'Completed (Safe Check-Out)' : 'Completed (Discharged)',
                     icon: Icons.check_circle_outline_rounded,
                     accentColor: NeumorphicColors.success,
                     columnBookings: completedBookings,
@@ -637,6 +654,83 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
             _buildWaitBadge(booking, isDark),
           ],
 
+          // Gene - Dec, 01, 2026: Show Home Service address, payment ref, and safety check-in/SOS banner on dispatch cards
+          if (booking.isHomeService) ...[
+            if (booking.parsedServiceAddress.singleLineSummary.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Icon(Icons.home_pin_outlined, size: 12, color: accent),
+                  Icon(Icons.location_on_outlined, size: 12, color: accent),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      booking.parsedServiceAddress.singleLineSummary,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (booking.isPendingPaymentVerification &&
+                booking.paymentReference != null &&
+                booking.paymentReference!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Verify ${booking.paymentMethodLabel} Ref: ${booking.paymentReference}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: NeumorphicColors.warningFor(isDark),
+                  ),
+                ),
+              ),
+            ],
+            if (booking.safetyStatus == 'sos_triggered') ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: NeumorphicColors.errorFor(isDark).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'URGENT: SAFETY SOS TRIGGERED',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: NeumorphicColors.errorFor(isDark),
+                  ),
+                ),
+              ),
+            ] else if (booking.safetyStatus == 'checked_in_safe' ||
+                booking.safetyStatus == 'checked_out_safe') ...[
+              const SizedBox(height: 6),
+              Text(
+                booking.safetyStatus == 'checked_out_safe'
+                    ? '✓ Safe Check-Out Logged'
+                    : '✓ Safe Check-In Active',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: NeumorphicColors.successFor(isDark),
+                ),
+              ),
+            ],
+          ],
+
           // 1-Tap Workflow Action Button
           const SizedBox(height: 10),
           _buildCardAction(booking, isDark, accent),
@@ -705,7 +799,233 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
   }
 
   // --- 1-Tap Workflow Action Button ---
+  // Gene - Dec, 01, 2026: Added home-service payment verification, En Route -> Arrived -> PIN & Pre-Inspection Start -> Safe Check-Out dialog & actions
+  void _showVerifyPinAndStartDialog(BuildContext context, Booking booking) {
+    final pinCtrl = TextEditingController();
+    final inspectionCtrl = TextEditingController();
+    bool safeCheckIn = true;
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('Verify Arrival PIN & Start'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ask ${booking.clientName ?? 'the client'} for their 4-digit Arrival PIN before starting ${booking.serviceName ?? 'the service'}.',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pinCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: InputDecoration(
+                    labelText: '4-Digit Arrival PIN',
+                    errorText: errorMsg,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: inspectionCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Pre-Service Photo / Condition Note (Optional)',
+                    hintText: 'e.g. 360° photos captured; light scratch on rear bumper',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: safeCheckIn,
+                  title: const Text('Confirm Provider Safety Check-In', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  onChanged: (v) => setDialogState(() => safeCheckIn = v ?? true),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final ok = await ref
+                    .read(bookingsProvider.notifier)
+                    .verifyPinAndStartHomeService(
+                      bookingId: booking.id,
+                      enteredPin: pinCtrl.text.trim(),
+                      markSafeCheckIn: safeCheckIn,
+                      beforePhotos: inspectionCtrl.text.trim().isNotEmpty
+                          ? {'before_note': inspectionCtrl.text.trim()}
+                          : null,
+                    );
+                if (!ok) {
+                  setDialogState(() => errorMsg = 'PIN does not match booking Arrival PIN.');
+                  return;
+                }
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+              },
+              child: const Text('Start Service'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCardAction(Booking booking, bool isDark, Color accent) {
+    if (booking.isPendingPaymentVerification) {
+      return Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: NeumorphicColors.errorFor(isDark),
+                side: BorderSide(color: NeumorphicColors.errorFor(isDark)),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+              onPressed: () {
+                ref.read(bookingsProvider.notifier).verifyManualPayment(
+                      bookingId: booking.id,
+                      approve: false,
+                    );
+              },
+              child: const Text('Reject Ref', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: NeumorphicColors.successFor(isDark),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+              onPressed: () {
+                ref.read(bookingsProvider.notifier).verifyManualPayment(
+                      bookingId: booking.id,
+                      approve: true,
+                    );
+              },
+              child: const Text('Verify Paid', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (booking.isHomeService &&
+        (booking.status == 'confirmed' || booking.status == 'pending')) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => ref.read(bookingsProvider.notifier).markEnRoute(booking.id),
+          borderRadius: BorderRadius.circular(8),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.directions_car_rounded, size: 15, color: accent),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Mark En Route',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (booking.isHomeService && booking.status == 'en_route') {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => ref.read(bookingsProvider.notifier).markArrived(booking.id),
+          borderRadius: BorderRadius.circular(8),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: NeumorphicColors.warningFor(isDark).withValues(alpha: 0.35)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.location_on_rounded, size: 15, color: NeumorphicColors.warningFor(isDark)),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Mark Arrived',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: NeumorphicColors.warningFor(isDark)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (booking.isHomeService && booking.status == 'arrived') {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _showVerifyPinAndStartDialog(context, booking),
+          borderRadius: BorderRadius.circular(8),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.pin_outlined, size: 15, color: accent),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Verify PIN & Start',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (booking.status == 'confirmed' || booking.status == 'pending' || booking.status == 'awaiting_payment') {
       return Material(
         color: Colors.transparent,
@@ -793,7 +1113,15 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
+            /*
             ref.read(bookingsProvider.notifier).updateBookingStatus(booking.id, 'completed');
+            */
+            // Gene - Dec, 01, 2026: Complete home-service bookings with safe check-out logging
+            if (booking.isHomeService) {
+              ref.read(bookingsProvider.notifier).completeHomeService(bookingId: booking.id);
+            } else {
+              ref.read(bookingsProvider.notifier).updateBookingStatus(booking.id, 'completed');
+            }
           },
           borderRadius: BorderRadius.circular(8),
           child: Ink(

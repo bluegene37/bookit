@@ -1,7 +1,10 @@
 // Gene - Nov, 03, 2026: Appointments Hub for Clients (Upcoming & Past Bookings with status management)
 import 'package:flutter/material.dart';
+// Gene - Dec, 01, 2026: Added Clipboard import for 1-tap Condo Guard Gate Pass copying & BusinessStaff lookup
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../models/business_staff.dart';
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_chip.dart';
@@ -34,6 +37,174 @@ class ClientBookingsScreen extends ConsumerStatefulWidget {
 
 class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   bool _showUpcoming = true;
+
+  // Gene - Dec, 01, 2026: Gate Pass / Verified Provider ID modal with 1-tap copy for condo admin/guards & Safety SOS dialog
+  void _showGatePassDialog(BuildContext context, Booking booking, BusinessStaff? staff) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
+    final providerName = staff?.name ?? booking.staffName ?? 'Assigned Verified Provider';
+    final badges = staff?.verifiedBadges ?? const ['ID Verified'];
+    final plate = staff?.vehiclePlate;
+    final vehicle = staff?.vehicleType;
+    final addr = booking.parsedServiceAddress;
+    final guardText = StringBuffer()
+      ..writeln('BOOKIT VERIFIED PROVIDER GATE PASS')
+      ..writeln('Service: ${booking.serviceName ?? 'Home Service'} (${booking.businessName ?? ''})')
+      ..writeln('Provider: $providerName')
+      ..writeln('Verification: ${badges.join(', ')}')
+      ..writeln(plate != null && plate.isNotEmpty
+          ? 'Vehicle / Plate: ${vehicle ?? 'Vehicle'} ($plate)'
+          : 'Arrival Mode: ${vehicle ?? 'Foot / Commute'}')
+      ..writeln('Destination: ${addr.singleLineSummary}')
+      ..writeln('Schedule: ${booking.formattedSchedule}');
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.badge_outlined, color: accent),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text('Verified Provider Gate Pass', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                providerName,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              if (staff?.specialty != null) ...[
+                const SizedBox(height: 2),
+                Text(staff!.specialty!, style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w600)),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: badges
+                    .map(
+                      (b) => Chip(
+                        avatar: Icon(Icons.verified_rounded, size: 14, color: NeumorphicColors.successFor(isDark)),
+                        label: Text(b, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 10),
+              if (plate != null && plate.isNotEmpty)
+                Text('Vehicle / Plate #: ${vehicle ?? ''} • $plate', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))
+              else if (vehicle != null && vehicle.isNotEmpty)
+                Text('Transport: $vehicle', style: const TextStyle(fontSize: 13)),
+              if (addr.singleLineSummary.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Address: ${addr.singleLineSummary}', style: const TextStyle(fontSize: 12.5)),
+              ],
+              if (booking.arrivalPin != null && booking.arrivalPin!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Your Doorstep Arrival PIN: ${booking.arrivalPin} (Do not include in guard pass — share only in person).',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accent),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Close'),
+          ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: const Text('Copy for Condo Guard'),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: guardText.toString()));
+              Navigator.pop(dialogCtx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('Gate Pass details copied for condo admin / guard!'),
+                  backgroundColor: accent,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSafetySosDialog(BuildContext context, Booking booking) {
+    final notesCtrl = TextEditingController();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final errColor = NeumorphicColors.errorFor(isDark);
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.emergency_share_rounded, color: errColor),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Safety SOS Alert', style: TextStyle(fontWeight: FontWeight.w800))),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Triggering Safety SOS immediately alerts ${booking.businessName ?? 'dispatch'} and logs an urgent incident for booking #${booking.formattedId}. For life-threatening emergencies in the Philippines, call 911.',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Incident / Concern Details (Optional)',
+                hintText: 'Describe what happened...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: errColor, foregroundColor: Colors.white),
+            icon: const Icon(Icons.warning_amber_rounded, size: 16),
+            label: const Text('Send SOS Alert'),
+            onPressed: () async {
+              await ref.read(bookingsProvider.notifier).triggerSafetySos(
+                    bookingId: booking.id,
+                    reporterRole: 'client',
+                    notes: notesCtrl.text.trim(),
+                  );
+              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('Safety SOS alert sent to dispatch. Call 911 if immediate police/medical help is needed.'),
+                    backgroundColor: errColor,
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showCancelDialog(BuildContext context, Booking booking) {
     final reasonController = TextEditingController();
@@ -95,11 +266,25 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
     // Gene - Nov, 05, 2026: Included checked_in and in_service statuses in active upcoming bookings
     final upcoming = bookings.where((b) => b.status == 'confirmed' || b.status == 'pending' || b.status == 'checked_in' || b.status == 'in_service').toList();
     */
+    /*
     // Gene - Nov, 7, 2026: Include arrived, in_session, and awaiting_payment statuses in active upcoming bookings
     final upcoming = bookings
         .where((b) =>
             b.status == 'confirmed' ||
             b.status == 'pending' ||
+            b.status == 'checked_in' ||
+            b.status == 'arrived' ||
+            b.status == 'in_service' ||
+            b.status == 'in_session' ||
+            b.status == 'awaiting_payment')
+        .toList();
+    */
+    // Gene - Dec, 01, 2026: Include home-service 'en_route' dispatch status in active upcoming bookings
+    final upcoming = bookings
+        .where((b) =>
+            b.status == 'confirmed' ||
+            b.status == 'pending' ||
+            b.status == 'en_route' ||
             b.status == 'checked_in' ||
             b.status == 'arrived' ||
             b.status == 'in_service' ||
@@ -377,6 +562,67 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                     ),
                                   ],
                                 ),
+                                // Gene - Dec, 01, 2026: Display Home Service address, Arrival PIN, and payment verification badge
+                                if (booking.isHomeService) ...[
+                                  if (booking.parsedServiceAddress.singleLineSummary.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        // Icon(Icons.home_pin_outlined, size: 15, color: accent),
+                                        Icon(Icons.location_on_outlined, size: 15, color: accent),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            booking.parsedServiceAddress.singleLineSummary,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? NeumorphicColors.darkTextSecondary
+                                                  : NeumorphicColors.lightTextSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  if (booking.arrivalPin != null &&
+                                      booking.arrivalPin!.isNotEmpty &&
+                                      (booking.status == 'confirmed' ||
+                                          booking.status == 'en_route' ||
+                                          booking.status == 'arrived')) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: accent.withValues(alpha: 0.35)),
+                                          ),
+                                          child: Text(
+                                            'Arrival PIN: ${booking.arrivalPin}',
+                                            style: TextStyle(
+                                              fontFamily: 'monospace',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: accent,
+                                            ),
+                                          ),
+                                        ),
+                                        if (booking.isPendingPaymentVerification)
+                                          const StatusBadge(status: 'pending_verification'),
+                                      ],
+                                    ),
+                                  ] else if (booking.isPendingPaymentVerification) ...[
+                                    const SizedBox(height: 8),
+                                    const StatusBadge(status: 'pending_verification'),
+                                  ],
+                                ],
                                 const SizedBox(height: 14),
 
                                 /*
@@ -411,6 +657,59 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                         ),
                                       ),
                                       // Gene - Nov, 05, 2026: Added digital QR boarding pass modal and pass preview button
+                                      // Gene - Dec, 01, 2026: Added Gate Pass / ID modal & Safety SOS actions for active home-service bookings
+                                      if (booking.isHomeService &&
+                                          (booking.status == 'confirmed' ||
+                                              booking.status == 'pending' ||
+                                              booking.status == 'en_route' ||
+                                              booking.status == 'arrived' ||
+                                              booking.status == 'in_service'))
+                                        Builder(
+                                          builder: (context) {
+                                            final staffList = ref
+                                                    .watch(businessStaffProvider(booking.businessId))
+                                                    .valueOrNull ??
+                                                const <BusinessStaff>[];
+                                            final matchedStaff = staffList
+                                                .where((s) => s.id == booking.staffId)
+                                                .firstOrNull;
+                                            return OutlinedButton.icon(
+                                              icon: const Icon(Icons.badge_outlined, size: 14),
+                                              label: const Text('Gate Pass / ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: accent,
+                                                side: BorderSide(color: accent, width: 1.2),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                                minimumSize: const Size(48, 48),
+                                              ),
+                                              onPressed: () => _showGatePassDialog(context, booking, matchedStaff),
+                                            );
+                                          },
+                                        ),
+                                      if (booking.isHomeService &&
+                                          (booking.status == 'en_route' ||
+                                              booking.status == 'arrived' ||
+                                              booking.status == 'in_service'))
+                                        OutlinedButton.icon(
+                                          icon: Icon(Icons.emergency_share_rounded, size: 14, color: NeumorphicColors.errorFor(isDark)),
+                                          label: Text(
+                                            booking.safetyStatus == 'sos_triggered' ? 'SOS Active' : 'Safety SOS',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: NeumorphicColors.errorFor(isDark),
+                                            ),
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: NeumorphicColors.errorFor(isDark),
+                                            side: BorderSide(color: NeumorphicColors.errorFor(isDark), width: 1.2),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                            minimumSize: const Size(48, 48),
+                                          ),
+                                          onPressed: () => _showSafetySosDialog(context, booking),
+                                        ),
                                       if (booking.status == 'confirmed' ||
                                           booking.status == 'pending' ||
                                           booking.status == 'checked_in' ||

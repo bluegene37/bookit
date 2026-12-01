@@ -579,9 +579,25 @@ class PaymentService {
     final remainingDue = double.parse(
       (totalPrice - paidAmount).clamp(0.0, double.infinity).toStringAsFixed(2),
     );
+    /*
     final paymentStatus = paidAmount <= 0
         ? 'unpaid'
         : (remainingDue == 0 ? 'paid_in_full' : 'deposit_paid');
+    */
+    // Gene - Dec, 01, 2026: Hold manual home-service transfers in 'pending_verification' until business owner verifies reference
+    final bool needsManualVerification =
+        (business?.requiresManualPaymentVerification ?? false) &&
+        paymentMethod != 'stripe_card' &&
+        paidAmount > 0;
+    final String bookingStatus = needsManualVerification ? 'pending' : 'confirmed';
+    final String paymentStatus = needsManualVerification
+        ? 'pending_verification'
+        : (paidAmount <= 0
+            ? 'unpaid'
+            : (remainingDue == 0 ? 'paid_in_full' : 'deposit_paid'));
+    final double recordedAmountPaid = needsManualVerification ? 0.0 : paidAmount;
+    final double recordedAmountDue = needsManualVerification ? totalPrice : remainingDue;
+    final String ledgerStatus = needsManualVerification ? 'pending' : 'succeeded';
 
     final effectiveRef = (referenceNumber != null && referenceNumber.trim().isNotEmpty)
         ? referenceNumber.trim()
@@ -599,8 +615,9 @@ class PaymentService {
       await _ref.read(bookingsProvider.notifier).updateBookingPayment(
         bookingId: bookingId,
         paymentStatus: paymentStatus,
-        amountPaid: paidAmount,
-        amountDue: remainingDue,
+        amountPaid: recordedAmountPaid,
+        amountDue: recordedAmountDue,
+        bookingStatus: bookingStatus,
         paymentMethod: paymentMethod,
         paymentReference: effectiveRef,
         paymentSender: senderAccount,
@@ -611,10 +628,10 @@ class PaymentService {
     if (mockBookingIdx != -1) {
       final b = SupabaseService.mockBookings[mockBookingIdx];
       SupabaseService.mockBookings[mockBookingIdx] = b.copyWith(
-        status: 'confirmed',
+        status: bookingStatus,
         paymentStatus: paymentStatus,
-        amountPaid: paidAmount,
-        amountDue: remainingDue,
+        amountPaid: recordedAmountPaid,
+        amountDue: recordedAmountDue,
         holdExpiresAt: null,
         paymentMethod: paymentMethod,
         paymentReference: effectiveRef,
@@ -642,7 +659,7 @@ class PaymentService {
           ? paidAmount
           : double.parse((paidAmount - appFee).toStringAsFixed(2)),
       currency: currencyCode.toLowerCase(),
-      paymentStatus: 'succeeded',
+      paymentStatus: ledgerStatus,
       createdAt: DateTime.now(),
       paymentMethod: paymentMethod,
       referenceNumber: effectiveRef,
@@ -657,12 +674,16 @@ class PaymentService {
 
     final methodLabel = payment.paymentMethodLabel;
     final formattedPaid = PlatformConfig.formatCurrency(paidAmount, currencyCode: currencyCode);
-    final notifTitle = paymentStatus == 'deposit_paid'
-        ? 'Deposit Payment Confirmed! 💳'
-        : 'Payment Confirmed! 💳';
-    final notifBody = effectiveRef != null
-        ? 'Your $methodLabel payment of $formattedPaid (Ref: $effectiveRef) was recorded.'
-        : 'Your payment of $formattedPaid was successfully processed.';
+    final notifTitle = needsManualVerification
+        ? 'Payment Pending Verification'
+        : (paymentStatus == 'deposit_paid'
+            ? 'Deposit Payment Confirmed! 💳'
+            : 'Payment Confirmed! 💳');
+    final notifBody = needsManualVerification
+        ? 'Your $methodLabel transfer of $formattedPaid (Ref: $effectiveRef) is pending verification by dispatch.'
+        : (effectiveRef != null
+            ? 'Your $methodLabel payment of $formattedPaid (Ref: $effectiveRef) was recorded.'
+            : 'Your payment of $formattedPaid was successfully processed.');
 
     if (clientId.isNotEmpty) {
       final notification = NotificationItem(
@@ -672,7 +693,7 @@ class PaymentService {
         bookingId: bookingId,
         title: notifTitle,
         body: notifBody,
-        type: 'payment_success',
+        type: needsManualVerification ? 'payment_pending_verification' : 'payment_success',
         isRead: false,
         createdAt: DateTime.now(),
       );
@@ -687,10 +708,10 @@ class PaymentService {
     if (SupabaseConfig.isConfigured && SupabaseService.client != null) {
       try {
         await _client.from('bookings').update({
-          'status': 'confirmed',
+          'status': bookingStatus,
           'payment_status': paymentStatus,
-          'amount_paid': paidAmount,
-          'amount_due': remainingDue,
+          'amount_paid': recordedAmountPaid,
+          'amount_due': recordedAmountDue,
           'hold_expires_at': null,
           'payment_method': paymentMethod,
           'payment_reference': ?effectiveRef,
@@ -709,7 +730,7 @@ class PaymentService {
             'stripe_fee_amount': payment.stripeFeeAmount,
             'net_amount': payment.netAmount,
             'currency': currencyCode.toLowerCase(),
-            'payment_status': 'succeeded',
+            'payment_status': ledgerStatus,
             'payment_method': paymentMethod,
             'reference_number': ?effectiveRef,
             'sender_account': ?senderAccount,
@@ -721,7 +742,7 @@ class PaymentService {
             'booking_id': bookingId,
             'title': notifTitle,
             'body': notifBody,
-            'type': 'payment_success',
+            'type': needsManualVerification ? 'payment_pending_verification' : 'payment_success',
           });
         }
       } catch (e, st) {

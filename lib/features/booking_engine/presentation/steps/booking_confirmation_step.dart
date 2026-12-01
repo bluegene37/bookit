@@ -61,6 +61,7 @@ class BookingConfirmationStep extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          /*
           Text(
             booking.status == 'confirmed'
                 ? 'Your appointment has been confirmed automatically.'
@@ -71,6 +72,77 @@ class BookingConfirmationStep extends StatelessWidget {
               color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
             ),
           ),
+          */
+          // Gene - Dec, 01, 2026: Surface home-service dispatch & pending payment verification guidance cleanly
+          Text(
+            booking.isPendingPaymentVerification
+                ? 'Your transfer reference has been submitted and is awaiting dispatch verification.'
+                : (booking.status == 'confirmed'
+                    ? (booking.isHomeService
+                        ? 'Your home-service booking is confirmed.'
+                        : 'Your appointment has been confirmed automatically.')
+                    : 'Your booking request is pending confirmation.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
+            ),
+          ),
+          if (booking.isHomeService &&
+              booking.arrivalPin != null &&
+              booking.arrivalPin!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            NeumorphicContainer(
+              borderRadius: 18.0,
+              isInset: true,
+              padding: const EdgeInsets.all(16),
+              border: Border.all(color: accent.withValues(alpha: 0.45)),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.shield_outlined, size: 18, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'DOORSTEP ARRIVAL PIN',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    booking.arrivalPin!,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 6,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Share this PIN ONLY after checking your provider\'s verified ID at your gate or door.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
 
           /*
@@ -230,9 +302,31 @@ class BookingConfirmationStep extends StatelessWidget {
                     children: [
                       Icon(Icons.person_pin, size: 16, color: accent),
                       const SizedBox(width: 6),
-                      Text(
-                        'Provider: ${booking.staffName}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                      Expanded(
+                        child: Text(
+                          'Provider: ${booking.staffName}',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Gene - Dec, 01, 2026: Display Home Service address & landmark on confirmation ticket
+                if (booking.isHomeService &&
+                    booking.parsedServiceAddress.singleLineSummary.isNotEmpty) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Icon(Icons.home_pin_outlined, size: 16, color: accent),
+                      Icon(Icons.location_on_outlined, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${booking.parsedServiceAddress.singleLineSummary}${booking.parsedServiceAddress.landmark.isNotEmpty ? ' • Landmark: ${booking.parsedServiceAddress.landmark}' : ''}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+                        ),
                       ),
                     ],
                   ),
@@ -336,7 +430,11 @@ class BookingConfirmationStep extends StatelessWidget {
                             const Icon(Icons.schedule, size: 14, color: NeumorphicColors.warning),
                             const SizedBox(width: 5),
                             Text(
+                              /*
                               'Balance Due at Venue: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
+                              */
+                              // Gene - Dec, 01, 2026: Use home-service-aware balance wording
+                              '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,

@@ -30,7 +30,11 @@ class SlotTimePickerStep extends StatefulWidget {
   final ValueChanged<TimeSlot> onSlotSelected;
   final ValueChanged<BusinessStaff?> onStaffSelected;
   final int? serviceDurationMinutes;
+  // Gene - Dec, 01, 2026: Added optional therapist/provider gender preference filter for home-service wellness
+  final String? genderFilter;
+  final ValueChanged<String?>? onGenderFilterChanged;
 
+  /*
   const SlotTimePickerStep({
     super.key,
     required this.business,
@@ -43,6 +47,24 @@ class SlotTimePickerStep extends StatefulWidget {
     required this.onSlotSelected,
     required this.onStaffSelected,
     this.serviceDurationMinutes,
+  });
+  */
+
+  // Gene - Dec, 01, 2026: Extended constructor with genderFilter and onGenderFilterChanged
+  const SlotTimePickerStep({
+    super.key,
+    required this.business,
+    required this.staffList,
+    required this.existingBookings,
+    required this.selectedDate,
+    required this.selectedSlot,
+    required this.selectedStaff,
+    required this.onDateSelected,
+    required this.onSlotSelected,
+    required this.onStaffSelected,
+    this.serviceDurationMinutes,
+    this.genderFilter,
+    this.onGenderFilterChanged,
   });
 
   @override
@@ -98,7 +120,14 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
     final business = widget.business;
-    final staffList = widget.staffList;
+    // Gene - Dec, 01, 2026: Apply optional provider gender filter when enabled on business ui_config
+    final staffList = (widget.genderFilter != null && widget.genderFilter!.isNotEmpty)
+        ? widget.staffList
+            .where((st) =>
+                (st.gender?.toLowerCase() ?? '') ==
+                widget.genderFilter!.toLowerCase())
+            .toList()
+        : widget.staffList;
     final selectedDate = widget.selectedDate;
     final selectedSlot = widget.selectedSlot;
     final selectedStaff = widget.selectedStaff;
@@ -168,7 +197,41 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
           ],
           */
           // Gene - Nov, 04, 2026: Dynamic resource selector driven by business template ui_config
-          if (business.showStaffSelection && staffList.isNotEmpty) ...[
+          // Gene - Dec, 01, 2026: Added therapist gender filter chips and verified badge/condo-safe staff subtitles
+          if (business.showGenderFilter && widget.onGenderFilterChanged != null) ...[
+            Text(
+              'Therapist Gender Preference',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                NeumorphicChip(
+                  label: 'All Verified',
+                  isSelected: widget.genderFilter == null,
+                  onTap: () => widget.onGenderFilterChanged!(null),
+                ),
+                NeumorphicChip(
+                  label: 'Female',
+                  isSelected: widget.genderFilter == 'female',
+                  onTap: () => widget.onGenderFilterChanged!('female'),
+                ),
+                NeumorphicChip(
+                  label: 'Male',
+                  isSelected: widget.genderFilter == 'male',
+                  onTap: () => widget.onGenderFilterChanged!('male'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
+          if (business.showStaffSelection && widget.staffList.isNotEmpty) ...[
             Text(
               'Select ${business.resourceLabel}',
               style: TextStyle(
@@ -178,32 +241,57 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  NeumorphicChip(
-                    label: 'Any ${business.resourceLabel}',
-                    isSelected: selectedStaff == null,
-                    onTap: () => widget.onStaffSelected(null),
+            if (staffList.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'No ${business.resourceLabel.toLowerCase()} matches this gender filter. Select "All Verified" to view all.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
                   ),
-                  const SizedBox(width: 10),
-                  ...staffList.map((st) {
-                    final isSelected = selectedStaff?.id == st.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: NeumorphicChip(
-                        label: st.name,
-                        subtitle: st.specialty,
-                        isSelected: isSelected,
-                        onTap: () => widget.onStaffSelected(st),
-                      ),
-                    );
-                  }),
-                ],
+                ),
+              )
+            else
+              SizedBox(
+                height: 70,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    NeumorphicChip(
+                      label: 'Any ${business.resourceLabel}',
+                      isSelected: selectedStaff == null,
+                      onTap: () => widget.onStaffSelected(null),
+                    ),
+                    const SizedBox(width: 10),
+                    ...staffList.map((st) {
+                      final isSelected = selectedStaff?.id == st.id;
+                      final badgeNote = st.isVerified
+                          ? (st.isCondoSafe
+                              ? 'Verified • Condo-Safe'
+                              : (st.verifiedBadges.isNotEmpty
+                                  ? 'Verified • ${st.verifiedBadges.first}'
+                                  : 'Verified'))
+                          : st.specialty;
+                      final subtitle = (badgeNote != null &&
+                              st.specialty != null &&
+                              st.isVerified &&
+                              !badgeNote.contains(st.specialty!))
+                          ? '$badgeNote • ${st.specialty}'
+                          : (badgeNote ?? st.specialty);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: NeumorphicChip(
+                          label: st.name,
+                          subtitle: subtitle,
+                          isSelected: isSelected,
+                          onTap: () => widget.onStaffSelected(st),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 24),
           ],
 
@@ -269,6 +357,7 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
           const SizedBox(height: 24),
 
           // 3. Time Slots Grid
+          /*
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -285,6 +374,31 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                 style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w600),
               ),
             ],
+          ),
+          */
+          // Gene - Dec, 01, 2026: Use full-width Wrap for slot header so narrow mobile & 1.5x text scale never overflow
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Available Time Slots',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
+                  ),
+                ),
+                Text(
+                  '${availableSlots.where((s) => s.isAvailable).length} slots open',
+                  style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
 
