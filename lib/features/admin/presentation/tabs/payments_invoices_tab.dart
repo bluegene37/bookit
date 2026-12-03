@@ -2,6 +2,8 @@
 // Gene - Nov, 08, 2026: Imported foundation.dart for kIsWeb origin-aware Stripe Connect return URLs
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+// Gene - Dec, 3, 2026: add services import for CSV ledger export
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,6 +14,8 @@ import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/utils/app_error_formatter.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
+import '../../../../core/widgets/neumorphic_chip.dart';
+import '../../../../core/widgets/neumorphic_text_field.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../models/business.dart';
 // Gene - Nov, 22, 2026: Added Booking, PlatformConfig, and BookingService imports for real balance-due sums & dynamic currency formatting
@@ -97,6 +101,106 @@ class PaymentsInvoicesView extends StatefulWidget {
 }
 
 class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
+  // Gene - Dec, 3, 2026: add search query, status filter, and CSV export helper for ledger auditing
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _statusFilter = 'all';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Payment> get _filteredPayments {
+    final q = _searchQuery.trim().toLowerCase();
+    return widget.payments.where((p) {
+      if (_statusFilter != 'all') {
+        if (_statusFilter == 'refunded') {
+          if (p.paymentStatus != 'refunded' &&
+              p.paymentStatus != 'partially_refunded') {
+            return false;
+          }
+        } else if (p.paymentStatus != _statusFilter) {
+          return false;
+        }
+      }
+      if (q.isEmpty) return true;
+      final linkedBooking = widget.bookings
+          ?.where((b) => b.id == p.bookingId)
+          .firstOrNull;
+      final clientName = (linkedBooking?.clientName ?? '').toLowerCase();
+      final serviceName = (linkedBooking?.serviceName ?? '').toLowerCase();
+      final refNum = (p.referenceNumber ?? '').toLowerCase();
+      final method = p.paymentMethodLabel.toLowerCase();
+      return clientName.contains(q) ||
+          serviceName.contains(q) ||
+          refNum.contains(q) ||
+          method.contains(q) ||
+          p.bookingId.toLowerCase().contains(q) ||
+          p.id.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  String _escapeCsv(String value) {
+    final sanitized = value.replaceAll('"', '""');
+    // Prefix spreadsheet formula triggers to avoid CSV injection in Excel/Sheets
+    final safe = RegExp(r'^[=+\-@]').hasMatch(sanitized)
+        ? "'$sanitized"
+        : sanitized;
+    return '"$safe"';
+  }
+
+  Future<void> _exportCsv() async {
+    final rows = _filteredPayments;
+    final buffer = StringBuffer();
+    buffer.writeln(
+      'Date,Booking ID,Client,Service,Method,Reference,Gross,Net,Currency,Status',
+    );
+    final fmt = DateFormat('yyyy-MM-dd HH:mm');
+    for (final p in rows) {
+      final linked = widget.bookings
+          ?.where((b) => b.id == p.bookingId)
+          .firstOrNull;
+      final client = linked?.clientName ?? p.clientId;
+      final service = linked?.serviceName ?? p.bookingId;
+      buffer.writeln(
+        [
+          _escapeCsv(fmt.format(p.createdAt)),
+          _escapeCsv(p.bookingId),
+          _escapeCsv(client),
+          _escapeCsv(service),
+          _escapeCsv(p.paymentMethodLabel),
+          _escapeCsv(p.referenceNumber ?? ''),
+          p.grossAmount.toStringAsFixed(2),
+          p.netAmount.toStringAsFixed(2),
+          _escapeCsv(p.currency.toUpperCase()),
+          _escapeCsv(p.paymentStatus),
+        ].join(','),
+      );
+    }
+    final csvText = buffer.toString();
+    await Clipboard.setData(ClipboardData(text: csvText));
+    if (kIsWeb) {
+      final dataUri = Uri.parse(
+        'data:text/csv;charset=utf-8,${Uri.encodeComponent(csvText)}',
+      );
+      try {
+        await launchUrl(dataUri, mode: LaunchMode.platformDefault);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Exported ${rows.length} ledger row${rows.length == 1 ? '' : 's'} (CSV copied to clipboard).',
+        ),
+        backgroundColor: NeumorphicColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   // Financial calculation helpers
   double get _grossVolume {
     return widget.payments
@@ -283,9 +387,12 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                     const SizedBox(height: 4),
                     Text(
                       'Track deposits, client card transactions, and automated clinic payouts',
+                      // Gene - Dec, 3, 2026: use WCAG AA secondary text color instead of low-contrast black54 on #E6ECF5 canvas
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? Colors.white60 : Colors.black54,
+                        color: isDark
+                            ? NeumorphicColors.darkTextSecondary
+                            : NeumorphicColors.lightTextSecondary,
                       ),
                     ),
                   ],
@@ -410,28 +517,107 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
           const SizedBox(height: 32),
 
           // 3. Neumorphic DataTable Transaction Ledger
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
             children: [
-              Text(
-                'Transaction Ledger',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: isDark
-                      ? NeumorphicColors.darkTextPrimary
-                      : NeumorphicColors.lightTextPrimary,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Transaction Ledger',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: isDark
+                          ? NeumorphicColors.darkTextPrimary
+                          : NeumorphicColors.lightTextPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    // 'Showing ${widget.payments.length} records',
+                    'Showing ${_filteredPayments.length} of ${widget.payments.length}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                'Showing ${widget.payments.length} records',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.white54 : Colors.black54,
+              if (widget.payments.isNotEmpty)
+                NeumorphicButton(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  onPressed: _exportCsv,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.download_rounded, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Export CSV',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
+          if (widget.payments.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            NeumorphicTextField(
+              controller: _searchController,
+              hintText: 'Search client, service, reference #, or method...',
+              prefixIcon: Icon(Icons.search_rounded, size: 18, color: accent),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.clear_rounded, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              onChanged: (val) => setState(() => _searchQuery = val),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                NeumorphicChip(
+                  label: 'All',
+                  isSelected: _statusFilter == 'all',
+                  onTap: () => setState(() => _statusFilter = 'all'),
+                ),
+                NeumorphicChip(
+                  label: 'Succeeded',
+                  isSelected: _statusFilter == 'succeeded',
+                  onTap: () => setState(() => _statusFilter = 'succeeded'),
+                ),
+                NeumorphicChip(
+                  label: 'Pending',
+                  isSelected: _statusFilter == 'pending',
+                  onTap: () => setState(() => _statusFilter = 'pending'),
+                ),
+                NeumorphicChip(
+                  label: 'Refunded',
+                  isSelected: _statusFilter == 'refunded',
+                  onTap: () => setState(() => _statusFilter = 'refunded'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
 
           _buildLedgerTable(isDark, accent),
@@ -485,7 +671,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         'Your business is authorized to collect card charges and deposits directly to your bank account.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.white60 : Colors.black54,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -542,7 +730,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               'Your business is authorized to collect card charges and deposits directly to your bank account.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? Colors.white60 : Colors.black54,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextSecondary
+                                    : NeumorphicColors.lightTextSecondary,
                               ),
                             ),
                           ],
@@ -611,7 +801,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         'Set up your Stripe Connect account to enable credit card deposits and automatic client invoicing.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.white60 : Colors.black54,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -668,7 +860,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                               'Set up your Stripe Connect account to enable credit card deposits and automatic client invoicing.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? Colors.white60 : Colors.black54,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextSecondary
+                                    : NeumorphicColors.lightTextSecondary,
                               ),
                             ),
                           ],
@@ -732,7 +926,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                 'Client payments and booking deposits will appear here in real-time.',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? Colors.white54 : Colors.black54,
+                  color: isDark
+                      ? NeumorphicColors.darkTextSecondary
+                      : NeumorphicColors.lightTextSecondary,
                 ),
               ),
             ],
@@ -827,7 +1023,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                     ),
                   ),
                 ],
-                rows: widget.payments.map((p) {
+                // rows: widget.payments.map((p) {
+                rows: _filteredPayments.map((p) {
                   final linkedBooking = widget.bookings
                       ?.where((b) => b.id == p.bookingId)
                       .firstOrNull;
@@ -885,10 +1082,20 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
+                            // color: p.paymentMethod == 'gcash'
+                            //     ? const Color(0xFF007DFE)
+                            //     : (p.paymentMethod == 'maya'
+                            //           ? const Color(0xFF00B14F)
+                            //           : accent),
+                            // Gene - Dec, 3, 2026: use WCAG AA accessible GCash/Maya brand shades across light and dark modes
                             color: p.paymentMethod == 'gcash'
-                                ? const Color(0xFF007DFE)
+                                ? (isDark
+                                      ? const Color(0xFF60A5FA)
+                                      : const Color(0xFF0052CC))
                                 : (p.paymentMethod == 'maya'
-                                      ? const Color(0xFF00B14F)
+                                      ? (isDark
+                                            ? const Color(0xFF34D399)
+                                            : const Color(0xFF066A34))
                                       : accent),
                           ),
                         ),
@@ -937,7 +1144,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                                 : FontWeight.normal,
                             color: dueForRow > 0
                                 ? NeumorphicColors.warningFor(isDark)
-                                : (isDark ? Colors.white60 : Colors.black54),
+                                : (isDark
+                                      ? NeumorphicColors.darkTextSecondary
+                                      : NeumorphicColors.lightTextSecondary),
                           ),
                         ),
                       ),
@@ -946,7 +1155,10 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!isRefunded)
+                            // if (!isRefunded)
+                            // Gene - Dec, 3, 2026: only offer refunds on settled or partially refunded payments
+                            if (p.paymentStatus == 'succeeded' ||
+                                p.paymentStatus == 'partially_refunded')
                               IconButton(
                                 icon: const Icon(
                                   Icons.replay_rounded,

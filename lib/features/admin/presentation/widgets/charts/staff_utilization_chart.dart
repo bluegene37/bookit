@@ -25,11 +25,14 @@ class StaffUtilizationData {
 class StaffUtilizationChart extends StatelessWidget {
   final List<StaffUtilizationData> staffList;
   final String title;
+  // Gene - Dec, 3, 2026: support dynamic currency symbol on specialist revenue metrics
+  final String currencySymbol;
 
   const StaffUtilizationChart({
     super.key,
     required this.staffList,
     this.title = 'Specialist & Resource Utilization',
+    this.currencySymbol = '\$',
   });
 
   @override
@@ -222,7 +225,8 @@ class StaffUtilizationChart extends StatelessWidget {
                           ],
                         );
                         final revenueText = Text(
-                          '\$${NumberFormat('#,##0').format(staff.revenueGenerated)}',
+                          // '\$${NumberFormat('#,##0').format(staff.revenueGenerated)}',
+                          '$currencySymbol${NumberFormat('#,##0').format(staff.revenueGenerated)}',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

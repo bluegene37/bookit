@@ -1014,6 +1014,8 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
         ),
       );
       if (proceed != true) return;
+      // Gene - Dec, 3, 2026: check context.mounted after dialog await before reading ScaffoldMessenger
+      if (!context.mounted) return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
@@ -1483,7 +1485,11 @@ class _VerifyPinAndStartDialogState
                       });
                       return;
                     }
-                    Navigator.pop(context);
+                    // Navigator.pop(context);
+                    // Gene - Dec, 3, 2026: check context.mounted before popping dialog context
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
                   } catch (e) {
                     if (mounted) {
                       setState(() {

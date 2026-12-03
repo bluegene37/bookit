@@ -959,12 +959,22 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       }
 
       final webOrigin = kIsWeb ? Uri.base.origin : '';
+      /*
       final effectiveReturnUrl = kIsWeb && webOrigin.startsWith('http')
           ? '$webOrigin/my-bookings?booking_id=$bookingId&status=success'
           : 'bookit://booking-success?id=$bookingId';
       final effectiveCancelUrl = kIsWeb && webOrigin.startsWith('http')
           ? '$webOrigin/book/${business.id}?cancelled=true'
           : 'bookit://booking-cancel?id=$bookingId';
+      */
+      // Gene - Dec, 3, 2026: use HTTPS app base URL on iOS/Android so Stripe Checkout and Edge redirect validation accept mobile checkouts
+      final baseOrigin = (kIsWeb && webOrigin.startsWith('http'))
+          ? webOrigin
+          : SupabaseConfig.normalizedAppBaseUrl;
+      final effectiveReturnUrl =
+          '$baseOrigin/my-bookings?booking_id=$bookingId&status=success';
+      final effectiveCancelUrl =
+          '$baseOrigin/book/${business.id}?cancelled=true';
 
       bool completedInline = false;
       await paymentService.initiateCheckout(

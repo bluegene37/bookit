@@ -2,7 +2,9 @@
 // Gene - December, 2, 2026: Fixed cross-tenant IDOR (verify payment.booking_id === booking_id), unconditional JWT auth, idempotency key, remaining refundable balance check, and server-derived created_by
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
-import { getCorsHeaders, getStripeClient } from '../_shared/stripe.ts';
+// import { getCorsHeaders, getStripeClient } from '../_shared/stripe.ts';
+// Gene - Dec, 3, 2026: import toStripeMinorUnits for zero-decimal currency refunds
+import { getCorsHeaders, getStripeClient, toStripeMinorUnits } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
@@ -45,7 +47,9 @@ serve(async (req: Request) => {
     // Fetch booking + business + payment and verify strict cross-tenant ownership
     const { data: booking, error: bkErr } = await supabaseAdmin
       .from('bookings')
-      .select('id, business_id, client_id, total_price, amount_paid, businesses (owner_id, name)')
+      // .select('id, business_id, client_id, total_price, amount_paid, businesses (owner_id, name)')
+      // Gene - Dec, 3, 2026: include booking status so amount_due stays reconciled after refunds
+      .select('id, business_id, client_id, status, total_price, amount_paid, businesses (owner_id, name)')
       .eq('id', booking_id)
       .single();
 
@@ -93,7 +97,16 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     if (payment.payment_status === 'refunded' || payment.payment_status === 'failed') {
+      return new Response(
+        JSON.stringify({ error: `Cannot refund a payment with status ${payment.payment_status}.` }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
+    */
+    // Gene - Dec, 3, 2026: only allow refunding settled or partially refunded payments, blocking unverified pending transfers
+    if (!['succeeded', 'partially_refunded'].includes(payment.payment_status)) {
       return new Response(
         JSON.stringify({ error: `Cannot refund a payment with status ${payment.payment_status}.` }),
         { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
@@ -148,8 +161,14 @@ serve(async (req: Request) => {
       }
 
       const stripe = getStripeClient();
+      /*
       const refundAmountCents = Math.round(refundAmount * 100);
       const idempotencyKey = `refund_${payment.id}_${Math.round(alreadyRefunded * 100)}_${refundAmountCents}`;
+      */
+      // Gene - Dec, 3, 2026: convert refund amount with zero-decimal currency check
+      const payCurrency = (payment.currency || 'USD').toString().toUpperCase();
+      const refundAmountCents = toStripeMinorUnits(refundAmount, payCurrency);
+      const idempotencyKey = `refund_${payment.id}_${toStripeMinorUnits(alreadyRefunded, payCurrency)}_${refundAmountCents}`;
 
       const stripeRefund = await stripe.refunds.create(
         {
@@ -199,11 +218,17 @@ serve(async (req: Request) => {
     }
 
     const updatedPaid = Number(Math.max(0, Number(booking.amount_paid ?? 0) - refundAmount).toFixed(2));
+    // Gene - Dec, 3, 2026: update amount_due alongside amount_paid so booking balance stays accurate
+    const isCancelledOrRejected = booking.status === 'cancelled' || booking.status === 'rejected';
+    const updatedDue = isCancelledOrRejected
+      ? 0
+      : Number(Math.max(0, Number(booking.total_price ?? 0) - updatedPaid).toFixed(2));
     const { error: updBkErr } = await supabaseAdmin
       .from('bookings')
       .update({
         payment_status: newPaymentStatus,
         amount_paid: updatedPaid,
+        amount_due: updatedDue,
         updated_at: new Date().toISOString(),
       })
       .eq('id', booking.id);

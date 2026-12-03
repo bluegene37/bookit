@@ -1246,7 +1246,11 @@ class _SafetySosDialogState extends ConsumerState<_SafetySosDialog> {
                           reporterRole: 'client',
                           notes: _notesCtrl.text.trim(),
                         );
-                    if (mounted) Navigator.pop(context);
+                    // if (mounted) Navigator.pop(context);
+                    // Gene - Dec, 3, 2026: guard dialog context with context.mounted after async SOS call
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
                     messenger?.showSnackBar(
                       SnackBar(
                         content: const Text(
@@ -1343,7 +1347,11 @@ class _CancelBookingDialogState extends ConsumerState<_CancelBookingDialog> {
                               ? _reasonCtrl.text.trim()
                               : 'Client requested cancellation',
                         );
-                    if (mounted) Navigator.pop(context);
+                    // if (mounted) Navigator.pop(context);
+                    // Gene - Dec, 3, 2026: guard dialog context with context.mounted after async SOS call
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
                   } catch (e) {
                     if (mounted) setState(() => _isSubmitting = false);
                     messenger?.showSnackBar(

@@ -252,6 +252,7 @@ class PaymentService {
 
     if (paymentMethod != 'stripe_card') {
       try {
+        /*
         await liveClient.rpc(
           'submit_manual_payment',
           params: {
@@ -259,6 +260,17 @@ class PaymentService {
             'p_payment_method': paymentMethod,
             'p_reference_number': referenceNumber?.trim() ?? '',
             'p_sender_account': senderAccount?.trim(),
+          },
+        );
+        */
+        // Gene - Dec, 3, 2026: match v2 submit_manual_payment RPC parameter names
+        await liveClient.rpc(
+          'submit_manual_payment',
+          params: {
+            'p_booking_id': bookingId,
+            'p_payment_method': paymentMethod,
+            'p_payment_reference': referenceNumber?.trim() ?? '',
+            'p_payment_sender': senderAccount?.trim(),
           },
         );
         if (_ref != null) {
@@ -279,6 +291,7 @@ class PaymentService {
 
     try {
       // Gene - December, 2, 2026: Align Edge Function payload keys (success_url, payment_reference, payment_sender) and handle checkout_url + direct_transfer responses cleanly
+      // Gene - Dec, 3, 2026: use null-aware map entries to satisfy Dart 3.14 analyzer
       final res = await _client.functions.invoke(
         'create-checkout-session',
         body: {
@@ -287,10 +300,10 @@ class PaymentService {
           'return_url': returnUrl,
           'cancel_url': cancelUrl,
           'payment_method': paymentMethod,
-          if (referenceNumber != null) 'payment_reference': referenceNumber,
-          if (referenceNumber != null) 'reference_number': referenceNumber,
-          if (senderAccount != null) 'payment_sender': senderAccount,
-          if (senderAccount != null) 'sender_account': senderAccount,
+          'payment_reference': ?referenceNumber,
+          'reference_number': ?referenceNumber,
+          'payment_sender': ?senderAccount,
+          'sender_account': ?senderAccount,
         },
       );
 

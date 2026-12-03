@@ -276,52 +276,61 @@ class BusinessService {
         (t) => t.id == b.templateId,
         orElse: () => SupabaseService.mockTemplates.first,
       );
+      // Gene - Dec, 3, 2026: add braces around multi-line category filter conditions
       if (tpl.slug.contains(catLower) ||
-          tpl.name.toLowerCase().contains(catLower))
+          tpl.name.toLowerCase().contains(catLower)) {
         return true;
+      }
       final parentCat = SupabaseService.mockCategories.firstWhere(
         (c) => c.id == tpl.categoryId,
         orElse: () => SupabaseService.mockCategories.first,
       );
       if (parentCat.name.toLowerCase() == catLower ||
-          parentCat.slug.contains(catLower))
+          parentCat.slug.contains(catLower)) {
         return true;
+      }
     }
 
     // Semantic sweet spot aliases
     if (catLower.contains('health') &&
         (bCat.contains('dental') ||
             bCat.contains('medical') ||
-            bCat.contains('clinic')))
+            bCat.contains('clinic'))) {
       return true;
+    }
     if (catLower.contains('wellness') &&
         (bCat.contains('recovery') ||
             bCat.contains('stay') ||
             bCat.contains('therapy') ||
-            bCat.contains('wellness')))
+            bCat.contains('wellness'))) {
       return true;
+    }
     if (catLower.contains('beauty') &&
         (bCat.contains('salon') ||
             bCat.contains('barber') ||
             bCat.contains('spa') ||
-            bCat.contains('esthetics')))
+            bCat.contains('esthetics'))) {
       return true;
+    }
     if (catLower.contains('fitness') &&
         (bCat.contains('train') ||
             bCat.contains('gym') ||
-            bCat.contains('fitness')))
+            bCat.contains('fitness'))) {
       return true;
+    }
     if (catLower.contains('consult') &&
         (bCat.contains('legal') ||
             bCat.contains('tax') ||
-            bCat.contains('advis')))
+            bCat.contains('advis'))) {
       return true;
+    }
     if (catLower.contains('studio') &&
         (bCat.contains('photo') ||
             bCat.contains('podcast') ||
             bCat.contains('space') ||
-            bCat.contains('rent')))
+            bCat.contains('rent'))) {
       return true;
+    }
     // Gene - Nov, 15, 2026: Added semantic category matching for Automotive, Car Wash, and Detailing businesses
     if ((catLower.contains('auto') ||
             catLower.contains('car') ||

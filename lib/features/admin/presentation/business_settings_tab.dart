@@ -602,8 +602,10 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                               )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null)
+                            // Gene - Dec, 3, 2026: wrap single-statement ifs in braces
+                            if (val != null) {
                               setState(() => _slotInterval = val);
+                            }
                           },
                         ),
                       ],
@@ -641,8 +643,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                               )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null)
+                            if (val != null) {
                               setState(() => _bufferMinutes = val);
+                            }
                           },
                         ),
                       ],
@@ -701,8 +704,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                             )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null)
+                          if (val != null) {
                             setState(() => _selectedCurrency = val);
+                          }
                         },
                       ),
                     ],
@@ -744,8 +748,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                             )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null)
+                          if (val != null) {
                             setState(() => _advanceBookingDays = val);
+                          }
                         },
                       ),
                     ],
@@ -791,8 +796,9 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                             )
                             .toList(),
                         onChanged: (val) {
-                          if (val != null)
+                          if (val != null) {
                             setState(() => _minNoticeHours = val);
+                          }
                         },
                       ),
                     ],

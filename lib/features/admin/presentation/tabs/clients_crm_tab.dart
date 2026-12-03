@@ -428,7 +428,12 @@ class ClientsCrmTab extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      client.formattedSpend,
+                                      // client.formattedSpend,
+                                      // Gene - Dec, 3, 2026: format client LTV using active business currency
+                                      PlatformConfig.formatCurrency(
+                                        client.totalSpend,
+                                        currencyCode: currencyCode,
+                                      ),
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w800,

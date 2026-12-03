@@ -496,6 +496,10 @@ END $$;
 -- =====================================================================
 -- 7. TIMEZONE-SAFE & CAPACITY-AWARE AVAILABILITY RPCs (#16)
 -- =====================================================================
+-- Gene - Dec, 3, 2026: drop prior get_busy_slots_for_date return signature and 4-arg get_available_slots overload before replacing them
+DROP FUNCTION IF EXISTS public.get_busy_slots_for_date(UUID, DATE, UUID);
+DROP FUNCTION IF EXISTS public.get_available_slots(UUID, DATE, INT, UUID);
+
 CREATE OR REPLACE FUNCTION public.get_busy_slots_for_date(
     p_business_id UUID,
     p_date DATE,
@@ -697,6 +701,17 @@ GRANT EXECUTE ON FUNCTION public.get_available_slots(UUID, DATE, UUID, INT, TEXT
 -- =====================================================================
 -- 8. HARDENED PAYMENT, RESCHEDULE, SOS, POS & ATOMIC BUSINESS RPCs (#24, #25, #29, #33)
 -- =====================================================================
+-- Gene - Dec, 3, 2026: align payments schema columns for manual/POS RPCs and drop 4-arg submit_manual_payment overload
+ALTER TABLE public.payments ALTER COLUMN client_id DROP NOT NULL;
+ALTER TABLE public.payments
+    ADD COLUMN IF NOT EXISTS stripe_checkout_session_id TEXT,
+    ADD COLUMN IF NOT EXISTS platform_fee NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    ADD COLUMN IF NOT EXISTS payment_type TEXT NOT NULL DEFAULT 'full',
+    ADD COLUMN IF NOT EXISTS payment_reference TEXT,
+    ADD COLUMN IF NOT EXISTS payment_sender TEXT;
+
+DROP FUNCTION IF EXISTS public.submit_manual_payment(UUID, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.submit_manual_payment(
     p_booking_id UUID,
     p_payment_method TEXT,

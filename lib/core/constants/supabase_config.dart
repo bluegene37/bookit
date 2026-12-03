@@ -34,8 +34,13 @@ class SupabaseConfig {
 
   // Gene - Nov, 22, 2026: Centralized runtime demo/release guard shared across models, services, and UI
   static bool debugSimulateReleaseMode = false;
+  /*
   static bool get isDemoModeEnabled =>
       !kReleaseMode && !debugSimulateReleaseMode;
+  */
+  // Gene - Dec, 3, 2026: keep production release builds locked down while allowing explicit FORCE_MOCK_MODE sandbox builds to use demo personas
+  static bool get isDemoModeEnabled =>
+      !debugSimulateReleaseMode && (forceMockMode || !kReleaseMode);
 
   // Gene - Nov, 22, 2026: Canonical public app URL and Supabase Auth callback redirect URLs
   static const String appBaseUrl = String.fromEnvironment(

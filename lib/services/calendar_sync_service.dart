@@ -40,6 +40,24 @@ class CalendarSyncService {
         .replaceAll('\r', '');
   }
 
+  // Gene - Dec, 3, 2026: resolve client home-service address first, then business address without printing ', null'
+  static String _resolveBookingLocation(Booking booking, Business? business) {
+    if (booking.isHomeService) {
+      final homeSummary = booking.parsedServiceAddress.singleLineSummary;
+      if (homeSummary.isNotEmpty) {
+        return homeSummary;
+      }
+    }
+    if (business?.address != null && business!.address!.trim().isNotEmpty) {
+      final cityPart =
+          (business.city != null && business.city!.trim().isNotEmpty)
+          ? ', ${business.city!.trim()}'
+          : '';
+      return '${business.address!.trim()}$cityPart';
+    }
+    return 'Confirmed Location';
+  }
+
   /// Generates a standard RFC 5545 iCalendar (.ics) string with alarm reminders
   static String generateIcsContent({
     required Booking booking,
@@ -57,10 +75,15 @@ class CalendarSyncService {
     final staffName = _sanitizeIcsText(
       staff?.name ?? booking.staffName ?? 'Specialist',
     );
+    /*
     final address = _sanitizeIcsText(
       business?.address != null
           ? '${business!.address}${business.city != null && business.city!.isNotEmpty ? ', ${business.city}' : ''}'
           : 'Confirmed Location',
+    );
+    */
+    final address = _sanitizeIcsText(
+      _resolveBookingLocation(booking, business),
     );
     final baseUrl = (publicBaseUrl != null && publicBaseUrl.trim().isNotEmpty)
         ? publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')
@@ -96,9 +119,17 @@ class CalendarSyncService {
               : 'DTEND:$nowUtc');
 
     final safeNotes = _sanitizeIcsText(booking.clientNotes ?? 'None');
+    // Gene - Dec, 3, 2026: include doorstep Arrival PIN in ICS notes for home-service bookings
+    final pinLine =
+        (booking.isHomeService &&
+            booking.arrivalPin != null &&
+            booking.arrivalPin!.isNotEmpty)
+        ? 'Arrival PIN: ${_sanitizeIcsText(booking.arrivalPin!)}\\n'
+        : '';
     final description =
         'Reservation with $staffName at $businessName.\\n'
         'Booking Ref: #${booking.formattedId}\\n'
+        '$pinLine'
         'Client Notes: $safeNotes\\n'
         '1-Tap Reschedule: $baseUrl/my-bookings?reschedule=${booking.id}';
 
@@ -138,9 +169,12 @@ class CalendarSyncService {
         business?.name ?? booking.businessName ?? 'Clinic / Practice';
     final serviceName = service?.name ?? booking.serviceName ?? 'Appointment';
     final staffName = staff?.name ?? booking.staffName ?? 'Specialist';
+    /*
     final address = business?.address != null
         ? '${business!.address}, ${business.city}'
         : 'Confirmed Practice Address';
+    */
+    final address = _resolveBookingLocation(booking, business);
 
     final isSlotBased =
         (booking.isSlotBased || booking.bookingModel == 'slot_based') &&
@@ -153,9 +187,16 @@ class CalendarSyncService {
               ? '${formatDateCompact(booking.dateFrom!)}/${formatDateCompact(booking.dateTo!)}'
               : '${formatIsoUtcCompact(DateTime.now())}/${formatIsoUtcCompact(DateTime.now().add(const Duration(hours: 1)))}');
 
+    final pinDetail =
+        (booking.isHomeService &&
+            booking.arrivalPin != null &&
+            booking.arrivalPin!.isNotEmpty)
+        ? 'Arrival PIN: ${booking.arrivalPin}\n'
+        : '';
     final details =
         'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
+        '$pinDetail'
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('calendar.google.com', '/calendar/render', {
@@ -178,9 +219,12 @@ class CalendarSyncService {
         business?.name ?? booking.businessName ?? 'Clinic / Practice';
     final serviceName = service?.name ?? booking.serviceName ?? 'Appointment';
     final staffName = staff?.name ?? booking.staffName ?? 'Specialist';
+    /*
     final address = business?.address != null
         ? '${business!.address}, ${business.city}'
         : 'Confirmed Practice Address';
+    */
+    final address = _resolveBookingLocation(booking, business);
 
     final startIso = (booking.startTime ?? booking.dateFrom ?? DateTime.now())
         .toIso8601String();
@@ -190,9 +234,16 @@ class CalendarSyncService {
                 DateTime.now().add(const Duration(hours: 1)))
             .toIso8601String();
 
+    final pinDetail =
+        (booking.isHomeService &&
+            booking.arrivalPin != null &&
+            booking.arrivalPin!.isNotEmpty)
+        ? 'Arrival PIN: ${booking.arrivalPin}\n'
+        : '';
     final body =
         'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
+        '$pinDetail'
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('outlook.live.com', '/calendar/0/deeplink/compose', {

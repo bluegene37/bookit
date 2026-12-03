@@ -1052,8 +1052,10 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                 channelMeta?.referenceHint ??
                 'Enter transaction reference number',
             onChanged: (val) {
-              if (_validationError != null)
+              // Gene - Dec, 3, 2026: wrap single-statement if in braces
+              if (_validationError != null) {
                 setState(() => _validationError = null);
+              }
               widget.onReferenceNumberChanged?.call(val);
             },
           ),

@@ -2,7 +2,9 @@
 // Gene - December, 2, 2026: Fixed Deno WebCrypto constructEventAsync, added session idempotency, DB error checks, real receipt_url, and requires_approval handling
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
-import { getStripeClient } from '../_shared/stripe.ts';
+// import { getStripeClient } from '../_shared/stripe.ts';
+// Gene - Dec, 3, 2026: import fromStripeMinorUnits for zero-decimal currency webhooks
+import { getStripeClient, fromStripeMinorUnits } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const signature = req.headers.get('stripe-signature');
@@ -78,7 +80,12 @@ serve(async (req: Request) => {
           break;
         }
 
+        /*
         const grossAmount = Number(((session.amount_total ?? 0) / 100).toFixed(2));
+        */
+        // Gene - Dec, 3, 2026: convert Stripe minor units using session currency so JPY/KRW aren't divided by 100
+        const currencyCode = (session.currency || booking.currency || 'usd').toUpperCase();
+        const grossAmount = fromStripeMinorUnits(session.amount_total ?? 0, currencyCode);
         const feePercent = Number(booking.businesses?.platform_fee_percent ?? 2.5);
         const feeFixed = Number(booking.businesses?.platform_fee_fixed ?? 0.3);
         const platformFee = Number(((grossAmount * (feePercent / 100)) + feeFixed).toFixed(2));
@@ -90,7 +97,7 @@ serve(async (req: Request) => {
         const newPaymentStatus = newAmountDue <= 0.009 ? 'paid_in_full' : 'deposit_paid';
         const requiresApproval = Boolean(booking.businesses?.settings?.requires_approval);
         const nextStatus = requiresApproval ? 'pending' : 'confirmed';
-        const currencyCode = (session.currency || booking.currency || 'usd').toUpperCase();
+        // const currencyCode = (session.currency || booking.currency || 'usd').toUpperCase();
 
         // Fetch real receipt_url from Stripe PaymentIntent latest_charge when available
         let receiptUrl: string | null = null;

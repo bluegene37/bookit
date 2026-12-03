@@ -89,3 +89,23 @@ export function calculatePlatformFee(grossAmountCents: number, feePercent = 2.5,
   const percentFee = Math.round(grossAmountCents * (feePercent / 100));
   return percentFee + feeFixedCents;
 }
+
+// Gene - Dec, 3, 2026: handle zero-decimal currencies like JPY and KRW without multiplying by 100
+const ZERO_DECIMAL_CURRENCIES = new Set([
+  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+  'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+]);
+
+export function isZeroDecimalCurrency(currency: string): boolean {
+  return ZERO_DECIMAL_CURRENCIES.has((currency || 'USD').trim().toUpperCase());
+}
+
+export function toStripeMinorUnits(amount: number, currency: string): number {
+  return isZeroDecimalCurrency(currency) ? Math.round(amount) : Math.round(amount * 100);
+}
+
+export function fromStripeMinorUnits(minorAmount: number, currency: string): number {
+  return isZeroDecimalCurrency(currency)
+    ? Math.round(minorAmount)
+    : Number((minorAmount / 100).toFixed(2));
+}

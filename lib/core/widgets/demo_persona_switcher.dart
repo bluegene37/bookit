@@ -137,7 +137,9 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // Gene - Dec, 3, 2026: add accessibility tooltip to close icon button
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),

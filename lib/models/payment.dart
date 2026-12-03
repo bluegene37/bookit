@@ -180,6 +180,7 @@ class Payment {
       clientId:
           json['client_id'] as String? ??
           '00000000-0000-0000-0000-000000000003',
+      /*
       stripeSessionId: json['stripe_session_id'] as String?,
       stripePaymentIntentId: json['stripe_payment_intent_id'] as String?,
       grossAmount: gross,
@@ -196,6 +197,30 @@ class Payment {
       paymentMethod: json['payment_method'] as String? ?? 'stripe_card',
       referenceNumber: json['reference_number'] as String?,
       senderAccount: json['sender_account'] as String?,
+      */
+      // Gene - Dec, 3, 2026: support both legacy and v2 SQL payment column names
+      stripeSessionId:
+          (json['stripe_session_id'] ?? json['stripe_checkout_session_id'])
+              as String?,
+      stripePaymentIntentId: json['stripe_payment_intent_id'] as String?,
+      grossAmount: gross,
+      applicationFeeAmount:
+          ((json['application_fee_amount'] ?? json['platform_fee']) as num?)
+              ?.toDouble() ??
+          0.0,
+      stripeFeeAmount: (json['stripe_fee_amount'] as num?)?.toDouble() ?? 0.0,
+      netAmount: net,
+      currency: json['currency'] as String? ?? 'usd',
+      paymentStatus: json['payment_status'] as String? ?? 'succeeded',
+      receiptUrl: json['receipt_url'] as String?,
+      createdAt: json['created_at'] != null
+          ? (DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now())
+          : DateTime.now(),
+      paymentMethod: json['payment_method'] as String? ?? 'stripe_card',
+      referenceNumber:
+          (json['reference_number'] ?? json['payment_reference']) as String?,
+      senderAccount:
+          (json['sender_account'] ?? json['payment_sender']) as String?,
     );
   }
 

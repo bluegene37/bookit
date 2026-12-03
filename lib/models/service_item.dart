@@ -86,8 +86,11 @@ class ServiceItem {
   // Gene - Nov, 22, 2026: Accept optional totalOverride (e.g. multi-day bookings) when calculating required deposit
   double calculateDepositAmount({double? totalOverride}) {
     final base = totalOverride ?? price;
-    if (paymentPolicy == 'pay_at_venue' || paymentPolicy == 'free_consultation')
+    // Gene - Dec, 3, 2026: wrap multi-line if body in braces
+    if (paymentPolicy == 'pay_at_venue' ||
+        paymentPolicy == 'free_consultation') {
       return 0.0;
+    }
     if (paymentPolicy == 'deposit' || paymentPolicy == 'deposit_required') {
       if (depositType == 'percentage') {
         return double.parse((base * (depositAmount / 100)).toStringAsFixed(2));

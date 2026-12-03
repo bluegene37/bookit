@@ -23,11 +23,14 @@ class ServiceShareItem {
 class ServiceDonutChart extends StatefulWidget {
   final List<ServiceShareItem> items;
   final String title;
+  // Gene - Dec, 3, 2026: support dynamic currency symbol for multi-currency tenants
+  final String currencySymbol;
 
   const ServiceDonutChart({
     super.key,
     required this.items,
     this.title = 'Revenue by Service',
+    this.currencySymbol = '\$',
   });
 
   @override
@@ -135,8 +138,10 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
                     children: [
                       Text(
                         activeItem != null
-                            ? '\$${NumberFormat('#,##0').format(activeItem.amount)}'
-                            : '\$${NumberFormat('#,##0').format(totalAmount)}',
+                            // ? '\$${NumberFormat('#,##0').format(activeItem.amount)}'
+                            // : '\$${NumberFormat('#,##0').format(totalAmount)}',
+                            ? '${widget.currencySymbol}${NumberFormat('#,##0').format(activeItem.amount)}'
+                            : '${widget.currencySymbol}${NumberFormat('#,##0').format(totalAmount)}',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -181,7 +186,8 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
                   selected: isHovered,
                   excludeSemantics: true,
                   label:
-                      '${item.name}, \$${NumberFormat('#,##0').format(item.amount)}, ${pct.toStringAsFixed(0)} percent',
+                      // '${item.name}, \$${NumberFormat('#,##0').format(item.amount)}, ${pct.toStringAsFixed(0)} percent',
+                      '${item.name}, ${widget.currencySymbol}${NumberFormat('#,##0').format(item.amount)}, ${pct.toStringAsFixed(0)} percent',
                   child: GestureDetector(
                     onTap: () =>
                         setState(() => _hoveredIndex = isHovered ? null : idx),
@@ -226,7 +232,8 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '\$${NumberFormat('#,##0').format(item.amount)}',
+                            // '\$${NumberFormat('#,##0').format(item.amount)}',
+                            '${widget.currencySymbol}${NumberFormat('#,##0').format(item.amount)}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,

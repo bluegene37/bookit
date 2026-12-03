@@ -3274,7 +3274,18 @@ BEGIN
             v_expected_base := GREATEST(0.00, COALESCE(NEW.total_price, 0.00));
         END IF;
 
+        /*
         v_travel_fee := GREATEST(0.00, COALESCE(NEW.travel_fee, 0.00));
+        */
+        -- Gene - Dec, 3, 2026: zero out travel_fee on in_venue bookings and cap home_service fee to max_travel_fee
+        IF COALESCE(NEW.fulfillment_type, 'in_venue') = 'home_service' THEN
+            v_travel_fee := LEAST(
+                GREATEST(0.00, COALESCE((v_business.service_area->>'max_travel_fee')::numeric, 350.00)),
+                GREATEST(0.00, COALESCE(NEW.travel_fee, 0.00))
+            );
+        ELSE
+            v_travel_fee := 0.00;
+        END IF;
         v_expected_total := ROUND((v_expected_base + v_travel_fee)::numeric, 2);
         v_requires_approval := COALESCE((v_business.settings->>'requires_approval')::boolean, false);
 
@@ -3422,6 +3433,10 @@ END $$;
 -- =====================================================================
 -- 7. TIMEZONE-SAFE & CAPACITY-AWARE AVAILABILITY RPCs (#16)
 -- =====================================================================
+-- Gene - Dec, 3, 2026: drop prior get_busy_slots_for_date return signature and 4-arg get_available_slots overload before replacing them
+DROP FUNCTION IF EXISTS public.get_busy_slots_for_date(UUID, DATE, UUID);
+DROP FUNCTION IF EXISTS public.get_available_slots(UUID, DATE, INT, UUID);
+
 CREATE OR REPLACE FUNCTION public.get_busy_slots_for_date(
     p_business_id UUID,
     p_date DATE,
@@ -3623,6 +3638,42 @@ GRANT EXECUTE ON FUNCTION public.get_available_slots(UUID, DATE, UUID, INT, TEXT
 -- =====================================================================
 -- 8. HARDENED PAYMENT, RESCHEDULE, SOS, POS & ATOMIC BUSINESS RPCs (#24, #25, #29, #33)
 -- =====================================================================
+-- Gene - Dec, 3, 2026: align payments schema columns, sync legacy/v2 aliases, and drop 4-arg submit_manual_payment overload
+ALTER TABLE public.payments ALTER COLUMN client_id DROP NOT NULL;
+ALTER TABLE public.payments
+    ADD COLUMN IF NOT EXISTS stripe_checkout_session_id TEXT,
+    ADD COLUMN IF NOT EXISTS platform_fee NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    ADD COLUMN IF NOT EXISTS payment_type TEXT NOT NULL DEFAULT 'full',
+    ADD COLUMN IF NOT EXISTS payment_reference TEXT,
+    ADD COLUMN IF NOT EXISTS payment_sender TEXT;
+
+CREATE OR REPLACE FUNCTION public.sync_payment_column_aliases()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.stripe_checkout_session_id := COALESCE(NEW.stripe_checkout_session_id, NEW.stripe_session_id);
+    NEW.stripe_session_id := COALESCE(NEW.stripe_session_id, NEW.stripe_checkout_session_id);
+    NEW.payment_reference := COALESCE(NEW.payment_reference, NEW.reference_number);
+    NEW.reference_number := COALESCE(NEW.reference_number, NEW.payment_reference);
+    NEW.payment_sender := COALESCE(NEW.payment_sender, NEW.sender_account);
+    NEW.sender_account := COALESCE(NEW.sender_account, NEW.payment_sender);
+
+    IF COALESCE(NEW.platform_fee, 0) > 0 AND COALESCE(NEW.application_fee_amount, 0) = 0 THEN
+        NEW.application_fee_amount := NEW.platform_fee;
+    ELSIF COALESCE(NEW.application_fee_amount, 0) > 0 AND COALESCE(NEW.platform_fee, 0) = 0 THEN
+        NEW.platform_fee := NEW.application_fee_amount;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_sync_payment_column_aliases ON public.payments;
+CREATE TRIGGER trg_sync_payment_column_aliases
+    BEFORE INSERT OR UPDATE ON public.payments
+    FOR EACH ROW EXECUTE FUNCTION public.sync_payment_column_aliases();
+
+DROP FUNCTION IF EXISTS public.submit_manual_payment(UUID, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.submit_manual_payment(
     p_booking_id UUID,
     p_payment_method TEXT,
@@ -3667,7 +3718,28 @@ BEGIN
         END IF;
     END IF;
 
+    /*
     v_pay_amount := GREATEST(0.01, LEAST(COALESCE(p_amount, v_booking.amount_due, v_booking.total_price), COALESCE(v_booking.total_price, 0.01)));
+    */
+    -- Gene - Dec, 3, 2026: honor service deposit policy when p_amount is omitted on first manual transfer
+    IF p_amount IS NOT NULL THEN
+        v_pay_amount := GREATEST(0.01, LEAST(p_amount, GREATEST(0.01, COALESCE(v_booking.total_price, 0.01))));
+    ELSIF v_booking.service_id IS NOT NULL AND COALESCE(v_booking.amount_paid, 0) = 0 THEN
+        SELECT CASE
+            WHEN s.payment_policy IN ('deposit', 'deposit_required') AND s.deposit_type = 'percentage'
+                THEN ROUND((GREATEST(0.01, COALESCE(v_booking.total_price, 0.01)) * (COALESCE(s.deposit_amount, 20) / 100.0))::numeric, 2)
+            WHEN s.payment_policy IN ('deposit', 'deposit_required')
+                THEN LEAST(GREATEST(0.01, COALESCE(v_booking.total_price, 0.01)), GREATEST(0.01, COALESCE(s.deposit_amount, COALESCE(v_booking.total_price, 0.01))))
+            ELSE GREATEST(0.01, COALESCE(v_booking.amount_due, v_booking.total_price, 0.01))
+        END
+        INTO v_pay_amount
+        FROM public.services s
+        WHERE s.id = v_booking.service_id;
+
+        v_pay_amount := GREATEST(0.01, COALESCE(v_pay_amount, v_booking.amount_due, v_booking.total_price, 0.01));
+    ELSE
+        v_pay_amount := GREATEST(0.01, LEAST(COALESCE(v_booking.amount_due, v_booking.total_price, 0.01), GREATEST(0.01, COALESCE(v_booking.total_price, 0.01))));
+    END IF;
 
     -- Always hold manual transfers in pending_verification until merchant approves (#24)
     UPDATE public.bookings

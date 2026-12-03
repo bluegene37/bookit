@@ -10,6 +10,8 @@ import {
   calculatePlatformFee,
   isAllowedRedirectUrl,
   getPublicAppUrl,
+  // Gene - Dec, 3, 2026: import zero-decimal currency converter for JPY/KRW support
+  toStripeMinorUnits,
 } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
@@ -119,6 +121,7 @@ serve(async (req: Request) => {
     ).toString().toUpperCase();
     const stripeCurrency = currencyCode.toLowerCase();
 
+    /*
     let totalPrice = Number(booking.total_price ?? service?.price ?? 0);
     if (booking.booking_model === 'date_range' && booking.date_from && booking.date_to && service?.price) {
       const fromMs = Date.parse(booking.date_from);
@@ -130,6 +133,25 @@ serve(async (req: Request) => {
     }
     const travelFee = Math.max(0, Number(booking.travel_fee ?? 0));
     const grandTotal = Number((totalPrice + travelFee).toFixed(2));
+    */
+    // Gene - Dec, 3, 2026: compute base price from service so home_service travel_fee is not added twice on top of booking.total_price
+    const isHomeService = booking.fulfillment_type === 'home_service';
+    const travelFee = isHomeService ? Math.max(0, Number(booking.travel_fee ?? 0)) : 0;
+    let grandTotal: number;
+    if (service?.price !== undefined && service?.price !== null) {
+      let baseServicePrice = Number(service.price);
+      if (booking.booking_model === 'date_range' && booking.date_from && booking.date_to) {
+        const fromMs = Date.parse(booking.date_from);
+        const toMs = Date.parse(booking.date_to);
+        if (!Number.isNaN(fromMs) && !Number.isNaN(toMs) && toMs > fromMs) {
+          const nights = Math.max(1, Math.round((toMs - fromMs) / (1000 * 60 * 60 * 24)));
+          baseServicePrice = Number((nights * Number(service.price)).toFixed(2));
+        }
+      }
+      grandTotal = Number((baseServicePrice + travelFee).toFixed(2));
+    } else {
+      grandTotal = Math.max(0, Number(booking.total_price ?? 0));
+    }
     const paymentPolicy = service?.payment_policy ?? 'full_upfront';
 
     let amountToCharge = grandTotal;
@@ -260,9 +282,15 @@ serve(async (req: Request) => {
     }
 
     const stripe = getStripeClient();
+    /*
     const amountCents = Math.round(amountToCharge * 100);
     const feePercent = Number(business.platform_fee_percent ?? 2.5);
     const feeFixedCents = Math.round(Number(business.platform_fee_fixed ?? 0.3) * 100);
+    */
+    // Gene - Dec, 3, 2026: convert amounts with zero-decimal currency check
+    const amountCents = toStripeMinorUnits(amountToCharge, currencyCode);
+    const feePercent = Number(business.platform_fee_percent ?? 2.5);
+    const feeFixedCents = toStripeMinorUnits(Number(business.platform_fee_fixed ?? 0.3), currencyCode);
     const platformFeeCents = Math.min(
       Math.max(0, amountCents - 1),
       calculatePlatformFee(amountCents, feePercent, feeFixedCents),

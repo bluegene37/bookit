@@ -108,7 +108,11 @@ class BookingQrPassModal extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            'Fast-Track Front Desk Check-In',
+                            // 'Fast-Track Front Desk Check-In',
+                            // Gene - Dec, 3, 2026: adapt pass subtitle for home-service vs in-venue check-in
+                            booking.isHomeService
+                                ? 'Home-Service Dispatch & Arrival Pass'
+                                : 'Fast-Track Front Desk Check-In',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -253,7 +257,9 @@ class BookingQrPassModal extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      'Patient: ${booking.clientName}',
+                                      // 'Patient: ${booking.clientName}',
+                                      // Gene - Dec, 3, 2026: use industry-neutral Client label across clinics, salons, and car wash
+                                      'Client: ${booking.clientName}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: textPrimary,
@@ -314,6 +320,110 @@ class BookingQrPassModal extends StatelessWidget {
                                 ),
                               ],
                             ),
+                            // Gene - Dec, 3, 2026: show client service address and doorstep Arrival PIN on home-service pass
+                            if (booking.isHomeService &&
+                                booking
+                                    .parsedServiceAddress
+                                    .singleLineSummary
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.home_work_outlined,
+                                    size: 15,
+                                    color: accent,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      booking
+                                          .parsedServiceAddress
+                                          .singleLineSummary,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: textSecondary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (booking.isHomeService &&
+                                booking.arrivalPin != null &&
+                                booking.arrivalPin!.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.30),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.shield_outlined,
+                                      size: 16,
+                                      color: accent,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Arrival PIN: ${booking.arrivalPin}',
+                                        style: TextStyle(
+                                          fontFamily: 'monospace',
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () {
+                                        Clipboard.setData(
+                                          ClipboardData(
+                                            text: booking.arrivalPin!,
+                                          ),
+                                        );
+                                        ScaffoldMessenger.maybeOf(
+                                          context,
+                                        )?.showSnackBar(
+                                          SnackBar(
+                                            content: const Text(
+                                              'Arrival PIN copied to clipboard.',
+                                            ),
+                                            backgroundColor: accent,
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 4,
+                                        ),
+                                        child: Icon(
+                                          Icons.copy_rounded,
+                                          size: 15,
+                                          color: accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -417,7 +527,11 @@ class BookingQrPassModal extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Present this QR code at front desk',
+                              // 'Present this QR code at front desk',
+                              booking.isHomeService
+                                  ? 'Show QR or Arrival PIN to your verified specialist'
+                                  : 'Present this QR code at front desk',
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -426,7 +540,10 @@ class BookingQrPassModal extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Staff can scan this directly to verify your check-in instantly.',
+                              // 'Staff can scan this directly to verify your check-in instantly.',
+                              booking.isHomeService
+                                  ? 'Verify your provider\'s ID before sharing your Arrival PIN at the gate or door.'
+                                  : 'Staff can scan this directly to verify your check-in instantly.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11,
@@ -469,13 +586,14 @@ class BookingQrPassModal extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         onPressed: () {
-                          Clipboard.setData(
-                            ClipboardData(text: _checkinUrlFor(context)),
-                          );
+                          // Gene - Dec, 3, 2026: fix missing braces in string interpolation so URL prints instead of Closure.toString()
+                          final shareUrl = _checkinUrlFor(context);
+                          Clipboard.setData(ClipboardData(text: shareUrl));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Boarding pass check-in link copied to clipboard: $_checkinUrlFor(context)',
+                                // 'Boarding pass check-in link copied to clipboard: $_checkinUrlFor(context)',
+                                'Boarding pass check-in link copied to clipboard: $shareUrl',
                               ),
                               backgroundColor: accent,
                               behavior: SnackBarBehavior.floating,

@@ -349,8 +349,10 @@ class _CheckInActionDialogState extends ConsumerState<CheckInActionDialog> {
                                       ),
                                     );
                                   } catch (e) {
-                                    if (mounted)
+                                    // Gene - Dec, 3, 2026: wrap single-statement if in braces
+                                    if (mounted) {
                                       setState(() => _isProcessing = false);
+                                    }
                                     messenger.showSnackBar(
                                       SnackBar(
                                         content: Text(

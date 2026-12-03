@@ -109,8 +109,10 @@ void main() {
               reason: 'Unguarded dart:io import found in ${file.path}: $line',
             );
           }
-          if (line.endsWith('*/') || line.contains('*/'))
+          // Gene - Dec, 3, 2026: wrap single-statement if in braces
+          if (line.endsWith('*/') || line.contains('*/')) {
             inBlockComment = false;
+          }
         }
       }
     });

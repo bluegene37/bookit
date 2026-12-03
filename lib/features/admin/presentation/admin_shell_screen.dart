@@ -612,8 +612,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null)
+                      // if (val != null)
+                      //   setState(() => _selectedBusinessId = val);
+                      // Gene - Dec, 3, 2026: add braces around multi-line if statement
+                      if (val != null) {
                         setState(() => _selectedBusinessId = val);
+                      }
                     },
                   ),
                 ),
@@ -1399,8 +1403,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                     );
                                   }).toList(),
                                   onChanged: (val) {
-                                    if (val != null)
+                                    // if (val != null)
+                                    //   setState(() => _selectedBusinessId = val);
+                                    // Gene - Dec, 3, 2026: add braces around multi-line if statement
+                                    if (val != null) {
                                       setState(() => _selectedBusinessId = val);
+                                    }
                                   },
                                 ),
                               ),

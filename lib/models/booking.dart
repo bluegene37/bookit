@@ -890,9 +890,21 @@ class Booking {
           ? Map<String, dynamic>.from(json['intake_responses'] as Map)
           : const {},
       walkinClientName: json['walkin_client_name'] as String?,
+      /*
       currency:
           bMap?['currency'] as String? ??
           (json['currency'] as String?) ??
+          'USD',
+      */
+      // Gene - Dec, 3, 2026: prefer booking row currency, then joined business settings currency
+      currency:
+          ((json['currency'] as String?)?.trim().isNotEmpty == true
+              ? (json['currency'] as String).trim()
+              : null) ??
+          ((bMap?['settings'] is Map)
+              ? (bMap!['settings'] as Map)['currency'] as String?
+              : null) ??
+          (bMap?['currency'] as String?) ??
           'USD',
       // Gene - Dec, 01, 2026: Parse home-service address, travel fee, arrival PIN, dispatch timestamps, and safety/inspection fields
       fulfillmentType: json['fulfillment_type'] as String? ?? 'in_venue',
@@ -1080,4 +1092,13 @@ class Booking {
 
   // Gene - Nov, 05, 2026: Convenience alias for map serialization
   Map<String, dynamic> toMap() => toJson();
+
+  // Gene - Dec, 3, 2026: match bookings by id for Riverpod state comparisons and sets
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Booking && runtimeType == other.runtimeType && id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

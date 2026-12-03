@@ -131,17 +131,42 @@ class BookingConfirmationStep extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    booking.arrivalPin!,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 6,
-                      color: isDark
-                          ? NeumorphicColors.darkTextPrimary
-                          : NeumorphicColors.lightTextPrimary,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        booking.arrivalPin!,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 6,
+                          color: isDark
+                              ? NeumorphicColors.darkTextPrimary
+                              : NeumorphicColors.lightTextPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Gene - Dec, 3, 2026: add 1-tap copy action for doorstep Arrival PIN
+                      IconButton(
+                        tooltip: 'Copy Arrival PIN',
+                        icon: Icon(Icons.copy_rounded, size: 18, color: accent),
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: booking.arrivalPin!),
+                          );
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'Arrival PIN copied to clipboard.',
+                              ),
+                              backgroundColor: accent,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -195,6 +220,7 @@ class BookingConfirmationStep extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Gene - Dec, 3, 2026: wrap boarding pass header and token text in Flexible to avoid mobile RenderFlex overflow
                       Row(
                         children: [
                           Icon(
@@ -203,14 +229,18 @@ class BookingConfirmationStep extends StatelessWidget {
                             color: accent,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Digital Boarding Pass',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? NeumorphicColors.darkTextPrimary
-                                  : NeumorphicColors.lightTextPrimary,
+                          Flexible(
+                            child: Text(
+                              'Digital Boarding Pass',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
+                              ),
                             ),
                           ),
                         ],
@@ -226,7 +256,11 @@ class BookingConfirmationStep extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             booking.qrToken ?? '#${booking.formattedId}',
@@ -237,7 +271,6 @@ class BookingConfirmationStep extends StatelessWidget {
                               color: accent,
                             ),
                           ),
-                          const Spacer(),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -477,12 +510,15 @@ class BookingConfirmationStep extends StatelessWidget {
                               color: NeumorphicColors.tealPrimary,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              'Deposit Paid: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: NeumorphicColors.tealPrimary,
+                            // Gene - Dec, 3, 2026: wrap payment summary badge labels in Flexible so long home-service captions never overflow
+                            Flexible(
+                              child: Text(
+                                'Deposit Paid: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: NeumorphicColors.tealPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -513,16 +549,18 @@ class BookingConfirmationStep extends StatelessWidget {
                               color: NeumorphicColors.warning,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              /*
-                              'Balance Due at Venue: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
-                              */
-                              // Gene - Dec, 01, 2026: Use home-service-aware balance wording
-                              '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: NeumorphicColors.warning,
+                            Flexible(
+                              child: Text(
+                                /*
+                                'Balance Due at Venue: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
+                                */
+                                // Gene - Dec, 01, 2026: Use home-service-aware balance wording
+                                '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: NeumorphicColors.warning,
+                                ),
                               ),
                             ),
                           ],
@@ -556,12 +594,14 @@ class BookingConfirmationStep extends StatelessWidget {
                           color: NeumorphicColors.success,
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          'Paid in Full: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: NeumorphicColors.success,
+                        Flexible(
+                          child: Text(
+                            'Paid in Full: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: NeumorphicColors.success,
+                            ),
                           ),
                         ),
                       ],
@@ -593,13 +633,15 @@ class BookingConfirmationStep extends StatelessWidget {
                           color: NeumorphicColors.info,
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          // Gene - December, 2, 2026: Use home-service-aware wording for unpaid balance (#39)
-                          '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue > 0 ? booking.amountDue : booking.totalPrice, currencyCode: booking.currency)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: NeumorphicColors.info,
+                        Flexible(
+                          child: Text(
+                            // Gene - December, 2, 2026: Use home-service-aware wording for unpaid balance (#39)
+                            '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue > 0 ? booking.amountDue : booking.totalPrice, currencyCode: booking.currency)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: NeumorphicColors.info,
+                            ),
                           ),
                         ),
                       ],

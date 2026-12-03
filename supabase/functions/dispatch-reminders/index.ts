@@ -54,6 +54,16 @@ function formatInTimezone(isoString: string, timeZone: string): string {
   }
 }
 
+// Gene - Dec, 3, 2026: escape user-supplied names before embedding them in reminder HTML emails
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
@@ -190,11 +200,27 @@ serve(async (req: Request) => {
         });
       }
 
+      /*
       if (booking.profiles?.email) {
         const sent = await sendResendEmail(
           booking.profiles.email,
           `Reminder: ${srvName} at ${bizName}`,
           `<p>Hi ${booking.profiles.full_name ?? 'there'},</p><p>Your booking for <strong>${srvName}</strong> at <strong>${bizName}</strong> is scheduled for <strong>${formattedTime}</strong>.</p><p><a href="${rescheduleUrl}">Manage or reschedule your booking</a></p>`,
+        );
+        if (sent) dispatched.emails_sent++;
+      }
+      */
+      // Gene - Dec, 3, 2026: escape dynamic fields in HTML body to block HTML injection
+      if (booking.profiles?.email) {
+        const safeClient = escapeHtml(booking.profiles.full_name ?? 'there');
+        const safeSrv = escapeHtml(srvName);
+        const safeBiz = escapeHtml(bizName);
+        const safeTime = escapeHtml(formattedTime);
+        const safeUrl = encodeURI(rescheduleUrl);
+        const sent = await sendResendEmail(
+          booking.profiles.email,
+          `Reminder: ${srvName} at ${bizName}`,
+          `<p>Hi ${safeClient},</p><p>Your booking for <strong>${safeSrv}</strong> with <strong>${safeBiz}</strong> is scheduled for <strong>${safeTime}</strong>.</p><p><a href="${safeUrl}">Manage or reschedule your booking</a></p>`,
         );
         if (sent) dispatched.emails_sent++;
       }

@@ -504,8 +504,10 @@ class _StaffShiftEditorDialogState
                                   isDark: isDark,
                                   accent: accent,
                                   onChanged: (val) {
-                                    if (val != null)
+                                    // Gene - Dec, 3, 2026: wrap dropdown state updates in braces
+                                    if (val != null) {
                                       setState(() => dayData['start'] = val);
+                                    }
                                   },
                                 ),
                                 const Text(
@@ -517,8 +519,9 @@ class _StaffShiftEditorDialogState
                                   isDark: isDark,
                                   accent: accent,
                                   onChanged: (val) {
-                                    if (val != null)
+                                    if (val != null) {
                                       setState(() => dayData['end'] = val);
+                                    }
                                   },
                                 ),
                               ],
@@ -557,10 +560,11 @@ class _StaffShiftEditorDialogState
                                     isDark: isDark,
                                     accent: accent,
                                     onChanged: (val) {
-                                      if (val != null)
+                                      if (val != null) {
                                         setState(
                                           () => dayData['break_start'] = val,
                                         );
+                                      }
                                     },
                                   ),
                                   const Text(
@@ -574,10 +578,11 @@ class _StaffShiftEditorDialogState
                                     isDark: isDark,
                                     accent: accent,
                                     onChanged: (val) {
-                                      if (val != null)
+                                      if (val != null) {
                                         setState(
                                           () => dayData['break_end'] = val,
                                         );
+                                      }
                                     },
                                   ),
                                 ],

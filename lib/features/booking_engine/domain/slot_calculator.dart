@@ -63,22 +63,32 @@ class SlotCalculator {
   */
 
   // Gene - Nov 07, 2026: Enhanced slot occupancy check to enforce post-appointment turnaround bufferMinutes
+  // Gene - Dec, 3, 2026: skip no_show rows and support excludeBookingId for same-day rescheduling
   static bool isSlotOccupied({
     required DateTime slotStart,
     required DateTime slotEnd,
     required List<Booking> bookings,
     String? staffId,
     int bufferMinutes = 0,
+    String? excludeBookingId,
   }) {
     final now = DateTime.now();
     final effectiveSlotEnd = slotEnd.add(Duration(minutes: bufferMinutes));
     for (final b in bookings) {
+      if (excludeBookingId != null && b.id == excludeBookingId) {
+        continue;
+      }
       if (staffId != null && b.staffId != null && b.staffId != staffId) {
         continue;
       }
 
       // Ignore cancelled or rejected bookings
-      if (b.status == 'cancelled' || b.status == 'rejected') continue;
+      // if (b.status == 'cancelled' || b.status == 'rejected') continue;
+      if (b.status == 'cancelled' ||
+          b.status == 'rejected' ||
+          b.status == 'no_show') {
+        continue;
+      }
 
       // Check awaiting_payment expiration
       if (b.status == 'awaiting_payment') {
@@ -301,6 +311,7 @@ class SlotCalculator {
   */
 
   // Gene - Nov 07, 2026: Step start times by slotIntervalMinutes while sizing candidate slots by customDurationMinutes and enforcing business.bufferMinutes
+  // Gene - Dec, 3, 2026: forward excludeBookingId so local reschedule checks ignore the current booking
   static List<TimeSlot> calculateAvailableSlots({
     required Business business,
     required DateTime date,
@@ -308,6 +319,7 @@ class SlotCalculator {
     int? customDurationMinutes,
     String? filterStaffId,
     BusinessStaff? staffMember,
+    String? excludeBookingId,
   }) {
     final weekdayName = DateFormat('EEEE').format(date).toLowerCase();
     final workingHoursMap = business.workingHours;
@@ -323,6 +335,7 @@ class SlotCalculator {
       existingBookings,
       date,
       staffId: filterStaffId,
+      excludeBookingId: excludeBookingId,
     );
 
     // Gene - Dec, 01, 2026: Add home-service travel buffer padding on top of base turnaround buffer
@@ -340,6 +353,7 @@ class SlotCalculator {
         slotDurationMinutes: slotDuration,
         // bufferMinutes: business.bufferMinutes,
         bufferMinutes: effectiveBufferMinutes,
+        excludeBookingId: excludeBookingId,
       );
     }
 
@@ -383,6 +397,7 @@ class SlotCalculator {
         staffId: filterStaffId,
         // bufferMinutes: business.bufferMinutes,
         bufferMinutes: effectiveBufferMinutes,
+        excludeBookingId: excludeBookingId,
       );
 
       final isStaffAvailable = staffMember != null
@@ -500,6 +515,7 @@ class SlotCalculator {
     BusinessStaff? staffMember,
     int? slotDurationMinutes,
     int bufferMinutes = 0,
+    String? excludeBookingId,
   }) {
     final dayStart = DateTime(date.year, date.month, date.day, 9, 0);
     final dayEnd = DateTime(date.year, date.month, date.day, 17, 0);
@@ -518,6 +534,7 @@ class SlotCalculator {
         bookings: existingBookings,
         staffId: filterStaffId,
         bufferMinutes: bufferMinutes,
+        excludeBookingId: excludeBookingId,
       );
 
       final isStaffAvailable = staffMember != null
@@ -548,20 +565,27 @@ class SlotCalculator {
     DateTime date, {
     String? businessId,
     String? staffId,
+    String? excludeBookingId,
   }) {
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
 
     return bookings.where((b) {
+      // Gene - Dec, 3, 2026: exclude active booking id during reschedule and add braces around multi-line ifs
+      if (excludeBookingId != null && b.id == excludeBookingId) return false;
       if (businessId != null && b.businessId != businessId) return false;
-      if (staffId != null && b.staffId != null && b.staffId != staffId)
+      // if (staffId != null && b.staffId != null && b.staffId != staffId)
+      //   return false;
+      if (staffId != null && b.staffId != null && b.staffId != staffId) {
         return false;
+      }
       // if (b.status == 'cancelled' || b.status == 'rejected') return false;
       // Gene - December, 2, 2026: Exclude no_show bookings when filtering day availability (#9, #28)
       if (b.status == 'cancelled' ||
           b.status == 'rejected' ||
-          b.status == 'no_show')
+          b.status == 'no_show') {
         return false;
+      }
       if (b.startTime == null || b.endTime == null) return false;
       return b.startTime!.isBefore(dayEnd) && b.endTime!.isAfter(dayStart);
     }).toList();

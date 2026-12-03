@@ -145,6 +145,8 @@ class _RescheduleBookingDialogState
             filterStaffId: widget.booking.staffId,
             staffMember: staffMember,
             excludeBookingId: widget.booking.id,
+            // Gene - Dec, 3, 2026: pass booking fulfillmentType so home-service reschedules include travel buffer
+            fulfillmentType: widget.booking.fulfillmentType,
           );
       if (mounted && seq == _fetchSeq) {
         setState(() {

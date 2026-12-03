@@ -418,7 +418,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                                   return Padding(
                                     padding: const EdgeInsets.only(right: 12),
                                     child: NeumorphicContainer(
-                                      width: 150,
+                                      // width: 150,
+                                      // Gene - Dec, 3, 2026: widen specialist cards so full credentials and specialties fit cleanly
+                                      width: 196,
                                       borderRadius: 18.0,
                                       padding: const EdgeInsets.all(12),
                                       // Gene - Nov, 7, 2026: Make specialist card tappable to pre-select practitioner and start booking wizard

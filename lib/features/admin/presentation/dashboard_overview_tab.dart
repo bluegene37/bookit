@@ -622,6 +622,10 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
           LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth >= 950;
+              // Gene - Dec, 3, 2026: pass dynamic business currency symbol into overview charts
+              final chartCurrencySymbol = PlatformConfig.symbolFor(
+                currencyCode,
+              );
 
               if (isDesktop) {
                 return Column(
@@ -635,6 +639,7 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                           child: RevenueTrendChart(
                             dataPoints: trendData,
                             timeRangeLabel: _timeRange,
+                            currencySymbol: chartCurrencySymbol,
                             onTimeRangeChanged: (r) =>
                                 setState(() => _timeRange = r),
                           ),
@@ -645,6 +650,7 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                           child: ServiceDonutChart(
                             items: serviceDonutData,
                             title: 'Service Revenue Share',
+                            currencySymbol: chartCurrencySymbol,
                           ),
                         ),
                       ],
@@ -664,6 +670,7 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                           flex: 1,
                           child: StaffUtilizationChart(
                             staffList: staffUtilizationData,
+                            currencySymbol: chartCurrencySymbol,
                           ),
                         ),
                       ],
@@ -678,17 +685,22 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                   RevenueTrendChart(
                     dataPoints: trendData,
                     timeRangeLabel: _timeRange,
+                    currencySymbol: chartCurrencySymbol,
                     onTimeRangeChanged: (r) => setState(() => _timeRange = r),
                   ),
                   const SizedBox(height: 16),
                   ServiceDonutChart(
                     items: serviceDonutData,
                     title: 'Service Revenue Share',
+                    currencySymbol: chartCurrencySymbol,
                   ),
                   const SizedBox(height: 16),
                   PeakHoursBarChart(hourlyData: hourlyData),
                   const SizedBox(height: 16),
-                  StaffUtilizationChart(staffList: staffUtilizationData),
+                  StaffUtilizationChart(
+                    staffList: staffUtilizationData,
+                    currencySymbol: chartCurrencySymbol,
+                  ),
                 ],
               );
             },

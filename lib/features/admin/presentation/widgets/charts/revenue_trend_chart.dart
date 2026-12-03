@@ -24,12 +24,15 @@ class RevenueTrendChart extends StatefulWidget {
   final List<TrendDataPoint> dataPoints;
   final String timeRangeLabel;
   final ValueChanged<String>? onTimeRangeChanged;
+  // Gene - Dec, 3, 2026: accept business currency symbol so non-USD businesses render PHP/EUR/JPY
+  final String currencySymbol;
 
   const RevenueTrendChart({
     super.key,
     required this.dataPoints,
     this.timeRangeLabel = '7D',
     this.onTimeRangeChanged,
+    this.currencySymbol = '\$',
   });
 
   @override
@@ -69,223 +72,236 @@ class _RevenueTrendChartState extends State<RevenueTrendChart> {
         ? widget.dataPoints[_hoveredIndex!]
         : (widget.dataPoints.isNotEmpty ? widget.dataPoints.last : null);
 
-    return NeumorphicContainer(
-      borderRadius: 22.0,
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Title & Timeframe Filters
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final sym = widget.currencySymbol;
+    return Semantics(
+      container: true,
+      label:
+          'Revenue and booking velocity chart. Total gross volume: $sym${NumberFormat('#,##0.00').format(totalRevenue)}, total bookings: $totalBookings.',
+      child: NeumorphicContainer(
+        borderRadius: 22.0,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header: Title & Timeframe Filters
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.insights_rounded, size: 18, color: accent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Revenue & Booking Velocity',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _showRevenue
+                            // ? 'Total Gross Volume: \$${NumberFormat('#,##0.00').format(totalRevenue)}'
+                            ? 'Total Gross Volume: $sym${NumberFormat('#,##0.00').format(totalRevenue)}'
+                            : 'Total Appointments Booked: $totalBookings',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Mode toggle (Revenue vs Volume)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildPillButton(
+                      // label: '\$',
+                      // tooltip: 'Revenue (\$)',
+                      label: sym,
+                      tooltip: 'Revenue ($sym)',
+                      isSelected: _showRevenue,
+                      accent: accent,
+                      isDark: isDark,
+                      onTap: () => setState(() => _showRevenue = true),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildPillButton(
+                      label: '#',
+                      tooltip: 'Booking Volume (#)',
+                      isSelected: !_showRevenue,
+                      accent: accent,
+                      isDark: isDark,
+                      onTap: () => setState(() => _showRevenue = false),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Active hover tooltip preview banner
+            if (activePoint != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: accent.withValues(alpha: 0.2)),
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.insights_rounded, size: 18, color: accent),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                         const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Revenue & Booking Velocity',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: textPrimary,
-                            ),
+                        Text(
+                          DateFormat('EEE, MMM d').format(activePoint.date),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _showRevenue
-                          ? 'Total Gross Volume: \$${NumberFormat('#,##0.00').format(totalRevenue)}'
-                          : 'Total Appointments Booked: $totalBookings',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: accent,
-                      ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          'Revenue: ',
+                          style: TextStyle(fontSize: 12, color: textSecondary),
+                        ),
+                        Text(
+                          // '\$${NumberFormat('#,##0').format(activePoint.revenue)}',
+                          '$sym${NumberFormat('#,##0').format(activePoint.revenue)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Visits: ',
+                          style: TextStyle(fontSize: 12, color: textSecondary),
+                        ),
+                        Text(
+                          '${activePoint.bookingCount}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              // Mode toggle (Revenue vs Volume)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildPillButton(
-                    label: '\$',
-                    tooltip: 'Revenue (\$)',
-                    isSelected: _showRevenue,
-                    accent: accent,
-                    isDark: isDark,
-                    onTap: () => setState(() => _showRevenue = true),
-                  ),
-                  const SizedBox(width: 6),
-                  _buildPillButton(
-                    label: '#',
-                    tooltip: 'Booking Volume (#)',
-                    isSelected: !_showRevenue,
-                    accent: accent,
-                    isDark: isDark,
-                    onTap: () => setState(() => _showRevenue = false),
-                  ),
-                ],
-              ),
+              const SizedBox(height: 14),
             ],
-          ),
-          const SizedBox(height: 16),
 
-          // Active hover tooltip preview banner
-          if (activePoint != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: accent.withValues(alpha: 0.2)),
-              ),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
+            // Interactive Chart Canvas
+            // Gene - Nov, 14, 2026: Expose semantic label for interactive trend chart canvas
+            SizedBox(
+              height: 180,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return MouseRegion(
+                    onHover: (event) {
+                      _updateHoverIndex(
+                        event.localPosition.dx,
+                        constraints.maxWidth,
+                      );
+                    },
+                    onExit: (_) {
+                      setState(() => _hoveredIndex = null);
+                    },
+                    child: Semantics(
+                      container: true,
+                      label: 'Revenue and booking trend chart',
+                      child: GestureDetector(
+                        onTapDown: (details) {
+                          _updateHoverIndex(
+                            details.localPosition.dx,
+                            constraints.maxWidth,
+                          );
+                        },
+                        child: CustomPaint(
+                          size: Size(constraints.maxWidth, 180),
+                          painter: _TrendChartPainter(
+                            dataPoints: widget.dataPoints,
+                            showRevenue: _showRevenue,
+                            hoveredIndex: _hoveredIndex,
+                            accentColor: accent,
+                            gridColor: isDark ? Colors.white10 : Colors.black12,
+                            textSecondary: textSecondary,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        DateFormat('EEE, MMM d').format(activePoint.date),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 2,
-                    children: [
-                      Text(
-                        'Revenue: ',
-                        style: TextStyle(fontSize: 12, color: textSecondary),
-                      ),
-                      Text(
-                        '\$${NumberFormat('#,##0').format(activePoint.revenue)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: accent,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Visits: ',
-                        style: TextStyle(fontSize: 12, color: textSecondary),
-                      ),
-                      Text(
-                        '${activePoint.bookingCount}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  );
+                },
               ),
             ),
-            const SizedBox(height: 14),
-          ],
+            const SizedBox(height: 8),
 
-          // Interactive Chart Canvas
-          // Gene - Nov, 14, 2026: Expose semantic label for interactive trend chart canvas
-          SizedBox(
-            height: 180,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return MouseRegion(
-                  onHover: (event) {
-                    _updateHoverIndex(
-                      event.localPosition.dx,
-                      constraints.maxWidth,
-                    );
-                  },
-                  onExit: (_) {
-                    setState(() => _hoveredIndex = null);
-                  },
-                  child: Semantics(
-                    container: true,
-                    label: 'Revenue and booking trend chart',
-                    child: GestureDetector(
-                      onTapDown: (details) {
-                        _updateHoverIndex(
-                          details.localPosition.dx,
-                          constraints.maxWidth,
-                        );
-                      },
-                      child: CustomPaint(
-                        size: Size(constraints.maxWidth, 180),
-                        painter: _TrendChartPainter(
-                          dataPoints: widget.dataPoints,
-                          showRevenue: _showRevenue,
-                          hoveredIndex: _hoveredIndex,
-                          accentColor: accent,
-                          gridColor: isDark ? Colors.white10 : Colors.black12,
-                          textSecondary: textSecondary,
-                        ),
+            // X-Axis Labels
+            Row(
+              children: widget.dataPoints.map((point) {
+                return Expanded(
+                  child: Center(
+                    child: Text(
+                      point.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: textSecondary,
                       ),
                     ),
                   ),
                 );
-              },
+              }).toList(),
             ),
-          ),
-          const SizedBox(height: 8),
-
-          // X-Axis Labels
-          Row(
-            children: widget.dataPoints.map((point) {
-              return Expanded(
-                child: Center(
-                  child: Text(
-                    point.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: textSecondary,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

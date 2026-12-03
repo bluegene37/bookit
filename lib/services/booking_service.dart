@@ -90,7 +90,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       try {
         var query = client.from('bookings').select('''
           *,
-          businesses (name),
+          businesses (name, settings),
           services (name),
           business_staff (name),
           profiles:client_id (full_name)
@@ -127,7 +127,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       try {
         var query = client.from('bookings').select('''
           *,
-          businesses (name),
+          businesses (name, settings),
           services (name),
           business_staff (name),
           profiles:client_id (full_name)
@@ -179,6 +179,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }) async {
   */
   // Gene - December, 2, 2026: Added optional excludeBookingId for conflict-free rescheduling and pass trustServerTimezone: true to SlotCalculator.fromRpcResponse (#16, #30)
+  // Gene - Dec, 3, 2026: forward fulfillmentType to get_available_slots RPC and pass excludeBookingId to local fallback
   Future<List<TimeSlot>> fetchAvailableSlots({
     required Business business,
     required DateTime date,
@@ -186,7 +187,11 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
     String? filterStaffId,
     BusinessStaff? staffMember,
     String? excludeBookingId,
+    String? fulfillmentType,
   }) async {
+    final effectiveFulfillment =
+        fulfillmentType ??
+        (business.isHomeService ? 'home_service' : 'in_venue');
     final client = SupabaseService.client;
     if (client != null) {
       try {
@@ -199,6 +204,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
             'p_date': dateStr,
             'p_duration_minutes': customDurationMinutes,
             'p_staff_id': filterStaffId,
+            'p_fulfillment_type': effectiveFulfillment,
             if (excludeBookingId != null && excludeBookingId.isNotEmpty)
               'p_exclude_booking_id': excludeBookingId,
           },
@@ -230,6 +236,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       date,
       businessId: business.id,
       staffId: filterStaffId,
+      excludeBookingId: excludeBookingId,
     );
 
     return SlotCalculator.calculateAvailableSlots(
@@ -239,6 +246,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       customDurationMinutes: customDurationMinutes,
       filterStaffId: filterStaffId,
       staffMember: staffMember,
+      excludeBookingId: excludeBookingId,
     );
   }
 
