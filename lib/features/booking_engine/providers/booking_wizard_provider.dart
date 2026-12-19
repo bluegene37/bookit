@@ -527,10 +527,56 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
           ),
         );
   */
+  // Gene - Dec, 19, 2026: pick the next open weekday so slot-based clinics don't land on a closed day
+  static DateTime findNextOpenDate(Business business, {DateTime? from}) {
+    final base = from ?? DateTime.now();
+    final start = DateTime(
+      base.year,
+      base.month,
+      base.day,
+    ).add(const Duration(days: 1));
+    final hours = business.workingHours;
+    if (business.bookingModel != BookingModelType.slotBased ||
+        hours == null ||
+        hours.isEmpty) {
+      return start;
+    }
+    const weekdayKeys = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
+    for (int i = 0; i < 7; i++) {
+      final candidate = start.add(Duration(days: i));
+      final key = weekdayKeys[candidate.weekday - 1];
+      final cfg = hours[key];
+      if (cfg is Map && cfg['is_open'] == true) {
+        return candidate;
+      }
+    }
+    return start;
+  }
+
+  /*
   // Gene - Dec, 01, 2026: Initialize home-service fulfillmentType and baseline mobilization fee from business config
   BookingWizardNotifier(this.ref, this.business)
     : super(
         BookingWizardState(
+          selectedPaymentMethod: _initialPaymentMethod(business),
+          fulfillmentType: _initialFulfillmentType(business),
+          travelFee: _initialTravelFee(business),
+        ),
+      );
+  */
+  // Gene - Dec, 19, 2026: default selectedDate to the next open business day
+  BookingWizardNotifier(this.ref, this.business)
+    : super(
+        BookingWizardState(
+          selectedDate: findNextOpenDate(business),
           selectedPaymentMethod: _initialPaymentMethod(business),
           fulfillmentType: _initialFulfillmentType(business),
           travelFee: _initialTravelFee(business),
@@ -702,8 +748,19 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
     );
   }
 
+  /*
   void reset() {
     state = BookingWizardState(
+      selectedPaymentMethod: _initialPaymentMethod(business),
+      fulfillmentType: _initialFulfillmentType(business),
+      travelFee: _initialTravelFee(business),
+    );
+  }
+  */
+  // Gene - Dec, 19, 2026: keep next-open-day default when resetting the wizard
+  void reset() {
+    state = BookingWizardState(
+      selectedDate: findNextOpenDate(business),
       selectedPaymentMethod: _initialPaymentMethod(business),
       fulfillmentType: _initialFulfillmentType(business),
       travelFee: _initialTravelFee(business),

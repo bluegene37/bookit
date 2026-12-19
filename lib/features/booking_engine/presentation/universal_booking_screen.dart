@@ -681,7 +681,13 @@ class UniversalBookingScreen extends ConsumerWidget {
                             'sign in',
                           ))
                             TextButton(
+                              /*
                               onPressed: () => context.push('/login'),
+                              */
+                              // Gene - Dec, 19, 2026: preserve booking route so login sends the user straight back here
+                              onPressed: () => context.go(
+                                '/login?redirect=${Uri.encodeComponent('/book/${business.id}')}',
+                              ),
                               child: const Text('Sign In'),
                             ),
                         ],

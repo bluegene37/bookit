@@ -283,6 +283,7 @@ class StandeePresets {
   final String publicBaseUrl;
   final List<String> headlines;
 
+  /*
   const StandeePresets({
     this.publicBaseUrl = 'https://bookit.app',
     this.headlines = const [
@@ -296,6 +297,27 @@ class StandeePresets {
     final rawHeadlines = json['headlines'];
     return StandeePresets(
       publicBaseUrl: json['public_base_url'] as String? ?? 'https://bookit.app',
+      headlines: rawHeadlines is List && rawHeadlines.isNotEmpty
+          ? rawHeadlines.map((e) => e.toString()).toList()
+          : const StandeePresets().headlines,
+    );
+  }
+  */
+  // Gene - Dec, 19, 2026: default standee and pass URLs to bookit.genexis.dev
+  const StandeePresets({
+    this.publicBaseUrl = 'https://bookit.genexis.dev',
+    this.headlines = const [
+      'Scan to Book in 30 Seconds',
+      "Walk-Ins Welcome — Check Today's Openings",
+      'Reserve Your Spot Now',
+    ],
+  });
+
+  factory StandeePresets.fromJson(Map<String, dynamic> json) {
+    final rawHeadlines = json['headlines'];
+    return StandeePresets(
+      publicBaseUrl:
+          json['public_base_url'] as String? ?? 'https://bookit.genexis.dev',
       headlines: rawHeadlines is List && rawHeadlines.isNotEmpty
           ? rawHeadlines.map((e) => e.toString()).toList()
           : const StandeePresets().headlines,

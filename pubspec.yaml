@@ -54,6 +54,8 @@ dependencies:
   latlong2: ^0.10.1
   geolocator: ^14.1.2
   http: ^1.2.2
+  # Gene - Dec, 19, 2026: direct dep for blob downloads on web (.ics and CSV export)
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

@@ -511,6 +511,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 ),
                 */
                 // Gene - Nov, 14, 2026: Responsive Wrap header + 48dp min-height List/Map segmented pills with >= 4.5:1 active (#0A665E / #FFFFFF) and inactive contrast & Semantics
+                /*
+                // Gene - Nov, 14, 2026: Wrap capped title at width-170 so 375px truncated "Available Businesses & S..."
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -522,7 +524,6 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         maxWidth: (MediaQuery.sizeOf(context).width - 170)
                             .clamp(120.0, 600.0),
                       ),
-                      // Gene - Nov, 22, 2026: Universal industry-neutral discovery section header
                       child: Text(
                         'Available Businesses & Services',
                         style: TextStyle(
@@ -536,7 +537,26 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Container(
+                    // viewToggle ...
+                  ],
+                ),
+                */
+                // Gene - Dec, 19, 2026: stack title above List/Map toggle under 430px so the heading fits cleanly on mobile
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final sectionTitle = Text(
+                      'Available Businesses & Services',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? NeumorphicColors.darkTextPrimary
+                            : NeumorphicColors.lightTextPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                    final viewToggle = Container(
                       decoration: BoxDecoration(
                         color: isDark
                             ? const Color(0xFF1E2330)
@@ -679,8 +699,27 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                    if (constraints.maxWidth >= 430) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(child: sectionTitle),
+                          const SizedBox(width: 12),
+                          viewToggle,
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        sectionTitle,
+                        const SizedBox(height: 10),
+                        viewToggle,
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

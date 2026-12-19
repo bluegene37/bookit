@@ -91,9 +91,16 @@ void main() {
       expect(ics, contains('VERSION:2.0'));
       expect(ics, contains('PRODID:-//BookIt//Universal Booking Platform//EN'));
       expect(ics, contains('BEGIN:VEVENT'));
+      /*
       expect(
         ics,
         contains('UID:12345678-abcd-ef01-2345-6789abcdef01@bookit.app'),
+      );
+      */
+      // Gene - Dec, 19, 2026: updated UID host expectation to bookit.genexis.dev
+      expect(
+        ics,
+        contains('UID:12345678-abcd-ef01-2345-6789abcdef01@bookit.genexis.dev'),
       );
       expect(ics, contains('DTSTART:20261115T100000Z'));
       expect(ics, contains('DTEND:20261115T104500Z'));
@@ -133,9 +140,16 @@ void main() {
         equals('742 Evergreen Suites, San Francisco'),
       );
       expect(url.queryParameters['details'], contains('Dr. Alexander Vance'));
+      /*
       expect(
         url.queryParameters['details'],
         contains('https://bookit.app/my-bookings?reschedule='),
+      );
+      */
+      // Gene - Dec, 19, 2026: updated reschedule link expectation to bookit.genexis.dev
+      expect(
+        url.queryParameters['details'],
+        contains('https://bookit.genexis.dev/my-bookings?reschedule='),
       );
     });
 

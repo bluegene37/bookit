@@ -8,6 +8,8 @@ import '../models/booking.dart';
 import '../models/business.dart';
 import '../models/service_item.dart';
 import '../models/business_staff.dart';
+// Gene - Dec, 19, 2026: use blob download helper on web so browsers allow .ics files
+import '../core/utils/web_file_download.dart';
 
 class CalendarSyncService {
   CalendarSyncService._();
@@ -85,12 +87,21 @@ class CalendarSyncService {
     final address = _sanitizeIcsText(
       _resolveBookingLocation(booking, business),
     );
+    /*
     final baseUrl = (publicBaseUrl != null && publicBaseUrl.trim().isNotEmpty)
         ? publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')
         : 'https://bookit.app';
     final uidHost = Uri.tryParse(baseUrl)?.host.isNotEmpty == true
         ? Uri.parse(baseUrl).host
         : 'bookit.app';
+    */
+    // Gene - Dec, 19, 2026: point default calendar links at bookit.genexis.dev
+    final baseUrl = (publicBaseUrl != null && publicBaseUrl.trim().isNotEmpty)
+        ? publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')
+        : 'https://bookit.genexis.dev';
+    final uidHost = Uri.tryParse(baseUrl)?.host.isNotEmpty == true
+        ? Uri.parse(baseUrl).host
+        : 'bookit.genexis.dev';
 
     final nowUtc = formatIsoUtcCompact(DateTime.now());
     final isSlotBased =
@@ -197,7 +208,11 @@ class CalendarSyncService {
         'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
         '$pinDetail'
+        /*
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
+        */
+        // Gene - Dec, 19, 2026: use live demo domain for reschedule links
+        'Reschedule Link: https://bookit.genexis.dev/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('calendar.google.com', '/calendar/render', {
       'action': 'TEMPLATE',
@@ -244,7 +259,11 @@ class CalendarSyncService {
         'Appointment with $staffName at $businessName.\n'
         'Booking Reference: #${booking.formattedId}\n'
         '$pinDetail'
+        /*
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
+        */
+        // Gene - Dec, 19, 2026: use live demo domain for reschedule links
+        'Reschedule Link: https://bookit.genexis.dev/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('outlook.live.com', '/calendar/0/deeplink/compose', {
       'subject': '$serviceName at $businessName',
@@ -308,6 +327,16 @@ class CalendarSyncService {
       encoding: Uri.encodeFull(icsContent).contains('%') ? null : null,
     );
     */
+    // Gene - Dec, 19, 2026: trigger blob download on web instead of blocked data: URI navigation
+    if (kIsWeb) {
+      final downloaded = await triggerWebFileDownload(
+        content: icsContent,
+        filename: 'bookit-${booking.id}.ics',
+        mimeType: 'text/calendar;charset=utf-8',
+      );
+      if (downloaded) return true;
+    }
+
     // Gene - December, 2, 2026: Always encode .ics as UTF-8 so currency symbols (e.g., ₱) and Unicode names never corrupt
     final dataUri = Uri.dataFromString(
       icsContent,

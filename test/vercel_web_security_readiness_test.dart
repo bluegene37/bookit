@@ -20,7 +20,11 @@ void main() {
         final jsonMap =
             jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         expect(jsonMap['outputDirectory'], equals('build/web'));
+        /*
         expect(jsonMap['cleanUrls'], isTrue);
+        */
+        // Gene - Dec, 19, 2026: keep cleanUrls off so SPA rewrites to /index.html don't 404 on deep links
+        expect(jsonMap['cleanUrls'], isFalse);
 
         final rewrites = jsonMap['rewrites'] as List<dynamic>;
         expect(rewrites, isNotEmpty);
@@ -44,6 +48,11 @@ void main() {
         expect(
           headerMap['Content-Security-Policy'],
           contains('https://www.gstatic.com'),
+        );
+        // Gene - Dec, 19, 2026: CanvasKit fetches remote images through connect-src
+        expect(
+          headerMap['Content-Security-Policy'],
+          contains('https://images.unsplash.com'),
         );
         // Gene - Nov, 22, 2026: Ensure CSP allows free zero-key OpenStreetMap tiles and removes CartoDB
         expect(

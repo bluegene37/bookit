@@ -12,6 +12,8 @@ import '../../../../core/constants/supabase_config.dart';
 import '../../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly payments load error display
 import '../../../../core/utils/app_error_formatter.dart';
+// Gene - Dec, 19, 2026: use blob download on web for CSV ledger export
+import '../../../../core/utils/web_file_download.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
 import '../../../../core/widgets/neumorphic_button.dart';
 import '../../../../core/widgets/neumorphic_chip.dart';
@@ -182,12 +184,20 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
     final csvText = buffer.toString();
     await Clipboard.setData(ClipboardData(text: csvText));
     if (kIsWeb) {
+      /*
       final dataUri = Uri.parse(
         'data:text/csv;charset=utf-8,${Uri.encodeComponent(csvText)}',
       );
       try {
         await launchUrl(dataUri, mode: LaunchMode.platformDefault);
       } catch (_) {}
+      */
+      // Gene - Dec, 19, 2026: trigger blob download instead of data: URI navigation
+      await triggerWebFileDownload(
+        content: csvText,
+        filename: 'bookit-payments-ledger.csv',
+        mimeType: 'text/csv;charset=utf-8',
+      );
     }
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(

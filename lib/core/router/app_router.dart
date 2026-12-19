@@ -13,6 +13,8 @@ import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 // Gene - Nov, 22, 2026: Added AuthCallbackScreen import for bookit.genexis.dev email verification redirects
 import '../../features/auth/presentation/auth_callback_screen.dart';
+// Gene - Dec, 19, 2026: add check-in pass landing route for QR codes
+import '../../features/client_bookings/presentation/checkin_landing_screen.dart';
 
 // Gene - December, 2, 2026: Strictly validate post-login redirect targets to internal routes only (blocks open redirects like //evil.com or https://evil.com — fixes #22)
 String? sanitizeInternalRedirect(String? raw) {
@@ -32,6 +34,8 @@ String? sanitizeInternalRedirect(String? raw) {
     '/business/',
     '/book/',
     '/booking-return',
+    // Gene - Dec, 19, 2026: allow post-login redirect back to check-in links
+    '/checkin/',
   ];
   final path = uri.path;
   final allowed = allowedPrefixes.any(
@@ -145,6 +149,17 @@ final appRouter = GoRouter(
     ),
     */
 
+    // Gene - Dec, 19, 2026: handle QR boarding pass deep links
+    GoRoute(
+      path: '/checkin/:id',
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        return CheckInLandingScreen(
+          bookingId: id,
+          token: state.uri.queryParameters['token'],
+        );
+      },
+    ),
     // Gene - December, 2, 2026: Dedicated return landing route after Stripe Checkout redirects
     GoRoute(
       path: '/booking-return',

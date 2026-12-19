@@ -89,7 +89,11 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
 
   String _normalizedBaseUrl(StandeePresets presets) {
     final trimmed = presets.publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    /*
     return trimmed.isNotEmpty ? trimmed : 'https://bookit.app';
+    */
+    // Gene - Dec, 19, 2026: fall back to bookit.genexis.dev instead of bookit.app
+    return trimmed.isNotEmpty ? trimmed : 'https://bookit.genexis.dev';
   }
 
   String _bookingUrlFor(StandeePresets presets) =>

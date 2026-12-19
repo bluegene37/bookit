@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Gene - Nov, 08, 2026: Added flutter_web_plugins url_strategy import for clean path-based URLs on Vercel Web deployments
 import 'package:flutter_web_plugins/url_strategy.dart';
+// Gene - Dec, 19, 2026: import go_router so imperative push/go updates browser URL
+import 'package:go_router/go_router.dart';
 
 import 'core/theme/neumorphic_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
@@ -22,6 +24,8 @@ void main() async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
+  // Gene - Dec, 19, 2026: sync address bar on context.push() and context.go()
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   await SupabaseService.initialize();
   runApp(const ProviderScope(child: BookItApp()));
 }

@@ -15,6 +15,8 @@ import '../../../../models/business.dart';
 import '../../../../services/business_service.dart';
 import '../../../../services/supabase_service.dart';
 import '../../../booking_engine/domain/slot_calculator.dart';
+// Gene - Dec, 19, 2026: reuse next-open-day helper when opening reschedule dialog
+import '../../../booking_engine/providers/booking_wizard_provider.dart';
 
 class RescheduleBookingDialog extends ConsumerStatefulWidget {
   final Booking booking;
@@ -85,7 +87,27 @@ class _RescheduleBookingDialogState
               widget.booking.startTime!.isAfter(now)
           ? widget.booking.startTime!.add(const Duration(days: 1))
           : now.add(const Duration(days: 1));
+      /*
       _selectedDate = DateTime(base.year, base.month, base.day);
+      */
+      // Gene - Dec, 19, 2026: skip closed days on the default reschedule date
+      final biz =
+          ref
+              .read(businessDetailProvider(widget.booking.businessId))
+              .valueOrNull ??
+          SupabaseService.mockBusinesses
+              .where((b) => b.id == widget.booking.businessId)
+              .firstOrNull;
+      _selectedDate = biz != null
+          ? BookingWizardNotifier.findNextOpenDate(
+              biz,
+              from: DateTime(
+                base.year,
+                base.month,
+                base.day,
+              ).subtract(const Duration(days: 1)),
+            )
+          : DateTime(base.year, base.month, base.day);
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadLiveSlots());
     } else if (_isDaily) {
       final base =

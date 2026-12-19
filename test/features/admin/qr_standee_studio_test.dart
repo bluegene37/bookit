@@ -130,7 +130,14 @@ void main() {
     await tester.tap(copyBtn);
     await tester.pumpAndSettle();
 
+    /*
     expect(clipboardText, 'https://bookit.app/book/biz-101?ref=storefront_qr');
+    */
+    // Gene - Dec, 19, 2026: updated standee default URL assertion to bookit.genexis.dev
+    expect(
+      clipboardText,
+      'https://bookit.genexis.dev/book/biz-101?ref=storefront_qr',
+    );
     expect(find.text('Booking link copied to clipboard!'), findsOneWidget);
   });
 

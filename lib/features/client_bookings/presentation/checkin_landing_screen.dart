@@ -1,0 +1,283 @@
+// Gene - Dec, 19, 2026: deep-link landing page for QR boarding pass /checkin/:id links
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/neumorphic_colors.dart';
+import '../../../core/widgets/neumorphic_button.dart';
+import '../../../core/widgets/neumorphic_container.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../../../models/booking.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/booking_service.dart';
+
+class CheckInLandingScreen extends ConsumerWidget {
+  final String bookingId;
+  final String? token;
+
+  const CheckInLandingScreen({
+    super.key,
+    required this.bookingId,
+    this.token,
+  });
+
+  bool _matchesToken(Booking booking, String? rawToken) {
+    final trimmed = rawToken?.trim() ?? '';
+    if (trimmed.isEmpty) return true;
+    final lower = trimmed.toLowerCase();
+    if (booking.qrToken != null &&
+        booking.qrToken!.trim().toLowerCase() == lower) {
+      return true;
+    }
+    final prefix = booking.id.length >= 6
+        ? booking.id.substring(0, 6).toLowerCase()
+        : booking.id.toLowerCase();
+    return lower == prefix;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
+
+    final bookings = ref.watch(bookingsProvider);
+    final user = ref.watch(authProvider).user;
+
+    final candidate = bookings
+        .where((b) => b.id.toLowerCase() == bookingId.trim().toLowerCase())
+        .firstOrNull;
+    final booking =
+        (candidate != null && _matchesToken(candidate, token))
+        ? candidate
+        : null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Booking Check-In Pass'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back to Discovery',
+          onPressed: () => context.go('/'),
+        ),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: booking == null
+                ? NeumorphicContainer(
+                    borderRadius: 24,
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.qr_code_2_rounded,
+                          size: 56,
+                          color: NeumorphicColors.warningFor(isDark),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Booking Pass Not Found',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'This check-in pass could not be verified or no longer exists.',
+                          style: TextStyle(fontSize: 13, color: textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
+                        NeumorphicButton(
+                          isPrimary: true,
+                          onPressed: () => context.go('/'),
+                          child: const Text('Back to Discovery'),
+                        ),
+                      ],
+                    ),
+                  )
+                : NeumorphicContainer(
+                    borderRadius: 24,
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.verified_rounded,
+                                size: 24,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Verified Check-In Pass',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Ref #${booking.formattedId}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            StatusBadge(status: booking.status),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        _detailRow(
+                          'Business',
+                          booking.businessName ?? 'BookIt Business',
+                          textPrimary,
+                          textSecondary,
+                        ),
+                        const SizedBox(height: 10),
+                        _detailRow(
+                          'Service',
+                          booking.serviceName ?? 'Appointment',
+                          textPrimary,
+                          textSecondary,
+                        ),
+                        const SizedBox(height: 10),
+                        _detailRow(
+                          'Schedule',
+                          booking.formattedSchedule,
+                          textPrimary,
+                          textSecondary,
+                        ),
+                        if (booking.clientName != null &&
+                            booking.clientName!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _detailRow(
+                            'Guest',
+                            booking.clientName!,
+                            textPrimary,
+                            textSecondary,
+                          ),
+                        ],
+                        if (booking.staffName != null &&
+                            booking.staffName!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _detailRow(
+                            'Provider',
+                            booking.staffName!,
+                            textPrimary,
+                            textSecondary,
+                          ),
+                        ],
+                        if (booking.isHomeService) ...[
+                          const SizedBox(height: 10),
+                          _detailRow(
+                            'Fulfillment',
+                            'Home-Service Dispatch',
+                            textPrimary,
+                            textSecondary,
+                          ),
+                          if (booking
+                              .parsedServiceAddress
+                              .singleLineSummary
+                              .isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            _detailRow(
+                              'Address',
+                              booking.parsedServiceAddress.singleLineSummary,
+                              textPrimary,
+                              textSecondary,
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: 24),
+                        if (user?.canAccessAdminPortal == true) ...[
+                          NeumorphicButton(
+                            isPrimary: true,
+                            onPressed: () => context.go('/admin'),
+                            child: const Text('Open Reception Queue'),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        NeumorphicButton(
+                          isPrimary: user?.canAccessAdminPortal != true,
+                          onPressed: () => context.go('/my-bookings'),
+                          child: const Text('View My Bookings'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextButton(
+                          onPressed: () => context.go('/'),
+                          child: const Text('Back to Discovery'),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(
+    String label,
+    String value,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

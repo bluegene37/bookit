@@ -130,12 +130,27 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
                             color: NeumorphicColors.warningFor(isDark),
                           ),
                           const SizedBox(width: 4),
+                          /*
                           Text(
                             'Peak at ${peakHour.hourLabel}',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: NeumorphicColors.warningFor(isDark),
+                            ),
+                          ),
+                          */
+                          // Gene - Dec, 19, 2026: wrap peak label in Flexible so 2-digit hours don't overflow on 320px at 1.5x text scale
+                          Flexible(
+                            child: Text(
+                              'Peak at ${peakHour.hourLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: NeumorphicColors.warningFor(isDark),
+                              ),
                             ),
                           ),
                         ],

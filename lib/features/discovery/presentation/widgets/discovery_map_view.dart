@@ -28,14 +28,46 @@ class DiscoveryMapView extends ConsumerStatefulWidget {
   ConsumerState<DiscoveryMapView> createState() => _DiscoveryMapViewState();
 }
 
+class _RegionCluster {
+  final String label;
+  final double anchorLat;
+  final double anchorLng;
+  final List<Business> businesses;
+
+  _RegionCluster({
+    required this.label,
+    required this.anchorLat,
+    required this.anchorLng,
+    required this.businesses,
+  });
+}
+
 class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
   late final MapController _mapController;
   bool _isLocating = false;
+  // Gene - Dec, 19, 2026: track active region cluster so Fit All stays at city scale
+  int _activeRegionIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _mapController = MapController();
+  }
+
+  @override
+  void didUpdateWidget(covariant DiscoveryMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final branding = ref.read(activePlatformConfigProvider).branding;
+    final clusters = _buildRegionClusters(
+      widget.businesses,
+      branding.defaultLatitude,
+      branding.defaultLongitude,
+    );
+    if (clusters.isEmpty) {
+      _activeRegionIndex = 0;
+    } else if (_activeRegionIndex >= clusters.length) {
+      _activeRegionIndex = 0;
+    }
   }
 
   // Gene - December, 2, 2026: Dispose MapController on unmount to prevent listener leaks (#36)
@@ -45,6 +77,57 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
     super.dispose();
   }
 
+  String _clusterLabelFor(Business b, int fallbackIndex) {
+    final rawCity = b.city?.trim() ?? '';
+    if (rawCity.isNotEmpty) {
+      if (rawCity.contains('/')) {
+        final parts = rawCity
+            .split('/')
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty)
+            .toList();
+        if (parts.length >= 2) return parts[1];
+        if (parts.isNotEmpty) return parts.first;
+      }
+      return rawCity;
+    }
+    return 'Region $fallbackIndex';
+  }
+
+  List<_RegionCluster> _buildRegionClusters(
+    List<Business> businesses,
+    double defLat,
+    double defLng,
+  ) {
+    final clusters = <_RegionCluster>[];
+    for (final b in businesses) {
+      final lat = b.latitude ?? defLat;
+      final lng = b.longitude ?? defLng;
+      _RegionCluster? target;
+      for (final c in clusters) {
+        if ((lat - c.anchorLat).abs() <= 15.0 &&
+            (lng - c.anchorLng).abs() <= 15.0) {
+          target = c;
+          break;
+        }
+      }
+      if (target != null) {
+        target.businesses.add(b);
+      } else {
+        clusters.add(
+          _RegionCluster(
+            label: _clusterLabelFor(b, clusters.length + 1),
+            anchorLat: lat,
+            anchorLng: lng,
+            businesses: [b],
+          ),
+        );
+      }
+    }
+    return clusters;
+  }
+
+  /*
   LatLngBounds _calculateBounds() {
     // Gene - Nov, 22, 2026: Resolve default coordinates from DB-driven branding config
     final branding = ref.read(activePlatformConfigProvider).branding;
@@ -88,6 +171,75 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
       );
     } catch (_) {}
   }
+  */
+  // Gene - Dec, 19, 2026: fit bounds per region cluster instead of spanning across the Pacific
+  LatLngBounds _calculateBounds({int? regionIndex}) {
+    final branding = ref.read(activePlatformConfigProvider).branding;
+    final defLat = branding.defaultLatitude;
+    final defLng = branding.defaultLongitude;
+    if (widget.businesses.isEmpty) {
+      return LatLngBounds(
+        LatLng(defLat - 0.06, defLng - 0.08),
+        LatLng(defLat + 0.06, defLng + 0.08),
+      );
+    }
+
+    final clusters = _buildRegionClusters(widget.businesses, defLat, defLng);
+    int resolvedIdx =
+        regionIndex ?? _activeRegionIndex.clamp(0, clusters.length - 1);
+    if (regionIndex == null) {
+      final selected = ref.read(selectedDiscoveryBusinessProvider);
+      if (selected != null) {
+        final matchIdx = clusters.indexWhere(
+          (c) => c.businesses.any((b) => b.id == selected.id),
+        );
+        if (matchIdx != -1) resolvedIdx = matchIdx;
+      }
+    }
+    final scoped = clusters[resolvedIdx.clamp(0, clusters.length - 1)]
+        .businesses;
+
+    double minLat = 90.0, maxLat = -90.0;
+    double minLng = 180.0, maxLng = -180.0;
+
+    for (final b in scoped) {
+      final lat = b.latitude ?? defLat;
+      final lng = b.longitude ?? defLng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+
+    if (minLat == maxLat && minLng == maxLng) {
+      minLat -= 0.02;
+      maxLat += 0.02;
+      minLng -= 0.02;
+      maxLng += 0.02;
+    }
+
+    return LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng));
+  }
+
+  void _fitAllPins({int? regionIndex}) {
+    try {
+      final bounds = _calculateBounds(regionIndex: regionIndex);
+      _mapController.fitCamera(
+        CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(50)),
+      );
+    } catch (_) {}
+  }
+
+  void _selectRegion(int idx, List<_RegionCluster> clusters) {
+    if (idx < 0 || idx >= clusters.length) return;
+    setState(() => _activeRegionIndex = idx);
+    final selected = ref.read(selectedDiscoveryBusinessProvider);
+    if (selected != null &&
+        !clusters[idx].businesses.any((b) => b.id == selected.id)) {
+      ref.read(selectedDiscoveryBusinessProvider.notifier).state = null;
+    }
+    _fitAllPins(regionIndex: idx);
+  }
 
   Future<void> _locateUser() async {
     setState(() => _isLocating = true);
@@ -121,6 +273,10 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
     final branding = ref.watch(activePlatformConfigProvider).branding;
     final defLat = branding.defaultLatitude;
     final defLng = branding.defaultLongitude;
+    final clusters = _buildRegionClusters(widget.businesses, defLat, defLng);
+    final activeRegion = clusters.isEmpty
+        ? 0
+        : _activeRegionIndex.clamp(0, clusters.length - 1);
 
     /*
     // Gene - Nov 06, 2026: CARTO basemaps now return an "API KEY REQUIRED" watermark without a key
@@ -218,6 +374,93 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
             ),
           ],
         ),
+
+        // Gene - Dec, 19, 2026: show region switcher pills when businesses span multiple regions
+        if (clusters.length > 1)
+          Positioned(
+            top: 44,
+            left: 10,
+            right: 68,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(clusters.length, (idx) {
+                  final cluster = clusters[idx];
+                  final isActive = idx == activeRegion;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      button: true,
+                      selected: isActive,
+                      label:
+                          '${cluster.label} region (${cluster.businesses.length})',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _selectRegion(idx, clusters),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          alignment: Alignment.center,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? NeumorphicColors.tealPrimary
+                                  : (isDark
+                                        ? const Color(0xFF1E2330)
+                                              .withValues(alpha: 0.94)
+                                        : Colors.white.withValues(alpha: 0.95)),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isActive
+                                    ? NeumorphicColors.tealPrimary
+                                    : (isDark
+                                          ? Colors.white24
+                                          : Colors.black12),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.location_on_rounded,
+                                  size: 14,
+                                  color: isActive ? Colors.white : accent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${cluster.label} (${cluster.businesses.length})',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: isActive
+                                        ? Colors.white
+                                        : (isDark
+                                              ? NeumorphicColors.darkTextPrimary
+                                              : NeumorphicColors
+                                                    .lightTextPrimary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
 
         // Floating Map Controls: "Locate Me" & "Fit All"
         Positioned(

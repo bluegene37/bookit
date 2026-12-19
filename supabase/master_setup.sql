@@ -1051,10 +1051,25 @@ VALUES
         }'::jsonb,
         'Dynamic CRM segmentation thresholds and industry-aware dossier alert flag presets'
     ),
+    /*
     (
         'standee_presets',
         '{
             "public_base_url": "https://bookit.app",
+            "headlines": [
+                "Scan to Book in 30 Seconds",
+                "Walk-Ins Welcome — Check Today''s Openings",
+                "Reserve Your Spot Now"
+            ]
+        }'::jsonb,
+        'Public booking link base URL and headline presets for QR Standee Studio'
+    ),
+    */
+    -- Gene - Dec, 19, 2026: point default standee base URL at bookit.genexis.dev
+    (
+        'standee_presets',
+        '{
+            "public_base_url": "https://bookit.genexis.dev",
             "headlines": [
                 "Scan to Book in 30 Seconds",
                 "Walk-Ins Welcome — Check Today''s Openings",
