@@ -73,4 +73,20 @@ class ClientCrmProfile {
       appointmentHistory: appointmentHistory ?? this.appointmentHistory,
     );
   }
+
+  // Gene - Dec, 23, 2026: compare CRM profiles by id and summary fields
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ClientCrmProfile &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          statusTag == other.statusTag &&
+          totalSpend == other.totalSpend &&
+          totalVisits == other.totalVisits &&
+          noShowCount == other.noShowCount;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, statusTag, totalSpend, totalVisits, noShowCount);
 }

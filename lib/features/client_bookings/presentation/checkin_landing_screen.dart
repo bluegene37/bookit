@@ -3,23 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/supabase_config.dart';
 import '../../../core/theme/neumorphic_colors.dart';
+import '../../../core/utils/app_error_formatter.dart';
 import '../../../core/widgets/neumorphic_button.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../models/booking.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/booking_service.dart';
+import '../../../services/supabase_service.dart';
 
 class CheckInLandingScreen extends ConsumerWidget {
   final String bookingId;
   final String? token;
 
-  const CheckInLandingScreen({
-    super.key,
-    required this.bookingId,
-    this.token,
-  });
+  const CheckInLandingScreen({super.key, required this.bookingId, this.token});
 
   bool _matchesToken(Booking booking, String? rawToken) {
     final trimmed = rawToken?.trim() ?? '';
@@ -54,10 +53,15 @@ class CheckInLandingScreen extends ConsumerWidget {
     final candidate = bookings
         .where((b) => b.id.toLowerCase() == bookingId.trim().toLowerCase())
         .firstOrNull;
-    final booking =
-        (candidate != null && _matchesToken(candidate, token))
+    final booking = (candidate != null && _matchesToken(candidate, token))
         ? candidate
         : null;
+    final isLiveOrRelease =
+        SupabaseService.client != null || !SupabaseConfig.isDemoModeEnabled;
+    final needsSignIn = booking == null && user == null && isLiveOrRelease;
+    final encodedSelf = Uri.encodeComponent(
+      '/checkin/$bookingId${token != null && token!.trim().isNotEmpty ? '?token=${token!.trim()}' : ''}',
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -81,13 +85,19 @@ class CheckInLandingScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.qr_code_2_rounded,
+                          needsSignIn
+                              ? Icons.lock_outline_rounded
+                              : Icons.qr_code_2_rounded,
                           size: 56,
-                          color: NeumorphicColors.warningFor(isDark),
+                          color: needsSignIn
+                              ? accent
+                              : NeumorphicColors.warningFor(isDark),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Booking Pass Not Found',
+                          needsSignIn
+                              ? 'Sign In to Verify Pass'
+                              : 'Booking Pass Not Found',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
@@ -97,16 +107,31 @@ class CheckInLandingScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'This check-in pass could not be verified or no longer exists.',
+                          needsSignIn
+                              ? 'Sign in with your guest, staff, or owner account to view and verify this check-in pass.'
+                              : 'This check-in pass could not be verified or no longer exists.',
                           style: TextStyle(fontSize: 13, color: textSecondary),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
-                        NeumorphicButton(
-                          isPrimary: true,
-                          onPressed: () => context.go('/'),
-                          child: const Text('Back to Discovery'),
-                        ),
+                        if (needsSignIn) ...[
+                          NeumorphicButton(
+                            isPrimary: true,
+                            onPressed: () =>
+                                context.go('/login?redirect=$encodedSelf'),
+                            child: const Text('Sign In to Verify Pass'),
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton(
+                            onPressed: () => context.go('/'),
+                            child: const Text('Back to Discovery'),
+                          ),
+                        ] else
+                          NeumorphicButton(
+                            isPrimary: true,
+                            onPressed: () => context.go('/'),
+                            child: const Text('Back to Discovery'),
+                          ),
                       ],
                     ),
                   )
@@ -221,8 +246,50 @@ class CheckInLandingScreen extends ConsumerWidget {
                         ],
                         const SizedBox(height: 24),
                         if (user?.canAccessAdminPortal == true) ...[
+                          if (booking.status == 'confirmed') ...[
+                            // Gene - Dec, 23, 2026: one-tap check-in for reception staff and owners
+                            NeumorphicButton(
+                              isPrimary: true,
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                try {
+                                  await ref
+                                      .read(bookingsProvider.notifier)
+                                      .checkInBooking(booking.id);
+                                  if (!context.mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: const Text(
+                                        'Guest checked in successfully.',
+                                      ),
+                                      backgroundColor:
+                                          NeumorphicColors.successFor(isDark),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        AppErrorFormatter.format(
+                                          e,
+                                          context: AppErrorContext.booking,
+                                        ),
+                                      ),
+                                      backgroundColor:
+                                          NeumorphicColors.errorFor(isDark),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Check In Guest Now'),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           NeumorphicButton(
-                            isPrimary: true,
+                            isPrimary: booking.status != 'confirmed',
                             onPressed: () => context.go('/admin'),
                             child: const Text('Open Reception Queue'),
                           ),

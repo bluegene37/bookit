@@ -309,19 +309,23 @@ void main() {
   });
 
   group('Repository Domain Config Checks', () {
-    test(
-      'supabase/config.toml and shared stripe helper allow bookit.genexis.dev',
-      () {
-        final configToml = File('supabase/config.toml').readAsStringSync();
-        expect(configToml, contains('site_url = "https://bookit.genexis.dev"'));
-        expect(configToml, contains('"https://bookit.genexis.dev/**"'));
-        expect(configToml, contains('enable_confirmations = true'));
+    test('supabase/config.toml and shared stripe helper allow bookit.genexis.dev', () {
+      final configToml = File('supabase/config.toml').readAsStringSync();
+      expect(configToml, contains('site_url = "https://bookit.genexis.dev"'));
+      expect(configToml, contains('"https://bookit.genexis.dev/**"'));
+      expect(configToml, contains('enable_confirmations = true'));
 
-        final stripeHelper = File('supabase/functions/_shared/stripe.ts')
-            .readAsStringSync();
-        expect(stripeHelper, contains("hostname === 'bookit.genexis.dev'"));
+      final stripeHelper = File('supabase/functions/_shared/stripe.ts')
+          .readAsStringSync();
+      expect(stripeHelper, contains("hostname === 'bookit.genexis.dev'"));
+      /*
         expect(stripeHelper, contains("hostname.endsWith('.genexis.dev')"));
-      },
-    );
+        */
+      // Gene - Dec, 23, 2026: wildcard subdomain trust removed; exact host only
+      expect(
+        stripeHelper,
+        contains("return parsed.hostname === 'bookit.genexis.dev';"),
+      );
+    });
   });
 }

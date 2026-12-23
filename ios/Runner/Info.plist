@@ -29,6 +29,15 @@
 	<string>BookIt uses your camera to scan client QR boarding passes at reception check-in.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>BookIt uses your location to discover nearby venues and pin your home-service dispatch address.</string>
+	<!-- Gene - Dec, 23, 2026: required iOS keys for tracelet plugin -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>BookIt uses your location to discover nearby venues and keep home-service dispatch updates accurate.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>BookIt uses motion activity to improve location accuracy and save battery during home-service trips.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -113,4 +113,17 @@ class Review {
       'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
+
+  // Gene - Dec, 23, 2026: compare reviews by id
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Review &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          rating == other.rating &&
+          comment == other.comment;
+
+  @override
+  int get hashCode => Object.hash(id, rating, comment);
 }

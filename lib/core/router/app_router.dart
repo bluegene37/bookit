@@ -127,9 +127,25 @@ final appRouter = GoRouter(
         return UniversalBookingScreen(businessId: id);
       },
     ),
+    /*
     GoRoute(
       path: '/my-bookings',
       builder: (context, state) => const ClientBookingsScreen(),
+    ),
+    */
+    // Gene - Dec, 23, 2026: forward booking, payment return, and reschedule query params
+    GoRoute(
+      path: '/my-bookings',
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        final returnStatus =
+            q['status'] ?? (q['payment_pending'] == 'true' ? 'pending' : null);
+        return ClientBookingsScreen(
+          highlightedBookingId: q['booking_id'],
+          paymentReturnStatus: returnStatus,
+          rescheduleBookingId: q['reschedule'],
+        );
+      },
     ),
     GoRoute(
       path: '/notifications',
@@ -160,10 +176,26 @@ final appRouter = GoRouter(
         );
       },
     ),
+    /*
     // Gene - December, 2, 2026: Dedicated return landing route after Stripe Checkout redirects
     GoRoute(
       path: '/booking-return',
       builder: (context, state) => const ClientBookingsScreen(),
+    ),
+    */
+    // Gene - Dec, 23, 2026: pass Stripe Checkout return params into ClientBookingsScreen
+    GoRoute(
+      path: '/booking-return',
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        final returnStatus =
+            q['status'] ?? (q['payment_pending'] == 'true' ? 'pending' : null);
+        return ClientBookingsScreen(
+          highlightedBookingId: q['booking_id'],
+          paymentReturnStatus: returnStatus,
+          rescheduleBookingId: q['reschedule'],
+        );
+      },
     ),
     // Gene - Nov, 05, 2026: Enabled universal cross-platform access to /admin so business owners can manage practices on Mobile, Tablet, Desktop, and Web
     GoRoute(

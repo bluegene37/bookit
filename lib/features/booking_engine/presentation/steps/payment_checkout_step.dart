@@ -738,6 +738,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
     required bool isDark,
   }) {
     final isSelected = _activeMethod == id;
+    /*
     return GestureDetector(
       onTap: () => _selectMethod(id),
       child: NeumorphicContainer(
@@ -767,6 +768,69 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+    */
+    // Gene - Dec, 23, 2026: make payment method chips keyboard-navigable with 48dp height and semantics
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _selectMethod(id);
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _selectMethod(id),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              child: NeumorphicContainer(
+                borderRadius: 14.0,
+                isInset: isSelected,
+                border: isSelected
+                    ? Border.all(color: accent, width: 1.8)
+                    : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: isSelected
+                          ? accent
+                          : (isDark ? Colors.white70 : Colors.black54),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? accent
+                            : (isDark ? Colors.white : Colors.black87),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

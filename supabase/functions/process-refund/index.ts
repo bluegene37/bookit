@@ -4,12 +4,20 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 // import { getCorsHeaders, getStripeClient } from '../_shared/stripe.ts';
 // Gene - Dec, 3, 2026: import toStripeMinorUnits for zero-decimal currency refunds
-import { getCorsHeaders, getStripeClient, toStripeMinorUnits } from '../_shared/stripe.ts';
+// Gene - Dec, 23, 2026: import parseJsonBody helper
+import { getCorsHeaders, getStripeClient, toStripeMinorUnits, parseJsonBody } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: responseCors });
+  }
+  // Gene - Dec, 23, 2026: reject non-POST methods
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 405 },
+    );
   }
 
   try {
@@ -21,7 +29,21 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     const { payment_id, booking_id, amount, reason = 'requested_by_customer' } = await req.json();
+    */
+    // Gene - Dec, 23, 2026: return 400 on malformed JSON body
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON request body.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+    const payment_id = typeof parsedBody.data.payment_id === 'string' ? parsedBody.data.payment_id : undefined;
+    const booking_id = typeof parsedBody.data.booking_id === 'string' ? parsedBody.data.booking_id : undefined;
+    const amount = parsedBody.data.amount;
+    const reason = typeof parsedBody.data.reason === 'string' ? parsedBody.data.reason : 'requested_by_customer';
 
     if (!payment_id || !booking_id) {
       return new Response(
@@ -49,7 +71,9 @@ serve(async (req: Request) => {
       .from('bookings')
       // .select('id, business_id, client_id, total_price, amount_paid, businesses (owner_id, name)')
       // Gene - Dec, 3, 2026: include booking status so amount_due stays reconciled after refunds
-      .select('id, business_id, client_id, status, total_price, amount_paid, businesses (owner_id, name)')
+      // .select('id, business_id, client_id, status, total_price, amount_paid, businesses (owner_id, name)')
+      // Gene - Dec, 23, 2026: include Connect fields so reverse_transfer only runs on Connect charges
+      .select('id, business_id, client_id, status, total_price, amount_paid, businesses (owner_id, name, stripe_account_id, stripe_charges_enabled)')
       .eq('id', booking_id)
       .single();
 
@@ -170,6 +194,7 @@ serve(async (req: Request) => {
       const refundAmountCents = toStripeMinorUnits(refundAmount, payCurrency);
       const idempotencyKey = `refund_${payment.id}_${toStripeMinorUnits(alreadyRefunded, payCurrency)}_${refundAmountCents}`;
 
+      /*
       const stripeRefund = await stripe.refunds.create(
         {
           payment_intent: payment.stripe_payment_intent_id,
@@ -181,6 +206,22 @@ serve(async (req: Request) => {
         },
         { idempotencyKey },
       );
+      */
+      // Gene - Dec, 23, 2026: only set reverse_transfer when the business uses Stripe Connect
+      const isConnectCharge = Boolean(
+        booking.businesses?.stripe_account_id && booking.businesses?.stripe_charges_enabled,
+      );
+      const refundParams: Record<string, unknown> = {
+        payment_intent: payment.stripe_payment_intent_id,
+        amount: refundAmountCents,
+        reason: ['duplicate', 'fraudulent', 'requested_by_customer'].includes(reason)
+          ? reason
+          : 'requested_by_customer',
+      };
+      if (isConnectCharge) {
+        refundParams.reverse_transfer = true;
+      }
+      const stripeRefund = await stripe.refunds.create(refundParams, { idempotencyKey });
       stripeRefundId = stripeRefund.id;
     }
 
@@ -200,6 +241,25 @@ serve(async (req: Request) => {
       .single();
 
     if (insRefErr) {
+      // Gene - Dec, 23, 2026: return existing refund row on duplicate Stripe refund id instead of double-subtracting amount_paid
+      if (insRefErr.code === '23505' && stripeRefundId) {
+        const { data: existingRef } = await supabaseAdmin
+          .from('refunds')
+          .select('id, amount')
+          .eq('stripe_refund_id', stripeRefundId)
+          .maybeSingle();
+        if (existingRef) {
+          return new Response(
+            JSON.stringify({
+              refund_id: existingRef.id,
+              stripe_refund_id: stripeRefundId,
+              amount_refunded: Number(existingRef.amount ?? refundAmount),
+              status: payment.payment_status,
+            }),
+            { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
+          );
+        }
+      }
       console.error('[process-refund] Failed to insert refund record:', insRefErr);
       return new Response(
         JSON.stringify({ error: 'Failed to record refund ledger entry.' }),
@@ -215,6 +275,10 @@ serve(async (req: Request) => {
 
     if (updPayErr) {
       console.error('[process-refund] Failed to update payment status:', updPayErr);
+      return new Response(
+        JSON.stringify({ error: 'Refund recorded, but payment status update failed.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+      );
     }
 
     const updatedPaid = Number(Math.max(0, Number(booking.amount_paid ?? 0) - refundAmount).toFixed(2));
@@ -235,6 +299,10 @@ serve(async (req: Request) => {
 
     if (updBkErr) {
       console.error('[process-refund] Failed to update booking payment status:', updBkErr);
+      return new Response(
+        JSON.stringify({ error: 'Refund recorded, but booking balance update failed.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 500 },
+      );
     }
 
     if (booking.client_id) {

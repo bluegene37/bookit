@@ -8,12 +8,21 @@ import {
   getStripeClient,
   isAllowedRedirectUrl,
   getPublicAppUrl,
+  // Gene - Dec, 23, 2026: safe JSON parser helper
+  parseJsonBody,
 } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: responseCors });
+  }
+  // Gene - Dec, 23, 2026: reject non-POST methods
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 405 },
+    );
   }
 
   try {
@@ -25,7 +34,21 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     const { business_id, action = 'onboard', return_url, refresh_url } = await req.json();
+    */
+    // Gene - Dec, 23, 2026: return 400 on malformed JSON body
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON request body.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+    const business_id = typeof parsedBody.data.business_id === 'string' ? parsedBody.data.business_id : undefined;
+    const action = typeof parsedBody.data.action === 'string' ? parsedBody.data.action : 'onboard';
+    const return_url = typeof parsedBody.data.return_url === 'string' ? parsedBody.data.return_url : undefined;
+    const refresh_url = typeof parsedBody.data.refresh_url === 'string' ? parsedBody.data.refresh_url : undefined;
 
     if (!business_id) {
       return new Response(
@@ -99,6 +122,7 @@ serve(async (req: Request) => {
     let stripeAccountId = business.stripe_account_id;
 
     if (!stripeAccountId) {
+      /*
       const account = await stripe.accounts.create({
         type: 'express',
         email: business.contact_email || user.email || undefined,
@@ -110,6 +134,22 @@ serve(async (req: Request) => {
           name: business.name,
         },
       });
+      */
+      // Gene - Dec, 23, 2026: pass idempotency key so double-clicks don't create duplicate Express accounts
+      const account = await stripe.accounts.create(
+        {
+          type: 'express',
+          email: business.contact_email || user.email || undefined,
+          capabilities: {
+            card_payments: { requested: true },
+            transfers: { requested: true },
+          },
+          business_profile: {
+            name: business.name,
+          },
+        },
+        { idempotencyKey: `connect_acct_${business.id}` },
+      );
       stripeAccountId = account.id;
 
       const { error: saveErr } = await supabaseAdmin
@@ -127,11 +167,37 @@ serve(async (req: Request) => {
     }
 
     if (action === 'login_link' || action === 'dashboard') {
+      /*
       const loginLink = await stripe.accounts.createLoginLink(stripeAccountId);
       return new Response(
         JSON.stringify({ url: loginLink.url, stripe_account_id: stripeAccountId }),
         { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
       );
+      */
+      // Gene - Dec, 23, 2026: check onboarding completion before requesting Express login link
+      try {
+        const accountInfo = await stripe.accounts.retrieve(stripeAccountId);
+        if (!accountInfo.details_submitted) {
+          return new Response(
+            JSON.stringify({ error: 'Please complete Stripe Connect onboarding before opening the Express dashboard.' }),
+            { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+          );
+        }
+        const loginLink = await stripe.accounts.createLoginLink(stripeAccountId);
+        return new Response(
+          JSON.stringify({ url: loginLink.url, stripe_account_id: stripeAccountId }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
+        );
+      } catch (loginErr) {
+        const msg = loginErr instanceof Error ? loginErr.message.toLowerCase() : '';
+        if (msg.includes('onboarding') || msg.includes('not completed')) {
+          return new Response(
+            JSON.stringify({ error: 'Please complete Stripe Connect onboarding before opening the Express dashboard.' }),
+            { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+          );
+        }
+        throw loginErr;
+      }
     }
 
     const defaultAdminUrl = `${getPublicAppUrl()}/admin`;

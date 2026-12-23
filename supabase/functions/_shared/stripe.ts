@@ -47,7 +47,11 @@ export function isTrustedOrigin(originOrUrl: string): boolean {
     const allowlist = getAllowedOrigins().map((o) => o.toLowerCase());
     if (allowlist.includes(normalizedOrigin)) return true;
 
+    /*
     return parsed.hostname === 'bookit.genexis.dev' || parsed.hostname.endsWith('.genexis.dev');
+    */
+    // Gene - Dec, 23, 2026: only trust exact primary hostname unless explicitly listed in ALLOWED_ORIGINS
+    return parsed.hostname === 'bookit.genexis.dev';
   } catch {
     return false;
   }
@@ -102,6 +106,34 @@ export function isZeroDecimalCurrency(currency: string): boolean {
 
 export function toStripeMinorUnits(amount: number, currency: string): number {
   return isZeroDecimalCurrency(currency) ? Math.round(amount) : Math.round(amount * 100);
+}
+
+// Gene - Dec, 23, 2026: constant-time string comparison for cron and service secrets
+export function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+// Gene - Dec, 23, 2026: parse JSON body safely so bad payloads return 400 instead of 500
+export async function parseJsonBody(
+  req: Request,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false }> {
+  try {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false };
+    }
+    return { ok: true, data: parsed as Record<string, unknown> };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export function fromStripeMinorUnits(minorAmount: number, currency: string): number {

@@ -211,6 +211,7 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
     );
   }
 
+  /*
   // Financial calculation helpers
   double get _grossVolume {
     return widget.payments
@@ -222,6 +223,37 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
     return widget.payments
         .where((p) => p.paymentStatus != 'refunded')
         .fold(0.0, (sum, p) => sum + p.netAmount);
+  }
+  */
+  // Gene - Dec, 23, 2026: count only settled payments (succeeded / partially_refunded) in Gross Volume and Net Payouts
+  bool _isSettledPayment(Payment p) =>
+      p.paymentStatus == 'succeeded' || p.paymentStatus == 'partially_refunded';
+
+  int get _settledCount => widget.payments.where(_isSettledPayment).length;
+
+  int get _pendingCount =>
+      widget.payments.where((p) => p.paymentStatus == 'pending').length;
+
+  double get _grossVolume {
+    return widget.payments
+        .where(_isSettledPayment)
+        .fold(0.0, (sum, p) => sum + p.grossAmount);
+  }
+
+  double get _netPayouts {
+    final bookingById = {
+      for (final b in (widget.bookings ?? const <Booking>[])) b.id: b,
+    };
+    return widget.payments.where(_isSettledPayment).fold(0.0, (sum, p) {
+      if (p.paymentStatus == 'partially_refunded') {
+        final bk = bookingById[p.bookingId];
+        if (bk != null && bk.amountPaid >= 0 && bk.amountPaid < p.grossAmount) {
+          final refunded = p.grossAmount - bk.amountPaid;
+          return sum + (p.netAmount - refunded).clamp(0.0, p.netAmount);
+        }
+      }
+      return sum + p.netAmount;
+    });
   }
 
   // Gene - Nov, 22, 2026: Compute true balancesDue from booking.amountDue across active bookings rather than estimating 50% of deposit payments
@@ -470,8 +502,13 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       ),
                       icon: Icons.monetization_on_rounded,
                       accentColor: accent,
+                      /*
                       subtitle:
                           '${widget.payments.length} transactions processed',
+                      */
+                      subtitle: _pendingCount > 0
+                          ? '$_settledCount settled, $_pendingCount pending'
+                          : '$_settledCount settled transactions',
                     ),
                   ),
                   SizedBox(

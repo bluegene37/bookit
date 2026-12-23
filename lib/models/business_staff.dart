@@ -408,4 +408,15 @@ class BusinessStaff {
       },
     };
   }
+
+  // Gene - Dec, 23, 2026: compare staff records by id
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BusinessStaff &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

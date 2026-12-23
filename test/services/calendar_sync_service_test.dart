@@ -105,7 +105,11 @@ void main() {
       expect(ics, contains('DTSTART:20261115T100000Z'));
       expect(ics, contains('DTEND:20261115T104500Z'));
       expect(ics, contains('SUMMARY:Comprehensive Exam at Apex Dental Care'));
+      /*
       expect(ics, contains('LOCATION:742 Evergreen Suites, San Francisco'));
+      */
+      // Gene - Dec, 23, 2026: match RFC 5545 escaped comma in LOCATION
+      expect(ics, contains(r'LOCATION:742 Evergreen Suites\, San Francisco'));
       expect(ics, contains('STATUS:CONFIRMED'));
       expect(ics, contains('BEGIN:VALARM'));
       expect(ics, contains('TRIGGER:-PT2H'));

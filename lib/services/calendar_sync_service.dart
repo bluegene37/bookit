@@ -8,6 +8,8 @@ import '../models/booking.dart';
 import '../models/business.dart';
 import '../models/service_item.dart';
 import '../models/business_staff.dart';
+// Gene - Dec, 23, 2026: use configured public app base URL for calendar links
+import '../core/constants/supabase_config.dart';
 // Gene - Dec, 19, 2026: use blob download helper on web so browsers allow .ics files
 import '../core/utils/web_file_download.dart';
 
@@ -34,11 +36,23 @@ class CalendarSyncService {
     return '$y$m$d';
   }
 
+  /*
   // Gene - December, 2, 2026: Sanitize newlines/carriage returns for RFC 5545 single-line ICS property safety
   static String _sanitizeIcsText(String value) {
     return value
         .replaceAll('\r\n', '\\n')
         .replaceAll('\n', '\\n')
+        .replaceAll('\r', '');
+  }
+  */
+  // Gene - Dec, 23, 2026: escape backslash, semicolon, comma, and newlines per RFC 5545 section 3.3.11
+  static String _sanitizeIcsText(String value) {
+    return value
+        .replaceAll(r'\', r'\\')
+        .replaceAll(';', r'\;')
+        .replaceAll(',', r'\,')
+        .replaceAll('\r\n', r'\n')
+        .replaceAll('\n', r'\n')
         .replaceAll('\r', '');
   }
 
@@ -96,9 +110,10 @@ class CalendarSyncService {
         : 'bookit.app';
     */
     // Gene - Dec, 19, 2026: point default calendar links at bookit.genexis.dev
+    // Gene - Dec, 23, 2026: default calendar links to SupabaseConfig.normalizedAppBaseUrl
     final baseUrl = (publicBaseUrl != null && publicBaseUrl.trim().isNotEmpty)
         ? publicBaseUrl.trim().replaceAll(RegExp(r'/+$'), '')
-        : 'https://bookit.genexis.dev';
+        : SupabaseConfig.normalizedAppBaseUrl;
     final uidHost = Uri.tryParse(baseUrl)?.host.isNotEmpty == true
         ? Uri.parse(baseUrl).host
         : 'bookit.genexis.dev';
@@ -192,10 +207,24 @@ class CalendarSyncService {
         booking.startTime != null &&
         booking.endTime != null;
 
+    /*
     final dateRange = isSlotBased
         ? '${formatIsoUtcCompact(booking.startTime!)}/${formatIsoUtcCompact(booking.endTime!)}'
         : (booking.dateFrom != null && booking.dateTo != null
               ? '${formatDateCompact(booking.dateFrom!)}/${formatDateCompact(booking.dateTo!)}'
+              : '${formatIsoUtcCompact(DateTime.now())}/${formatIsoUtcCompact(DateTime.now().add(const Duration(hours: 1)))}');
+    */
+    // Gene - Dec, 23, 2026: handle single-day bookings without falling back to DateTime.now()
+    final DateTime? effectiveDateEnd =
+        booking.dateTo != null &&
+            (booking.dateFrom == null ||
+                booking.dateTo!.isAfter(booking.dateFrom!))
+        ? booking.dateTo
+        : booking.dateFrom?.add(const Duration(days: 1));
+    final dateRange = isSlotBased
+        ? '${formatIsoUtcCompact(booking.startTime!)}/${formatIsoUtcCompact(booking.endTime!)}'
+        : (booking.dateFrom != null && effectiveDateEnd != null
+              ? '${formatDateCompact(booking.dateFrom!)}/${formatDateCompact(effectiveDateEnd)}'
               : '${formatIsoUtcCompact(DateTime.now())}/${formatIsoUtcCompact(DateTime.now().add(const Duration(hours: 1)))}');
 
     final pinDetail =
@@ -212,7 +241,7 @@ class CalendarSyncService {
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
         */
         // Gene - Dec, 19, 2026: use live demo domain for reschedule links
-        'Reschedule Link: https://bookit.genexis.dev/my-bookings?reschedule=${booking.id}';
+        'Reschedule Link: ${SupabaseConfig.normalizedAppBaseUrl}/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('calendar.google.com', '/calendar/render', {
       'action': 'TEMPLATE',
@@ -241,12 +270,25 @@ class CalendarSyncService {
     */
     final address = _resolveBookingLocation(booking, business);
 
+    /*
     final startIso = (booking.startTime ?? booking.dateFrom ?? DateTime.now())
         .toIso8601String();
     final endIso =
         (booking.endTime ??
                 booking.dateTo ??
                 DateTime.now().add(const Duration(hours: 1)))
+            .toIso8601String();
+    */
+    // Gene - Dec, 23, 2026: serialize Outlook calendar timestamps in UTC
+    final startIso = (booking.startTime ?? booking.dateFrom ?? DateTime.now())
+        .toUtc()
+        .toIso8601String();
+    final endIso =
+        (booking.endTime ??
+                booking.dateTo ??
+                booking.dateFrom?.add(const Duration(days: 1)) ??
+                DateTime.now().add(const Duration(hours: 1)))
+            .toUtc()
             .toIso8601String();
 
     final pinDetail =
@@ -263,7 +305,7 @@ class CalendarSyncService {
         'Reschedule Link: https://bookit.app/my-bookings?reschedule=${booking.id}';
         */
         // Gene - Dec, 19, 2026: use live demo domain for reschedule links
-        'Reschedule Link: https://bookit.genexis.dev/my-bookings?reschedule=${booking.id}';
+        'Reschedule Link: ${SupabaseConfig.normalizedAppBaseUrl}/my-bookings?reschedule=${booking.id}';
 
     return Uri.https('outlook.live.com', '/calendar/0/deeplink/compose', {
       'subject': '$serviceName at $businessName',

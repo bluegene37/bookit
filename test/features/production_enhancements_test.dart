@@ -311,10 +311,19 @@ void main() {
         booking: homeBooking,
         business: bizWithoutCity,
       );
+      /*
       expect(
         ics,
         contains(
           'LOCATION:Unit 24F, One Uptown Residence, Fort Bonifacio, Taguig',
+        ),
+      );
+      */
+      // Gene - Dec, 23, 2026: match RFC 5545 escaped commas in LOCATION
+      expect(
+        ics,
+        contains(
+          r'LOCATION:Unit 24F\, One Uptown Residence\, Fort Bonifacio\, Taguig',
         ),
       );
       expect(ics, contains('Arrival PIN: 4829'));

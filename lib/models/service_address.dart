@@ -115,6 +115,37 @@ class ServiceAddress {
       formattedMapAddress: formattedMapAddress ?? this.formattedMapAddress,
     );
   }
+
+  // Gene - Dec, 23, 2026: value equality for wizard state comparisons
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ServiceAddress &&
+          runtimeType == other.runtimeType &&
+          propertyType == other.propertyType &&
+          unitOrHouseNo == other.unitOrHouseNo &&
+          buildingOrSubdivision == other.buildingOrSubdivision &&
+          barangay == other.barangay &&
+          city == other.city &&
+          landmark == other.landmark &&
+          gatePassNotes == other.gatePassNotes &&
+          latitude == other.latitude &&
+          longitude == other.longitude &&
+          formattedMapAddress == other.formattedMapAddress;
+
+  @override
+  int get hashCode => Object.hash(
+    propertyType,
+    unitOrHouseNo,
+    buildingOrSubdivision,
+    barangay,
+    city,
+    landmark,
+    gatePassNotes,
+    latitude,
+    longitude,
+    formattedMapAddress,
+  );
 }
 
 class HomeServiceGeoHelper {

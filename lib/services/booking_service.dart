@@ -45,13 +45,16 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   */
 
   // Gene - Nov, 22, 2026: Start with empty list in live Supabase mode so mock bookings never flash or linger
-  BookingNotifier([this._ref])
+  // Gene - Dec, 23, 2026: allow skipping constructor autoLoad in live mode until auth user is ready
+  BookingNotifier([this._ref, bool autoLoad = true])
     : super(
         SupabaseService.client != null
             ? const []
             : List.from(SupabaseService.mockBookings),
       ) {
-    loadBookings();
+    if (autoLoad) {
+      loadBookings();
+    }
   }
 
   void _emitNotification({
@@ -1127,7 +1130,11 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
             .from('bookings')
             .update({
               'status': 'in_service',
+              /*
               'in_service_at': now.toIso8601String(),
+              */
+              // Gene - Dec, 23, 2026: send TIMESTAMPTZ values in UTC
+              'in_service_at': now.toUtc().toIso8601String(),
               'safety_status': nextSafetyStatus,
               'inspection_photos': mergedPhotos,
             })
@@ -1186,7 +1193,11 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
             .from('bookings')
             .update({
               'status': 'completed',
+              /*
               'checked_out_at': now.toIso8601String(),
+              */
+              // Gene - Dec, 23, 2026: send TIMESTAMPTZ values in UTC
+              'checked_out_at': now.toUtc().toIso8601String(),
               'safety_status': 'checked_out_safe',
               'inspection_photos': mergedPhotos,
             })
@@ -1490,7 +1501,11 @@ final bookingsProvider = StateNotifierProvider<BookingNotifier, List<Booking>>((
   ref,
 ) {
   final userId = ref.watch(authProvider.select((s) => s.user?.id));
+  /*
   final notifier = BookingNotifier(ref);
+  */
+  // Gene - Dec, 23, 2026: avoid unauthenticated duplicate load in live mode before userId arrives
+  final notifier = BookingNotifier(ref, SupabaseService.client == null);
   if (SupabaseService.client != null) {
     if (userId != null) {
       Future.microtask(() {

@@ -12,12 +12,21 @@ import {
   getPublicAppUrl,
   // Gene - Dec, 3, 2026: import zero-decimal currency converter for JPY/KRW support
   toStripeMinorUnits,
+  // Gene - Dec, 23, 2026: safe JSON parser helper
+  parseJsonBody,
 } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: responseCors });
+  }
+  // Gene - Dec, 23, 2026: reject non-POST methods
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 405 },
+    );
   }
 
   try {
@@ -29,11 +38,24 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     const body = await req.json();
-    const booking_id = body.booking_id;
-    const success_url = body.success_url ?? body.return_url;
-    const cancel_url = body.cancel_url;
-    const payment_method = body.payment_method ?? 'stripe_card';
+    */
+    // Gene - Dec, 23, 2026: return 400 on malformed JSON body
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON request body.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+    const body = parsedBody.data;
+    const booking_id = typeof body.booking_id === 'string' ? body.booking_id : undefined;
+    const success_url = typeof (body.success_url ?? body.return_url) === 'string'
+      ? String(body.success_url ?? body.return_url)
+      : undefined;
+    const cancel_url = typeof body.cancel_url === 'string' ? body.cancel_url : undefined;
+    const payment_method = typeof body.payment_method === 'string' ? body.payment_method : 'stripe_card';
     const payment_reference = body.payment_reference ?? body.reference_number;
     const payment_sender = body.payment_sender ?? body.sender_account;
 
@@ -193,6 +215,40 @@ serve(async (req: Request) => {
       const senderStr = typeof payment_sender === 'string' && payment_sender.trim() ? payment_sender.trim() : null;
       const holdUntil = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
+      // Gene - Dec, 23, 2026: return idempotent 200 on duplicate pending reference and block conflicting pending refs
+      const { data: existingPending } = await supabaseAdmin
+        .from('payments')
+        .select('id')
+        .eq('booking_id', booking.id)
+        .eq('payment_status', 'pending')
+        .eq('payment_reference', referenceCode)
+        .maybeSingle();
+
+      if (existingPending) {
+        const defaultTarget = `${getPublicAppUrl()}/my-bookings`;
+        const target = success_url || defaultTarget;
+        return new Response(
+          JSON.stringify({
+            session_id: `manual_${payment_method}_${booking.id.slice(0, 8)}`,
+            checkout_url: `${target}${target.includes('?') ? '&' : '?'}payment_pending=true&booking_id=${booking.id}&method=${payment_method}`,
+            amount_due_now: amountToCharge,
+            currency: currencyCode,
+            payment_method,
+            payment_reference: referenceCode,
+            payment_status: 'pending_verification',
+            direct_transfer: true,
+          }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
+        );
+      }
+
+      if (booking.payment_status === 'pending_verification') {
+        return new Response(
+          JSON.stringify({ error: 'A manual payment reference is already pending verification for this booking.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+        );
+      }
+
       // Security fix (#5): NEVER mark unverified direct transfers as paid_in_full/succeeded from client call.
       const { error: updErr } = await supabaseAdmin
         .from('bookings')
@@ -337,7 +393,17 @@ serve(async (req: Request) => {
       };
     }
 
+    /*
     const session = await stripe.checkout.sessions.create(sessionParams);
+    */
+    // Gene - Dec, 23, 2026: pass idempotency key so retries don't create duplicate Checkout Sessions
+    const clientKey = typeof body.idempotency_key === 'string' && body.idempotency_key.trim().length > 0
+      ? body.idempotency_key.trim()
+      : null;
+    const idempotencyKey =
+      clientKey ||
+      `checkout_${booking.id}_${toStripeMinorUnits(alreadyPaid, currencyCode)}_${amountCents}_${Math.floor(Date.now() / 30000)}`;
+    const session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey });
 
     return new Response(
       JSON.stringify({

@@ -85,7 +85,27 @@ class UserProfile {
       'role': role,
       'phone': phone,
       'avatar_url': avatarUrl,
+      /*
       'created_at': createdAt.toIso8601String(),
+      */
+      // Gene - Dec, 23, 2026: serialize created_at in UTC
+      'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
+
+  // Gene - Dec, 23, 2026: compare profiles by id for Riverpod state diffing
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UserProfile &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          email == other.email &&
+          fullName == other.fullName &&
+          role == other.role &&
+          phone == other.phone &&
+          avatarUrl == other.avatarUrl;
+
+  @override
+  int get hashCode => Object.hash(id, email, fullName, role, phone, avatarUrl);
 }

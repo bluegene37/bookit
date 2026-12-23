@@ -1,5 +1,6 @@
 // Gene - Dec, 19, 2026: trigger browser blob downloads so .ics and CSV files aren't blocked by data: URI rules
 import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
 Future<bool> triggerWebFileDownload({

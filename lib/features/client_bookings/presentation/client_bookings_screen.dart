@@ -31,7 +31,17 @@ import '../../../core/constants/supabase_config.dart';
 import '../../../models/platform_config.dart';
 
 class ClientBookingsScreen extends ConsumerStatefulWidget {
-  const ClientBookingsScreen({super.key});
+  // Gene - Dec, 23, 2026: accept checkout return, highlight, and reschedule query params
+  final String? highlightedBookingId;
+  final String? paymentReturnStatus;
+  final String? rescheduleBookingId;
+
+  const ClientBookingsScreen({
+    super.key,
+    this.highlightedBookingId,
+    this.paymentReturnStatus,
+    this.rescheduleBookingId,
+  });
 
   @override
   ConsumerState<ClientBookingsScreen> createState() =>
@@ -40,6 +50,114 @@ class ClientBookingsScreen extends ConsumerStatefulWidget {
 
 class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   bool _showUpcoming = true;
+  bool _bannerDismissed = false;
+  bool _handledRescheduleParam = false;
+
+  @override
+  void initState() {
+    super.initState();
+    /*
+    // Gene - Dec, 23, 2026: refresh bookings when returning from Stripe Checkout or deep link
+    if (widget.paymentReturnStatus != null && SupabaseService.client != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(bookingsProvider.notifier).loadBookings();
+        }
+      });
+    }
+    */
+    // Gene - Dec, 23, 2026: refresh bookings on checkout return or reschedule deep link
+    final needsRefresh =
+        widget.paymentReturnStatus != null ||
+        (widget.rescheduleBookingId?.trim().isNotEmpty ?? false);
+    if (needsRefresh && SupabaseService.client != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(bookingsProvider.notifier).loadBookings();
+        }
+      });
+    }
+    if (widget.rescheduleBookingId != null &&
+        widget.rescheduleBookingId!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _tryOpenRescheduleFromParam();
+      });
+    }
+  }
+
+  void _tryOpenRescheduleFromParam() {
+    if (_handledRescheduleParam || !mounted) return;
+    final targetId = widget.rescheduleBookingId?.trim();
+    if (targetId == null || targetId.isEmpty) return;
+    final match = ref
+        .read(clientBookingsProvider)
+        .where((b) => b.id == targetId)
+        .firstOrNull;
+    if (match != null) {
+      _handledRescheduleParam = true;
+      // Gene - Dec, 23, 2026: open reschedule dialog for the deep-linked booking
+      RescheduleBookingDialog.show(context, match);
+    }
+  }
+
+  Widget _buildPaymentReturnBanner(bool isDark) {
+    final status = widget.paymentReturnStatus?.trim().toLowerCase();
+    if (status == null || status.isEmpty || _bannerDismissed) {
+      return const SizedBox.shrink();
+    }
+    final Color color;
+    final IconData icon;
+    final String message;
+    if (status == 'success') {
+      color = NeumorphicColors.successFor(isDark);
+      icon = Icons.check_circle_rounded;
+      message = 'Payment received. Your booking status is updating now.';
+    } else if (status == 'cancelled' || status == 'canceled') {
+      color = NeumorphicColors.warningFor(isDark);
+      icon = Icons.info_outline_rounded;
+      message = 'Checkout was cancelled. You can retry payment anytime before the hold expires.';
+    } else if (status == 'pending') {
+      color = NeumorphicColors.infoFor(isDark);
+      icon = Icons.hourglass_top_rounded;
+      message = 'Payment reference submitted and awaiting verification.';
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? NeumorphicColors.darkTextPrimary
+                      : NeumorphicColors.lightTextPrimary,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Dismiss banner',
+              icon: const Icon(Icons.close_rounded, size: 18),
+              onPressed: () => setState(() => _bannerDismissed = true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   // Gene - Dec, 01, 2026: Gate Pass / Verified Provider ID modal with 1-tap copy for condo admin/guards & Safety SOS dialog
   void _showGatePassDialog(
@@ -214,6 +332,16 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final bookings = ref.watch(clientBookingsProvider);
+    // Gene - Dec, 23, 2026: open reschedule dialog once cold-start bookings finish loading
+    ref.listen<List<Booking>>(clientBookingsProvider, (_, next) {
+      if (!_handledRescheduleParam &&
+          (widget.rescheduleBookingId?.trim().isNotEmpty ?? false) &&
+          next.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _tryOpenRescheduleFromParam();
+        });
+      }
+    });
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark
         ? NeumorphicColors.tealLight
@@ -303,6 +431,12 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
           },
         ),
         actions: [
+          // Gene - Dec, 23, 2026: manual refresh button for live booking status updates
+          IconButton(
+            tooltip: 'Refresh bookings',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => ref.read(bookingsProvider.notifier).loadBookings(),
+          ),
           if (AuthNotifier.isDemoModeEnabled)
             IconButton(
               tooltip: 'Switch Demo Persona',
@@ -314,6 +448,7 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            _buildPaymentReturnBanner(isDark),
             // Segmented Filter Tabs
             // Gene - Nov, 14, 2026: Stack segmented filter tabs vertically when effective scaled width is narrow (e.g., 320px or 1.5x scaling)
             /*
@@ -452,25 +587,35 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                         ],
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                      itemCount: displayedList.length,
-                      itemBuilder: (context, index) {
-                        final booking = displayedList[index];
+                  : RefreshIndicator(
+                      onRefresh: () =>
+                          ref.read(bookingsProvider.notifier).loadBookings(),
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                        itemCount: displayedList.length,
+                        itemBuilder: (context, index) {
+                          final booking = displayedList[index];
+                          final isHighlighted =
+                              widget.highlightedBookingId != null &&
+                              booking.id == widget.highlightedBookingId;
 
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: NeumorphicContainer(
-                            borderRadius: 20.0,
-                            padding: const EdgeInsets.all(18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    /*
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: NeumorphicContainer(
+                              borderRadius: 20.0,
+                              padding: const EdgeInsets.all(18),
+                              border: isHighlighted
+                                  ? Border.all(color: accent, width: 1.8)
+                                  : null,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      /*
                                     Expanded(
                                       child: Text(
                                         booking.businessName ?? 'Clinic',
@@ -480,40 +625,43 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                       ),
                                     ),
                                     */
-                                    // Gene - Nov, 7, 2026: Make clinic name tappable to open the business storefront page
-                                    Expanded(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(6),
-                                        onTap: () => context.push(
-                                          '/business/${booking.businessId}',
-                                        ),
-                                        child: Text(
-                                          booking.businessName ?? 'Clinic',
-                                          style: const TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w700,
+                                      // Gene - Nov, 7, 2026: Make clinic name tappable to open the business storefront page
+                                      Expanded(
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                          onTap: () => context.push(
+                                            '/business/${booking.businessId}',
+                                          ),
+                                          child: Text(
+                                            booking.businessName ?? 'Clinic',
+                                            style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    StatusBadge(status: booking.status),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  booking.serviceName ?? 'General Appointment',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark
-                                        ? NeumorphicColors.darkTextSecondary
-                                        : NeumorphicColors.lightTextSecondary,
+                                      StatusBadge(status: booking.status),
+                                    ],
                                   ),
-                                ),
-                                const Divider(height: 20),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    booking.serviceName ??
+                                        'General Appointment',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? NeumorphicColors.darkTextSecondary
+                                          : NeumorphicColors.lightTextSecondary,
+                                    ),
+                                  ),
+                                  const Divider(height: 20),
 
-                                /*
+                                  /*
                                 // Original unconstrained staff name row
                                 if (booking.staffName != null) ...[
                                   Row(
@@ -529,145 +677,144 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                   const SizedBox(height: 6),
                                 ],
                                 */
-                                // Gene - Nov 06, 2026: Wrapped staffName in Expanded with ellipsis to prevent overflow on mobile viewport
-                                if (booking.staffName != null) ...[
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.badge_outlined,
-                                        size: 15,
-                                        color: accent,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          booking.staffName!,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                ],
-
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.schedule,
-                                      size: 15,
-                                      color: accent,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        booking.formattedSchedule,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                // Gene - Dec, 01, 2026: Display Home Service address, Arrival PIN, and payment verification badge
-                                if (booking.isHomeService) ...[
-                                  if (booking
-                                      .parsedServiceAddress
-                                      .singleLineSummary
-                                      .isNotEmpty) ...[
-                                    const SizedBox(height: 6),
+                                  // Gene - Nov 06, 2026: Wrapped staffName in Expanded with ellipsis to prevent overflow on mobile viewport
+                                  if (booking.staffName != null) ...[
                                     Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
                                       children: [
-                                        // Icon(Icons.home_pin_outlined, size: 15, color: accent),
                                         Icon(
-                                          Icons.location_on_outlined,
+                                          Icons.badge_outlined,
                                           size: 15,
                                           color: accent,
                                         ),
                                         const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            booking
-                                                .parsedServiceAddress
-                                                .singleLineSummary,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              color: isDark
-                                                  ? NeumorphicColors
-                                                        .darkTextSecondary
-                                                  : NeumorphicColors
-                                                        .lightTextSecondary,
+                                            booking.staffName!,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
                                             ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(height: 6),
                                   ],
-                                  if (booking.arrivalPin != null &&
-                                      booking.arrivalPin!.isNotEmpty &&
-                                      (booking.status == 'confirmed' ||
-                                          booking.status == 'en_route' ||
-                                          booking.status == 'arrived')) ...[
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
+
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.schedule,
+                                        size: 15,
+                                        color: accent,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          booking.formattedSchedule,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: accent.withValues(
-                                              alpha: 0.14,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            border: Border.all(
-                                              color: accent.withValues(
-                                                alpha: 0.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  // Gene - Dec, 01, 2026: Display Home Service address, Arrival PIN, and payment verification badge
+                                  if (booking.isHomeService) ...[
+                                    if (booking
+                                        .parsedServiceAddress
+                                        .singleLineSummary
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          // Icon(Icons.home_pin_outlined, size: 15, color: accent),
+                                          Icon(
+                                            Icons.location_on_outlined,
+                                            size: 15,
+                                            color: accent,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              booking
+                                                  .parsedServiceAddress
+                                                  .singleLineSummary,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: isDark
+                                                    ? NeumorphicColors
+                                                          .darkTextSecondary
+                                                    : NeumorphicColors
+                                                          .lightTextSecondary,
                                               ),
                                             ),
                                           ),
-                                          child: Text(
-                                            'Arrival PIN: ${booking.arrivalPin}',
-                                            style: TextStyle(
-                                              fontFamily: 'monospace',
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
-                                              color: accent,
+                                        ],
+                                      ),
+                                    ],
+                                    if (booking.arrivalPin != null &&
+                                        booking.arrivalPin!.isNotEmpty &&
+                                        (booking.status == 'confirmed' ||
+                                            booking.status == 'en_route' ||
+                                            booking.status == 'arrived')) ...[
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: accent.withValues(
+                                                alpha: 0.14,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: accent.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'Arrival PIN: ${booking.arrivalPin}',
+                                              style: TextStyle(
+                                                fontFamily: 'monospace',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: accent,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (booking
-                                            .isPendingPaymentVerification)
-                                          const StatusBadge(
-                                            status: 'pending_verification',
-                                          ),
-                                      ],
-                                    ),
-                                  ] else if (booking
-                                      .isPendingPaymentVerification) ...[
-                                    const SizedBox(height: 8),
-                                    const StatusBadge(
-                                      status: 'pending_verification',
-                                    ),
+                                          if (booking
+                                              .isPendingPaymentVerification)
+                                            const StatusBadge(
+                                              status: 'pending_verification',
+                                            ),
+                                        ],
+                                      ),
+                                    ] else if (booking
+                                        .isPendingPaymentVerification) ...[
+                                      const SizedBox(height: 8),
+                                      const StatusBadge(
+                                        status: 'pending_verification',
+                                      ),
+                                    ],
                                   ],
-                                ],
-                                const SizedBox(height: 14),
+                                  const SizedBox(height: 14),
 
-                                /*
+                                  /*
                                 // Gene - Nov, 05, 2026: Outer Row forced nested Wrap unbounded, causing severe horizontal overflows on 320px/375px viewports
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -677,483 +824,506 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                   ],
                                 ),
                                 */
-                                // Gene - Nov, 14, 2026: Converted footer to full-width Wrap with 48dp accessible action buttons and WCAG AA error color on Cancel
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Wrap(
-                                    spacing: 10,
-                                    runSpacing: 10,
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      // Gene - Nov, 22, 2026: Use dynamic booking currency symbol in My Bookings price pill
-                                      Text(
-                                        PlatformConfig.formatCurrency(
-                                          booking.totalPrice,
-                                          currencyCode: booking.currency,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800,
-                                          color: accent,
-                                        ),
-                                      ),
-                                      // Gene - Nov, 05, 2026: Added digital QR boarding pass modal and pass preview button
-                                      // Gene - Dec, 01, 2026: Added Gate Pass / ID modal & Safety SOS actions for active home-service bookings
-                                      if (booking.isHomeService &&
-                                          (booking.status == 'confirmed' ||
-                                              booking.status == 'pending' ||
-                                              booking.status == 'en_route' ||
-                                              booking.status == 'arrived' ||
-                                              booking.status == 'in_service'))
-                                        Builder(
-                                          builder: (context) {
-                                            final staffList =
-                                                ref
-                                                    .watch(
-                                                      businessStaffProvider(
-                                                        booking.businessId,
-                                                      ),
-                                                    )
-                                                    .valueOrNull ??
-                                                const <BusinessStaff>[];
-                                            final matchedStaff = staffList
-                                                .where(
-                                                  (s) =>
-                                                      s.id == booking.staffId,
-                                                )
-                                                .firstOrNull;
-                                            return OutlinedButton.icon(
-                                              icon: const Icon(
-                                                Icons.badge_outlined,
-                                                size: 14,
-                                              ),
-                                              label: const Text(
-                                                'Gate Pass / ID',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor: accent,
-                                                side: BorderSide(
-                                                  color: accent,
-                                                  width: 1.2,
-                                                ),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 8,
-                                                    ),
-                                                minimumSize: const Size(48, 48),
-                                              ),
-                                              onPressed: () =>
-                                                  _showGatePassDialog(
-                                                    context,
-                                                    booking,
-                                                    matchedStaff,
-                                                  ),
-                                            );
-                                          },
-                                        ),
-                                      if (booking.isHomeService &&
-                                          (booking.status == 'en_route' ||
-                                              booking.status == 'arrived' ||
-                                              booking.status == 'in_service'))
-                                        OutlinedButton.icon(
-                                          icon: Icon(
-                                            Icons.emergency_share_rounded,
-                                            size: 14,
-                                            color: NeumorphicColors.errorFor(
-                                              isDark,
-                                            ),
+                                  // Gene - Nov, 14, 2026: Converted footer to full-width Wrap with 48dp accessible action buttons and WCAG AA error color on Cancel
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      spacing: 10,
+                                      runSpacing: 10,
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        // Gene - Nov, 22, 2026: Use dynamic booking currency symbol in My Bookings price pill
+                                        Text(
+                                          PlatformConfig.formatCurrency(
+                                            booking.totalPrice,
+                                            currencyCode: booking.currency,
                                           ),
-                                          label: Text(
-                                            booking.safetyStatus ==
-                                                    'sos_triggered'
-                                                ? 'SOS Active'
-                                                : 'Safety SOS',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: NeumorphicColors.errorFor(
-                                                isDark,
-                                              ),
-                                            ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                NeumorphicColors.errorFor(
-                                                  isDark,
-                                                ),
-                                            side: BorderSide(
-                                              color: NeumorphicColors.errorFor(
-                                                isDark,
-                                              ),
-                                              width: 1.2,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
-                                            ),
-                                            minimumSize: const Size(48, 48),
-                                          ),
-                                          onPressed: () => _showSafetySosDialog(
-                                            context,
-                                            booking,
-                                          ),
-                                        ),
-                                      if (booking.status == 'confirmed' ||
-                                          booking.status == 'pending' ||
-                                          booking.status == 'checked_in' ||
-                                          booking.status == 'in_service')
-                                        OutlinedButton.icon(
-                                          icon: const Icon(
-                                            Icons.qr_code_rounded,
-                                            size: 14,
-                                          ),
-                                          label: const Text(
-                                            'View QR Pass',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: accent,
-                                            side: BorderSide(
-                                              color: accent,
-                                              width: 1.2,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
-                                            ),
-                                            minimumSize: const Size(48, 48),
-                                          ),
-                                          onPressed: () =>
-                                              BookingQrPassModal.show(
-                                                context,
-                                                booking,
-                                              ),
-                                        ),
-                                      if (booking.status == 'confirmed' ||
-                                          booking.status == 'pending') ...[
-                                        // Gene - Nov, 05, 2026: 1-Tap Calendar Sync dropdown (Google Calendar & RFC 5545 .ics invite)
-                                        PopupMenuButton<String>(
-                                          tooltip: 'Add to Calendar',
-                                          constraints: const BoxConstraints(
-                                            minWidth: 48,
-                                            minHeight: 48,
-                                          ),
-                                          icon: Icon(
-                                            Icons.calendar_month_rounded,
-                                            size: 18,
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
                                             color: accent,
                                           ),
-                                          padding: const EdgeInsets.all(10),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          onSelected: (val) async {
-                                            if (val == 'google') {
-                                              await CalendarSyncService.openGoogleCalendar(
-                                                booking: booking,
-                                              );
-                                            } else if (val == 'ics') {
-                                              final success =
-                                                  await CalendarSyncService.downloadIcsFile(
-                                                    booking: booking,
-                                                  );
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          success
-                                                              ? 'Calendar invite (.ics) downloaded!'
-                                                              : 'Generated calendar invite.',
+                                        ),
+                                        // Gene - Nov, 05, 2026: Added digital QR boarding pass modal and pass preview button
+                                        // Gene - Dec, 01, 2026: Added Gate Pass / ID modal & Safety SOS actions for active home-service bookings
+                                        if (booking.isHomeService &&
+                                            (booking.status == 'confirmed' ||
+                                                booking.status == 'pending' ||
+                                                booking.status == 'en_route' ||
+                                                booking.status == 'arrived' ||
+                                                booking.status == 'in_service'))
+                                          Builder(
+                                            builder: (context) {
+                                              final staffList =
+                                                  ref
+                                                      .watch(
+                                                        businessStaffProvider(
+                                                          booking.businessId,
                                                         ),
-                                                        backgroundColor: accent,
+                                                      )
+                                                      .valueOrNull ??
+                                                  const <BusinessStaff>[];
+                                              final matchedStaff = staffList
+                                                  .where(
+                                                    (s) =>
+                                                        s.id == booking.staffId,
+                                                  )
+                                                  .firstOrNull;
+                                              return OutlinedButton.icon(
+                                                icon: const Icon(
+                                                  Icons.badge_outlined,
+                                                  size: 14,
+                                                ),
+                                                label: const Text(
+                                                  'Gate Pass / ID',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: accent,
+                                                  side: BorderSide(
+                                                    color: accent,
+                                                    width: 1.2,
+                                                  ),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 8,
                                                       ),
-                                                    );
-                                              }
-                                            }
-                                          },
-                                          itemBuilder: (ctx) => [
-                                            const PopupMenuItem(
-                                              value: 'google',
-                                              child: Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.open_in_new,
-                                                    size: 16,
+                                                  minimumSize: const Size(
+                                                    48,
+                                                    48,
                                                   ),
-                                                  SizedBox(width: 8),
-                                                  Text(
-                                                    'Google Calendar',
-                                                    style: TextStyle(
-                                                      fontSize: 13,
+                                                ),
+                                                onPressed: () =>
+                                                    _showGatePassDialog(
+                                                      context,
+                                                      booking,
+                                                      matchedStaff,
                                                     ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const PopupMenuItem(
-                                              value: 'ics',
-                                              child: Row(
-                                                children: [
-                                                  Icon(
-                                                    Icons.download_rounded,
-                                                    size: 16,
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                  Text(
-                                                    'Download .ICS File',
-                                                    style: TextStyle(
-                                                      fontSize: 13,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        OutlinedButton.icon(
-                                          icon: const Icon(
-                                            Icons.edit_calendar_rounded,
-                                            size: 14,
+                                              );
+                                            },
                                           ),
-                                          label: const Text(
-                                            'Reschedule',
-                                            style: TextStyle(fontSize: 12),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: accent,
-                                            side: BorderSide(
-                                              color: accent.withValues(
-                                                alpha: 0.4,
-                                              ),
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
-                                            ),
-                                            minimumSize: const Size(48, 48),
-                                          ),
-                                          onPressed: () =>
-                                              RescheduleBookingDialog.show(
-                                                context,
-                                                booking,
-                                              ),
-                                        ),
-                                        TextButton(
-                                          style: TextButton.styleFrom(
-                                            minimumSize: const Size(48, 48),
-                                          ),
-                                          onPressed: () => _showCancelDialog(
-                                            context,
-                                            booking,
-                                          ),
-                                          child: Text(
-                                            'Cancel',
-                                            style: TextStyle(
+                                        if (booking.isHomeService &&
+                                            (booking.status == 'en_route' ||
+                                                booking.status == 'arrived' ||
+                                                booking.status == 'in_service'))
+                                          OutlinedButton.icon(
+                                            icon: Icon(
+                                              Icons.emergency_share_rounded,
+                                              size: 14,
                                               color: NeumorphicColors.errorFor(
                                                 isDark,
                                               ),
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
                                             ),
-                                          ),
-                                        ),
-                                      ],
-                                      // Gene - Nov 07, 2026: Duplicate-review guard showing a 'Reviewed ★' badge once a review is submitted
-                                      if (booking.status == 'completed') ...[
-                                        Builder(
-                                          builder: (context) {
-                                            final businessReviews =
-                                                ref
-                                                    .watch(
-                                                      businessReviewsProvider(
-                                                        booking.businessId,
-                                                      ),
-                                                    )
-                                                    .valueOrNull ??
-                                                [];
-                                            final existingReview =
-                                                businessReviews
-                                                    .where(
-                                                      (r) =>
-                                                          r.bookingId ==
-                                                          booking.id,
-                                                    )
-                                                    .firstOrNull ??
-                                                SupabaseService.mockReviews
-                                                    .where(
-                                                      (r) =>
-                                                          r.bookingId ==
-                                                          booking.id,
-                                                    )
-                                                    .firstOrNull;
-
-                                            if (existingReview != null) {
-                                              return Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 6,
+                                            label: Text(
+                                              booking.safetyStatus ==
+                                                      'sos_triggered'
+                                                  ? 'SOS Active'
+                                                  : 'Safety SOS',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    NeumorphicColors.errorFor(
+                                                      isDark,
                                                     ),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.amber
-                                                      .withValues(alpha: 0.14),
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  border: Border.all(
-                                                    color: Colors.amber
-                                                        .withValues(
-                                                          alpha: 0.45,
-                                                        ),
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor:
+                                                  NeumorphicColors.errorFor(
+                                                    isDark,
                                                   ),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(
-                                                      Icons.star_rounded,
-                                                      size: 14,
-                                                      color: Colors.amber,
+                                              side: BorderSide(
+                                                color:
+                                                    NeumorphicColors.errorFor(
+                                                      isDark,
                                                     ),
-                                                    const SizedBox(width: 4),
-                                                    // Gene - Nov, 14, 2026: Use WCAG AA warning token for Reviewed label contrast in light and dark mode
+                                                width: 1.2,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 8,
+                                                  ),
+                                              minimumSize: const Size(48, 48),
+                                            ),
+                                            onPressed: () =>
+                                                _showSafetySosDialog(
+                                                  context,
+                                                  booking,
+                                                ),
+                                          ),
+                                        if (booking.status == 'confirmed' ||
+                                            booking.status == 'pending' ||
+                                            booking.status == 'checked_in' ||
+                                            booking.status == 'in_service')
+                                          OutlinedButton.icon(
+                                            icon: const Icon(
+                                              Icons.qr_code_rounded,
+                                              size: 14,
+                                            ),
+                                            label: const Text(
+                                              'View QR Pass',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: accent,
+                                              side: BorderSide(
+                                                color: accent,
+                                                width: 1.2,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 8,
+                                                  ),
+                                              minimumSize: const Size(48, 48),
+                                            ),
+                                            onPressed: () =>
+                                                BookingQrPassModal.show(
+                                                  context,
+                                                  booking,
+                                                ),
+                                          ),
+                                        if (booking.status == 'confirmed' ||
+                                            booking.status == 'pending') ...[
+                                          // Gene - Nov, 05, 2026: 1-Tap Calendar Sync dropdown (Google Calendar & RFC 5545 .ics invite)
+                                          PopupMenuButton<String>(
+                                            tooltip: 'Add to Calendar',
+                                            constraints: const BoxConstraints(
+                                              minWidth: 48,
+                                              minHeight: 48,
+                                            ),
+                                            icon: Icon(
+                                              Icons.calendar_month_rounded,
+                                              size: 18,
+                                              color: accent,
+                                            ),
+                                            padding: const EdgeInsets.all(10),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            onSelected: (val) async {
+                                              if (val == 'google') {
+                                                await CalendarSyncService.openGoogleCalendar(
+                                                  booking: booking,
+                                                );
+                                              } else if (val == 'ics') {
+                                                final success =
+                                                    await CalendarSyncService.downloadIcsFile(
+                                                      booking: booking,
+                                                    );
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(
+                                                        success
+                                                            ? 'Calendar invite (.ics) downloaded!'
+                                                            : 'Generated calendar invite.',
+                                                      ),
+                                                      backgroundColor: accent,
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                            itemBuilder: (ctx) => [
+                                              const PopupMenuItem(
+                                                value: 'google',
+                                                child: Row(
+                                                  children: [
+                                                    Icon(
+                                                      Icons.open_in_new,
+                                                      size: 16,
+                                                    ),
+                                                    SizedBox(width: 8),
                                                     Text(
-                                                      'Reviewed (${existingReview.rating}★)',
+                                                      'Google Calendar',
                                                       style: TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        // color: isDark ? Colors.amberAccent : Colors.amber.shade900,
-                                                        color:
-                                                            NeumorphicColors.warningFor(
-                                                              isDark,
-                                                            ),
+                                                        fontSize: 13,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
-                                              );
-                                            }
-
-                                            return ElevatedButton.icon(
-                                              icon: const Icon(
-                                                Icons.star_rate_rounded,
-                                                size: 15,
-                                                color: Colors.amber,
                                               ),
-                                              label: const Text(
-                                                'Leave a Review',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: isDark
-                                                    ? NeumorphicColors
-                                                          .darkHighlight
-                                                    : Colors.white,
-                                                foregroundColor: textPrimary,
-                                                elevation: 2,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 8,
+                                              const PopupMenuItem(
+                                                value: 'ics',
+                                                child: Row(
+                                                  children: [
+                                                    Icon(
+                                                      Icons.download_rounded,
+                                                      size: 16,
                                                     ),
-                                                minimumSize: const Size(48, 48),
+                                                    SizedBox(width: 8),
+                                                    Text(
+                                                      'Download .ICS File',
+                                                      style: TextStyle(
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                              onPressed: () async {
-                                                await ReviewSubmissionDialog.show(
+                                            ],
+                                          ),
+                                          OutlinedButton.icon(
+                                            icon: const Icon(
+                                              Icons.edit_calendar_rounded,
+                                              size: 14,
+                                            ),
+                                            label: const Text(
+                                              'Reschedule',
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: accent,
+                                              side: BorderSide(
+                                                color: accent.withValues(
+                                                  alpha: 0.4,
+                                                ),
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 8,
+                                                  ),
+                                              minimumSize: const Size(48, 48),
+                                            ),
+                                            onPressed: () =>
+                                                RescheduleBookingDialog.show(
                                                   context,
                                                   booking,
-                                                );
-                                                if (mounted) setState(() {});
-                                              },
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                      // Gene - Nov, 7, 2026: Added 1-Tap Book Again action on past/completed/cancelled appointments
-                                      // if (booking.status == 'completed' || booking.status == 'cancelled' || booking.status == 'rejected')
-                                      // Gene - December, 2, 2026: Include 'no_show' in Book Again CTA (#28)
-                                      if (booking.status == 'completed' ||
-                                          booking.status == 'cancelled' ||
-                                          booking.status == 'rejected' ||
-                                          booking.status == 'no_show')
-                                        OutlinedButton.icon(
-                                          icon: const Icon(
-                                            Icons.replay_rounded,
-                                            size: 14,
+                                                ),
                                           ),
-                                          label: const Text(
-                                            'Book Again',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                          TextButton(
+                                            style: TextButton.styleFrom(
+                                              minimumSize: const Size(48, 48),
                                             ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: accent,
-                                            side: BorderSide(
-                                              color: accent.withValues(
-                                                alpha: 0.45,
+                                            onPressed: () => _showCancelDialog(
+                                              context,
+                                              booking,
+                                            ),
+                                            child: Text(
+                                              'Cancel',
+                                              style: TextStyle(
+                                                color:
+                                                    NeumorphicColors.errorFor(
+                                                      isDark,
+                                                    ),
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
-                                            ),
-                                            minimumSize: const Size(48, 48),
                                           ),
-                                          onPressed: () => context.push(
-                                            '/book/${booking.businessId}',
+                                        ],
+                                        // Gene - Nov 07, 2026: Duplicate-review guard showing a 'Reviewed ★' badge once a review is submitted
+                                        if (booking.status == 'completed') ...[
+                                          Builder(
+                                            builder: (context) {
+                                              final businessReviews =
+                                                  ref
+                                                      .watch(
+                                                        businessReviewsProvider(
+                                                          booking.businessId,
+                                                        ),
+                                                      )
+                                                      .valueOrNull ??
+                                                  [];
+                                              final existingReview =
+                                                  businessReviews
+                                                      .where(
+                                                        (r) =>
+                                                            r.bookingId ==
+                                                            booking.id,
+                                                      )
+                                                      .firstOrNull ??
+                                                  SupabaseService.mockReviews
+                                                      .where(
+                                                        (r) =>
+                                                            r.bookingId ==
+                                                            booking.id,
+                                                      )
+                                                      .firstOrNull;
+
+                                              if (existingReview != null) {
+                                                return Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 6,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.amber
+                                                        .withValues(
+                                                          alpha: 0.14,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: Colors.amber
+                                                          .withValues(
+                                                            alpha: 0.45,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.star_rounded,
+                                                        size: 14,
+                                                        color: Colors.amber,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      // Gene - Nov, 14, 2026: Use WCAG AA warning token for Reviewed label contrast in light and dark mode
+                                                      Text(
+                                                        'Reviewed (${existingReview.rating}★)',
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          // color: isDark ? Colors.amberAccent : Colors.amber.shade900,
+                                                          color:
+                                                              NeumorphicColors.warningFor(
+                                                                isDark,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              }
+
+                                              return ElevatedButton.icon(
+                                                icon: const Icon(
+                                                  Icons.star_rate_rounded,
+                                                  size: 15,
+                                                  color: Colors.amber,
+                                                ),
+                                                label: const Text(
+                                                  'Leave a Review',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: isDark
+                                                      ? NeumorphicColors
+                                                            .darkHighlight
+                                                      : Colors.white,
+                                                  foregroundColor: textPrimary,
+                                                  elevation: 2,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 8,
+                                                      ),
+                                                  minimumSize: const Size(
+                                                    48,
+                                                    48,
+                                                  ),
+                                                ),
+                                                onPressed: () async {
+                                                  await ReviewSubmissionDialog.show(
+                                                    context,
+                                                    booking,
+                                                  );
+                                                  if (mounted) setState(() {});
+                                                },
+                                              );
+                                            },
                                           ),
-                                        ),
-                                    ],
+                                        ],
+                                        // Gene - Nov, 7, 2026: Added 1-Tap Book Again action on past/completed/cancelled appointments
+                                        // if (booking.status == 'completed' || booking.status == 'cancelled' || booking.status == 'rejected')
+                                        // Gene - December, 2, 2026: Include 'no_show' in Book Again CTA (#28)
+                                        if (booking.status == 'completed' ||
+                                            booking.status == 'cancelled' ||
+                                            booking.status == 'rejected' ||
+                                            booking.status == 'no_show')
+                                          OutlinedButton.icon(
+                                            icon: const Icon(
+                                              Icons.replay_rounded,
+                                              size: 14,
+                                            ),
+                                            label: const Text(
+                                              'Book Again',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: accent,
+                                              side: BorderSide(
+                                                color: accent.withValues(
+                                                  alpha: 0.45,
+                                                ),
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 8,
+                                                  ),
+                                              minimumSize: const Size(48, 48),
+                                            ),
+                                            onPressed: () => context.push(
+                                              '/book/${booking.businessId}',
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

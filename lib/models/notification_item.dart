@@ -87,7 +87,23 @@ class NotificationItem {
       'body': body,
       'type': type,
       'is_read': isRead,
+      /*
       'created_at': createdAt.toIso8601String(),
+      */
+      // Gene - Dec, 23, 2026: serialize created_at in UTC
+      'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
+
+  // Gene - Dec, 23, 2026: compare notifications by id and read state
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NotificationItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          isRead == other.isRead;
+
+  @override
+  int get hashCode => Object.hash(id, isRead);
 }

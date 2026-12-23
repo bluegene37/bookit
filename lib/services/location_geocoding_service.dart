@@ -6,7 +6,11 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+/*
 import 'package:geolocator/geolocator.dart';
+*/
+// Gene - Dec, 23, 2026: use tracelet instead of geolocator for GPS
+import 'package:tracelet/tracelet.dart' as tl;
 
 import '../core/constants/supabase_config.dart';
 import '../core/utils/app_error_logger.dart';
@@ -83,6 +87,7 @@ class LocationGeocodingService {
       LinkedHashMap<String, GeocodedLocation>();
   final Map<String, Future<List<GeocodedLocation>>> _inFlightSearches = {};
   final Map<String, Future<GeocodedLocation?>> _inFlightReverse = {};
+  bool _traceletReady = false;
 
   LocationGeocodingService({http.Client? client, this.maxCacheEntries = 200})
     : _client = client ?? http.Client();
@@ -273,6 +278,7 @@ class LocationGeocodingService {
     return fallback;
   }
 
+  /*
   /// Current Location GPS detection with permissions check
   Future<GeocodedLocation?> getCurrentLocation() async {
     try {
@@ -302,6 +308,53 @@ class LocationGeocodingService {
 
       return await reverseGeocode(position.latitude, position.longitude);
     } catch (e) {
+      debugPrint('[LocationGeocodingService] getCurrentLocation error: $e');
+      return null;
+    }
+  }
+  */
+  // Gene - Dec, 23, 2026: one-shot GPS lookup through tracelet with foreground service off
+  Future<GeocodedLocation?> getCurrentLocation() async {
+    try {
+      if (!_traceletReady) {
+        await tl.Tracelet.ready(
+          const tl.Config(
+            android: tl.AndroidConfig(
+              foregroundService: tl.ForegroundServiceConfig(enabled: false),
+            ),
+          ),
+        );
+        _traceletReady = true;
+      }
+
+      var permission = await tl.Tracelet.getLocationAuthorization();
+      if (permission == tl.AuthorizationStatus.notDetermined ||
+          permission == tl.AuthorizationStatus.denied) {
+        permission = await tl.Tracelet.requestLocationAuthorization();
+      }
+
+      if (permission != tl.AuthorizationStatus.whenInUse &&
+          permission != tl.AuthorizationStatus.always) {
+        return null;
+      }
+
+      final location = await tl.Tracelet.getCurrentPosition(
+        desiredAccuracy: tl.DesiredAccuracy.medium,
+        timeout: 5,
+        persist: false,
+      );
+
+      return await reverseGeocode(
+        location.coords.latitude,
+        location.coords.longitude,
+      );
+    } catch (e, st) {
+      AppErrorLogger.report(
+        service: 'LocationGeocodingService',
+        operation: 'getCurrentLocation',
+        error: e,
+        stackTrace: st,
+      );
       debugPrint('[LocationGeocodingService] getCurrentLocation error: $e');
       return null;
     }

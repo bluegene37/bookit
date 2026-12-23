@@ -196,8 +196,8 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
         if (matchIdx != -1) resolvedIdx = matchIdx;
       }
     }
-    final scoped = clusters[resolvedIdx.clamp(0, clusters.length - 1)]
-        .businesses;
+    final scoped =
+        clusters[resolvedIdx.clamp(0, clusters.length - 1)].businesses;
 
     double minLat = 90.0, maxLat = -90.0;
     double minLng = 180.0, maxLng = -180.0;
@@ -345,22 +345,52 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                 );
                 return Marker(
                   point: pos,
+                  /*
                   width: isSelected ? 56 : 46,
                   height: isSelected ? 56 : 46,
+                  */
+                  // Gene - Dec, 23, 2026: keep pins at least 48x48 and keyboard focusable
+                  width: isSelected ? 56 : 48,
+                  height: isSelected ? 56 : 48,
                   alignment: Alignment.topCenter,
-                  child: GestureDetector(
-                    onTap: () {
-                      ref
-                              .read(selectedDiscoveryBusinessProvider.notifier)
-                              .state =
-                          biz;
-                      _mapController.move(pos, 15.0);
-                    },
-                    child: _DiscoveryPin(
-                      accent: accent,
-                      isSelected: isSelected,
-                      name: biz.name,
-                      category: biz.category,
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: biz.name,
+                    child: FocusableActionDetector(
+                      mouseCursor: SystemMouseCursors.click,
+                      actions: <Type, Action<Intent>>{
+                        ActivateIntent: CallbackAction<ActivateIntent>(
+                          onInvoke: (_) {
+                            ref
+                                    .read(
+                                      selectedDiscoveryBusinessProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                biz;
+                            _mapController.move(pos, 15.0);
+                            return null;
+                          },
+                        ),
+                      },
+                      child: GestureDetector(
+                        onTap: () {
+                          ref
+                                  .read(
+                                    selectedDiscoveryBusinessProvider.notifier,
+                                  )
+                                  .state =
+                              biz;
+                          _mapController.move(pos, 15.0);
+                        },
+                        child: _DiscoveryPin(
+                          accent: accent,
+                          isSelected: isSelected,
+                          name: biz.name,
+                          category: biz.category,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -394,63 +424,78 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
                       selected: isActive,
                       label:
                           '${cluster.label} region (${cluster.businesses.length})',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _selectRegion(idx, clusters),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          alignment: Alignment.center,
+                      // Gene - Dec, 23, 2026: support keyboard activation on region pills
+                      child: FocusableActionDetector(
+                        mouseCursor: SystemMouseCursors.click,
+                        actions: <Type, Action<Intent>>{
+                          ActivateIntent: CallbackAction<ActivateIntent>(
+                            onInvoke: (_) {
+                              _selectRegion(idx, clusters);
+                              return null;
+                            },
+                          ),
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _selectRegion(idx, clusters),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? NeumorphicColors.tealPrimary
-                                  : (isDark
-                                        ? const Color(0xFF1E2330)
-                                              .withValues(alpha: 0.94)
-                                        : Colors.white.withValues(alpha: 0.95)),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            alignment: Alignment.center,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
                                 color: isActive
                                     ? NeumorphicColors.tealPrimary
                                     : (isDark
-                                          ? Colors.white24
-                                          : Colors.black12),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
+                                          ? const Color(0xFF1E2330)
+                                                .withValues(alpha: 0.94)
+                                          : Colors.white.withValues(
+                                              alpha: 0.95,
+                                            )),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isActive
+                                      ? NeumorphicColors.tealPrimary
+                                      : (isDark
+                                            ? Colors.white24
+                                            : Colors.black12),
                                 ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.location_on_rounded,
-                                  size: 14,
-                                  color: isActive ? Colors.white : accent,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${cluster.label} (${cluster.businesses.length})',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: isActive
-                                        ? Colors.white
-                                        : (isDark
-                                              ? NeumorphicColors.darkTextPrimary
-                                              : NeumorphicColors
-                                                    .lightTextPrimary),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.14),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.location_on_rounded,
+                                    size: 14,
+                                    color: isActive ? Colors.white : accent,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${cluster.label} (${cluster.businesses.length})',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isActive
+                                          ? Colors.white
+                                          : (isDark
+                                                ? NeumorphicColors
+                                                      .darkTextPrimary
+                                                : NeumorphicColors
+                                                      .lightTextPrimary),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -535,9 +580,15 @@ class _MapControlButton extends StatelessWidget {
         child: InkWell(
           onTap: isLoading ? null : onTap,
           borderRadius: BorderRadius.circular(12),
+          /*
           child: Container(
             width: 40,
             height: 40,
+          */
+          // Gene - Dec, 23, 2026: meet 48x48 tap target size for map controls
+          child: Container(
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: isDark
                   ? const Color(0xFF1E2330).withValues(alpha: 0.92)
@@ -730,6 +781,7 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        /*
                         InkWell(
                           onTap: onClose,
                           borderRadius: BorderRadius.circular(12),
@@ -740,6 +792,21 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                               size: 16,
                               color: isDark ? Colors.white54 : Colors.black45,
                             ),
+                          ),
+                        ),
+                        */
+                        // Gene - Dec, 23, 2026: use 48x48 IconButton with tooltip for preview close
+                        IconButton(
+                          tooltip: 'Close preview',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onPressed: onClose,
+                          icon: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: isDark ? Colors.white70 : Colors.black54,
                           ),
                         ),
                       ],

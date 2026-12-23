@@ -313,6 +313,7 @@ class PaymentService {
       final isDirectTransfer = data['direct_transfer'] as bool? ?? false;
 
       if (isMock) {
+        /*
         if (!SupabaseConfig.isDemoModeEnabled) {
           throw StateError(
             'Stripe checkout returned mock session in production mode.',
@@ -326,6 +327,11 @@ class PaymentService {
         );
         onSuccess(true);
         return;
+        */
+        // Gene - Dec, 23, 2026: live client is always non-null here, so never accept mock checkout sessions
+        throw StateError(
+          'Stripe checkout returned mock session in production mode.',
+        );
       }
 
       if (isDirectTransfer) {
@@ -356,7 +362,20 @@ class PaymentService {
         error: e,
         stackTrace: st,
       );
+      /*
       if (SupabaseConfig.isDemoModeEnabled) {
+        await simulateMockPaymentSuccess(
+          bookingId,
+          paymentMethod: paymentMethod,
+          referenceNumber: referenceNumber,
+          senderAccount: senderAccount,
+        );
+        onSuccess(true);
+        return;
+      }
+      */
+      // Gene - Dec, 23, 2026: don't fake checkout success if live Supabase is connected
+      if (SupabaseService.client == null && SupabaseConfig.isDemoModeEnabled) {
         await simulateMockPaymentSuccess(
           bookingId,
           paymentMethod: paymentMethod,
@@ -587,6 +606,8 @@ class PaymentService {
     String? referenceNumber,
     String? senderAccount,
   }) async {
+    // Gene - Dec, 23, 2026: never mutate payments directly when live Supabase is connected
+    if (SupabaseService.client != null) return;
     Booking? booking;
     if (_ref != null) {
       final all = _ref.read(bookingsProvider);
@@ -774,6 +795,7 @@ class PaymentService {
       }
     }
 
+    /*
     if (SupabaseConfig.isConfigured && SupabaseService.client != null) {
       try {
         await _client
@@ -828,6 +850,7 @@ class PaymentService {
         );
       }
     }
+    */
   }
 
   /*
@@ -886,7 +909,11 @@ class PaymentService {
           error: e,
           stackTrace: st,
         );
+        /*
         if (!SupabaseConfig.isDemoModeEnabled) rethrow;
+        */
+        // Gene - Dec, 23, 2026: always rethrow live refund errors instead of falling back to mock
+        rethrow;
       }
     }
 
@@ -939,9 +966,20 @@ class PaymentService {
       final newAmountPaid = double.parse(
         (b.amountPaid - amount).clamp(0.0, double.infinity).toStringAsFixed(2),
       );
+      /*
       final newAmountDue = double.parse(
         (b.amountDue + amount).clamp(0.0, b.totalPrice).toStringAsFixed(2),
       );
+      */
+      // Gene - Dec, 23, 2026: keep amountDue at 0 for cancelled or rejected bookings
+      final isClosed = b.status == 'cancelled' || b.status == 'rejected';
+      final newAmountDue = isClosed
+          ? 0.0
+          : double.parse(
+              (b.totalPrice - newAmountPaid)
+                  .clamp(0.0, b.totalPrice)
+                  .toStringAsFixed(2),
+            );
       SupabaseService.mockBookings[bkIdx] = b.copyWith(
         paymentStatus: newStatus,
         amountPaid: newAmountPaid,
@@ -996,7 +1034,13 @@ class PaymentService {
         error: e,
         stackTrace: st,
       );
+      /*
       if (SupabaseConfig.isDemoModeEnabled) {
+        return '$returnUrl?stripe_connected=true&mock=true';
+      }
+      */
+      // Gene - Dec, 23, 2026: don't fake Stripe Connect onboarding when live Supabase is connected
+      if (SupabaseService.client == null && SupabaseConfig.isDemoModeEnabled) {
         return '$returnUrl?stripe_connected=true&mock=true';
       }
       rethrow;

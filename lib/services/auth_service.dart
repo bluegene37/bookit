@@ -186,7 +186,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       fullName:
           (authUser.userMetadata?['full_name'] as String?) ??
           (authUser.email?.split('@').first ?? 'BookIt User'),
+      /*
       role: (authUser.userMetadata?['role'] as String?) ?? 'client',
+      */
+      // Gene - Dec, 23, 2026: read role from app_metadata instead of user-editable user_metadata
+      role: (authUser.appMetadata['role'] as String?) ?? 'client',
       phone: authUser.userMetadata?['phone'] as String?,
       createdAt: DateTime.tryParse(authUser.createdAt) ?? DateTime.now(),
     );
@@ -348,6 +352,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // Gene - Nov, 14, 2026: Validate full name, email regex, and minimum password strength before registration
       final normalizedEmail = email.trim();
       final trimmedName = fullName.trim();
+      // Gene - Dec, 23, 2026: only allow client or business_owner during self-signup
+      final safeRole = role == 'business_owner' ? 'business_owner' : 'client';
       if (trimmedName.isEmpty) {
         state = state.copyWith(
           isLoading: false,
@@ -401,7 +407,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
           email: normalizedEmail,
           password: password,
           emailRedirectTo: SupabaseConfig.emailConfirmationRedirectUrl,
+          /*
           data: {'full_name': trimmedName, 'role': role, 'phone': phone},
+          */
+          data: {'full_name': trimmedName, 'role': safeRole, 'phone': phone},
         );
         if (res.user != null) {
           if (res.session == null) {
@@ -418,7 +427,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             id: res.user!.id,
             email: normalizedEmail,
             fullName: trimmedName,
-            role: role,
+            role: safeRole,
             phone: phone,
             createdAt: DateTime.now(),
           );
@@ -449,7 +458,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
         id: 'new-user-${normalizedEmail.toLowerCase().hashCode.abs()}',
         email: normalizedEmail,
         fullName: trimmedName,
+        /*
         role: role,
+        */
+        role: safeRole,
         phone: phone,
         createdAt: DateTime.now(),
       );
@@ -470,7 +482,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
           id: 'new-user-${email.trim().toLowerCase().hashCode.abs()}',
           email: email.trim(),
           fullName: fullName.trim(),
+          /*
           role: role,
+          */
+          // Gene - Dec, 23, 2026: clamp fallback role too
+          role: role == 'business_owner' ? 'business_owner' : 'client',
           phone: phone,
           createdAt: DateTime.now(),
         );
@@ -497,7 +513,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
           id: 'new-user-${email.trim().toLowerCase().hashCode.abs()}',
           email: email.trim(),
           fullName: fullName.trim(),
+          /*
           role: role,
+          */
+          // Gene - Dec, 23, 2026: clamp fallback role too
+          role: role == 'business_owner' ? 'business_owner' : 'client',
           phone: phone,
           createdAt: DateTime.now(),
         );

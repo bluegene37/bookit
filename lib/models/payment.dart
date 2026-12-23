@@ -239,10 +239,28 @@ class Payment {
       'currency': currency,
       'payment_status': paymentStatus,
       'receipt_url': receiptUrl,
+      /*
       'created_at': createdAt.toIso8601String(),
+      */
+      // Gene - Dec, 23, 2026: serialize created_at in UTC
+      'created_at': createdAt.toUtc().toIso8601String(),
       'payment_method': paymentMethod,
       'reference_number': referenceNumber,
       'sender_account': senderAccount,
     };
   }
+
+  // Gene - Dec, 23, 2026: compare payments by id for list diffing
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Payment &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          paymentStatus == other.paymentStatus &&
+          grossAmount == other.grossAmount &&
+          netAmount == other.netAmount;
+
+  @override
+  int get hashCode => Object.hash(id, paymentStatus, grossAmount, netAmount);
 }

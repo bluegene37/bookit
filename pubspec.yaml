@@ -52,7 +52,11 @@ dependencies:
   # Gene - Nov 06, 2026: Added dependencies for interactive OpenStreetMap, CartoDB tiles, coordinates, and GPS geolocation
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
-  geolocator: ^14.1.2
+  # geolocator: ^14.1.2
+  # Gene - Dec, 23, 2026: switch from geolocator to tracelet for GPS
+  tracelet: ^3.8.10
+  # Gene - Dec, 23, 2026: direct dep for inline SVG QR generation in printable standee
+  qr: ^3.0.2
   http: ^1.2.2
   # Gene - Dec, 19, 2026: direct dep for blob downloads on web (.ics and CSV export)
   web: ^1.1.0

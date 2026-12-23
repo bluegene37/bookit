@@ -29,7 +29,11 @@ android {
 
     defaultConfig {
         applicationId = "com.bookit.bookit"
+        /*
         minSdk = flutter.minSdkVersion
+        */
+        // Gene - Dec, 23, 2026: tracelet needs Android API 26 or newer
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

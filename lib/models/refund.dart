@@ -48,7 +48,24 @@ class Refund {
       'reason': reason,
       'status': status,
       'created_by': createdBy,
+      /*
       'created_at': createdAt.toIso8601String(),
+      */
+      // Gene - Dec, 23, 2026: serialize created_at in UTC
+      'created_at': createdAt.toUtc().toIso8601String(),
     };
   }
+
+  // Gene - Dec, 23, 2026: compare refunds by id and status
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Refund &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          status == other.status &&
+          amount == other.amount;
+
+  @override
+  int get hashCode => Object.hash(id, status, amount);
 }

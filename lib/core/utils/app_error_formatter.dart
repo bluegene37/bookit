@@ -257,6 +257,13 @@ class AppErrorFormatter {
     if (code == '23514') {
       return 'Some of the details entered are not valid. Please review and try again.';
     }
+    // Gene - Dec, 23, 2026: map GiST overlap errors and policy recursion codes directly
+    if (code == '23P01') {
+      return 'This time slot is no longer available. Please select another time.';
+    }
+    if (code == '42P17') {
+      return fallback ?? _defaultForContext(context);
+    }
     if (code == '22P02') {
       return 'Invalid information format. Please refresh the page and try again.';
     }

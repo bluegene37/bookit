@@ -161,6 +161,17 @@ class StatusBadge extends StatelessWidget {
         label = 'Rejected';
         icon = Icons.block_rounded;
         break;
+      // Gene - Dec, 23, 2026: add no_show and failed badge styles
+      case 'no_show':
+        color = NeumorphicColors.errorFor(isDark);
+        label = 'No-Show';
+        icon = Icons.person_off_rounded;
+        break;
+      case 'failed':
+        color = NeumorphicColors.errorFor(isDark);
+        label = 'Failed';
+        icon = Icons.error_outline_rounded;
+        break;
       case 'succeeded':
       case 'paid':
       case 'paid_in_full':
@@ -201,75 +212,45 @@ class StatusBadge extends StatelessWidget {
         break;
     }
 
+    // Gene - Dec, 23, 2026: wrap badge in Semantics so screen readers announce the status
+    // Previous return without Semantics wrapper:
+    // return NeumorphicContainer(borderRadius: 12.0, isInset: true, ...);
+    return Semantics(
+      label: 'Status: $label',
+      container: true,
+      excludeSemantics: true,
+      child: NeumorphicContainer(
+        borderRadius: 12.0,
+        isInset: true,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    /*
     return NeumorphicContainer(
       borderRadius: 12.0,
       isInset: true,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
-      /*
-      // Gene - Nov, 04, 2026: Fixed StatusBadge layout without flex constraint
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-      */
-      // Gene - Nov 06, 2026: Wrapped status badge label in Flexible with ellipsis to prevent RenderFlex overflow in compact/mobile containers
-      // child: Row(
-      //   mainAxisSize: MainAxisSize.min,
-      //   children: [
-      //     Icon(icon, size: 14, color: color),
-      //     const SizedBox(width: 5),
-      //     Flexible(
-      //       child: Text(
-      //         label,
-      //         style: TextStyle(
-      //           color: color,
-      //           fontWeight: FontWeight.w600,
-      //           fontSize: 12,
-      //         ),
-      //         maxLines: 1,
-      //         overflow: TextOverflow.ellipsis,
-      //       ),
-      //     ),
-      //   ],
-      // ),
-      // // Gene - Nov, 14, 2026: Guard extreme sub-32dp badge constraints by omitting leading icon to avoid sub-pixel Row overflow
-      // child: LayoutBuilder(
-      //   builder: (context, constraints) {
-      //     final textWidget = Text(
-      //       label,
-      //       style: TextStyle(
-      //         color: color,
-      //         fontWeight: FontWeight.w600,
-      //         fontSize: 12,
-      //       ),
-      //       maxLines: 1,
-      //       overflow: TextOverflow.ellipsis,
-      //     );
-      //     if (constraints.maxWidth < 32) {
-      //       return textWidget;
-      //     }
-      //     return Row(
-      //       mainAxisSize: MainAxisSize.min,
-      //       children: [
-      //         Icon(icon, size: 14, color: color),
-      //         const SizedBox(width: 5),
-      //         Flexible(child: textWidget),
-      //       ],
-      //     );
-      //   },
-      // ),
       // Gene - Nov, 14, 2026: Use intrinsic-safe Row + Flexible Text (no LayoutBuilder) so StatusBadge works inside DataTable cells
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -291,5 +272,6 @@ class StatusBadge extends StatelessWidget {
         ],
       ),
     );
+    */
   }
 }

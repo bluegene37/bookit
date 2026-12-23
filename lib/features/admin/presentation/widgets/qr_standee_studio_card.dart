@@ -1,12 +1,17 @@
 // Gene - Nov, 05, 2026: Storefront QR Standee Studio widget for generating print-ready counter acrylics and door posters
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // Gene - Nov, 22, 2026: Added Riverpod + PlatformConfig imports for DB-driven standee presets and branding
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// Gene - Dec, 23, 2026: import qr and web download helper for real printable SVG QR standees
+import 'package:qr/qr.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../core/utils/web_file_download.dart';
 
 import '../../../../core/theme/neumorphic_colors.dart';
 import '../../../../core/widgets/neumorphic_container.dart';
@@ -131,6 +136,25 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
   void dispose() {
     _customHeadlineController.dispose();
     super.dispose();
+  }
+
+  // Gene - Dec, 23, 2026: build a real inline SVG QR code for printable standee exports
+  String _buildQrSvg(String data, {int size = 240}) {
+    final qrCode = QrCode.fromData(
+      data: data,
+      errorCorrectLevel: QrErrorCorrectLevel.M,
+    );
+    final qrImage = QrImage(qrCode);
+    final count = qrImage.moduleCount;
+    final rects = StringBuffer();
+    for (int row = 0; row < count; row++) {
+      for (int col = 0; col < count; col++) {
+        if (qrImage.isDark(row, col)) {
+          rects.write('<rect x="$col" y="$row" width="1" height="1"/>');
+        }
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${count + 4} ${count + 4}" width="$size" height="$size" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${count + 4}" height="${count + 4}" fill="#ffffff"/><g fill="#0f172a">$rects</g></svg>';
   }
 
   void _copyLink(String bookingUrl) {
@@ -262,26 +286,36 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                             final safeFormat = const HtmlEscape().convert(
                               _format.label,
                             );
+                            final qrSvg = _buildQrSvg(bookingUrl);
                             final htmlDoc =
                                 '''<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>$safeTitle - $safeFormat</title>
-<style>body{font-family:system-ui,sans-serif;text-align:center;max-width:520px;margin:40px auto;padding:36px;border:2px solid #0f766e;border-radius:20px}h1{margin:0 0 8px;font-size:26px}h2{color:#0f766e;font-size:18px;margin:8px 0 20px}.url{font-family:monospace;background:#f1f5f9;padding:10px 14px;border-radius:10px;display:inline-block;margin-top:16px}@media print{.no-print{display:none}}</style>
-</head><body><h1>$safeTitle</h1><h2>$safeHeadline</h2><p>Format: $safeFormat</p><div class="url">$safeDisplay</div><p style="margin-top:14px;font-size:12px;color:#475569">Direct Booking Link: $safeUrl</p><p class="no-print"><button onclick="window.print()" style="margin-top:16px;padding:10px 20px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print Standee</button></p></body></html>''';
+<style>body{font-family:system-ui,sans-serif;text-align:center;max-width:520px;margin:40px auto;padding:36px;border:2px solid #0f766e;border-radius:20px}h1{margin:0 0 8px;font-size:26px}h2{color:#0f766e;font-size:18px;margin:8px 0 20px}.qr{display:inline-block;padding:12px;border:1px solid #cbd5e1;border-radius:14px;background:#fff}.url{font-family:monospace;background:#f1f5f9;padding:10px 14px;border-radius:10px;display:inline-block;margin-top:16px}@media print{.no-print{display:none}}</style>
+</head><body><h1>$safeTitle</h1><h2>$safeHeadline</h2><div class="qr">$qrSvg</div><p>Format: $safeFormat</p><div class="url">$safeDisplay</div><p style="margin-top:14px;font-size:12px;color:#475569">Direct Booking Link: $safeUrl</p><p class="no-print"><button onclick="window.print()" style="margin-top:16px;padding:10px 20px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print Standee</button></p></body></html>''';
                             await Clipboard.setData(
                               ClipboardData(text: bookingUrl),
                             );
-                            final uri = Uri.dataFromString(
-                              htmlDoc,
-                              mimeType: 'text/html',
-                              encoding: utf8,
-                              parameters: const {'charset': 'utf-8'},
-                            );
-                            try {
-                              await launchUrl(
-                                uri,
-                                mode: LaunchMode.externalApplication,
+                            if (kIsWeb) {
+                              await triggerWebFileDownload(
+                                content: htmlDoc,
+                                filename:
+                                    'bookit-standee-${widget.business.slug}.html',
+                                mimeType: 'text/html;charset=utf-8',
                               );
-                            } catch (_) {}
+                            } else {
+                              final uri = Uri.dataFromString(
+                                htmlDoc,
+                                mimeType: 'text/html',
+                                encoding: utf8,
+                                parameters: const {'charset': 'utf-8'},
+                              );
+                              try {
+                                await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              } catch (_) {}
+                            }
                             messenger.showSnackBar(
                               SnackBar(
                                 content: Text(

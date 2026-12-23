@@ -3,8 +3,10 @@
 // Gene - December, 2, 2026: Scoped owner triggers to own business_id, added real Resend/Twilio delivery, business-timezone formatting, atomic claim, and dynamic responseCors
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
-import { getCorsHeaders, getPublicAppUrl } from '../_shared/stripe.ts';
+// Gene - Dec, 23, 2026: import timingSafeEqual for constant-time secret checks
+import { getCorsHeaders, getPublicAppUrl, timingSafeEqual } from '../_shared/stripe.ts';
 
+/*
 async function sendResendEmail(to: string, subject: string, html: string): Promise<boolean> {
   const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
   if (!apiKey) return false;
@@ -16,7 +18,11 @@ async function sendResendEmail(to: string, subject: string, html: string): Promi
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ from, to: [to], subject, html }),
+    signal: AbortSignal.timeout(8000),
   });
+  if (!res.ok) {
+    console.warn(`[dispatch-reminders] Resend failed with status ${res.status}`);
+  }
   return res.ok;
 }
 
@@ -35,8 +41,65 @@ async function sendTwilioSms(to: string, body: string): Promise<boolean> {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: params.toString(),
+    signal: AbortSignal.timeout(8000),
   });
+  if (!res.ok) {
+    console.warn(`[dispatch-reminders] Twilio failed with status ${res.status}`);
+  }
   return res.ok;
+}
+*/
+// Gene - Dec, 23, 2026: catch fetch errors and timeouts per recipient so one failure does not abort the batch
+async function sendResendEmail(to: string, subject: string, html: string): Promise<boolean> {
+  const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
+  if (!apiKey) return false;
+  const from = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'BookIt Reminders <reminders@bookit.genexis.dev>';
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [to], subject, html }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      console.warn(`[dispatch-reminders] Resend failed with status ${res.status}`);
+    }
+    return res.ok;
+  } catch (err) {
+    console.warn('[dispatch-reminders] Resend request error:', err);
+    return false;
+  }
+}
+
+async function sendTwilioSms(to: string, body: string): Promise<boolean> {
+  const sid = Deno.env.get('TWILIO_ACCOUNT_SID')?.trim();
+  const authToken = Deno.env.get('TWILIO_AUTH_TOKEN')?.trim();
+  const from = Deno.env.get('TWILIO_FROM_NUMBER')?.trim();
+  if (!sid || !authToken || !from) return false;
+
+  const credentials = btoa(`${sid}:${authToken}`);
+  const params = new URLSearchParams({ To: to, From: from, Body: body });
+  try {
+    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: params.toString(),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      console.warn(`[dispatch-reminders] Twilio failed with status ${res.status}`);
+    }
+    return res.ok;
+  } catch (err) {
+    console.warn('[dispatch-reminders] Twilio request error:', err);
+    return false;
+  }
 }
 
 function formatInTimezone(isoString: string, timeZone: string): string {
@@ -69,6 +132,13 @@ serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: responseCors });
   }
+  // Gene - Dec, 23, 2026: reject non-POST methods
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed.' }),
+      { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 405 },
+    );
+  }
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
@@ -84,9 +154,21 @@ serve(async (req: Request) => {
     let isGlobalAuthorized = false;
     let scopedBusinessIds: string[] | null = null;
 
+    /*
     if (cronSecret && (cronHeader === cronSecret || bearerToken === cronSecret)) {
       isGlobalAuthorized = true;
     } else if (serviceRoleKey && bearerToken === serviceRoleKey) {
+      isGlobalAuthorized = true;
+    } else if (bearerToken) {
+    */
+    // Gene - Dec, 23, 2026: compare secrets in constant time
+    if (
+      cronSecret &&
+      ((cronHeader && timingSafeEqual(cronHeader, cronSecret)) ||
+        (bearerToken && timingSafeEqual(bearerToken, cronSecret)))
+    ) {
+      isGlobalAuthorized = true;
+    } else if (serviceRoleKey && bearerToken && timingSafeEqual(bearerToken, serviceRoleKey)) {
       isGlobalAuthorized = true;
     } else if (bearerToken) {
       const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(bearerToken);
@@ -123,7 +205,10 @@ serve(async (req: Request) => {
     const appBaseUrl = getPublicAppUrl();
 
     // First expire any stale payment holds automatically
-    await supabaseAdmin.rpc('expire_stale_payment_holds');
+    const { error: expireErr } = await supabaseAdmin.rpc('expire_stale_payment_holds');
+    if (expireErr) {
+      console.warn('[dispatch-reminders] expire_stale_payment_holds failed:', expireErr);
+    }
 
     let query24 = supabaseAdmin
       .from('bookings')
@@ -135,8 +220,14 @@ serve(async (req: Request) => {
       `)
       .eq('status', 'confirmed')
       .is('reminder_24h_sent', null)
+      /*
       .gte('start_time', now.toISOString())
       .lte('start_time', in24Hours.toISOString());
+      */
+      // Gene - Dec, 23, 2026: skip bookings already inside the 2h window and cap batch size
+      .gt('start_time', in2Hours.toISOString())
+      .lte('start_time', in24Hours.toISOString())
+      .limit(200);
 
     if (scopedBusinessIds) {
       query24 = query24.in('business_id', scopedBusinessIds);
@@ -156,7 +247,8 @@ serve(async (req: Request) => {
       .eq('status', 'confirmed')
       .is('reminder_2h_sent', null)
       .gte('start_time', now.toISOString())
-      .lte('start_time', in2Hours.toISOString());
+      .lte('start_time', in2Hours.toISOString())
+      .limit(200);
 
     if (scopedBusinessIds) {
       query2 = query2.in('business_id', scopedBusinessIds);

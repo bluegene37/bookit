@@ -113,4 +113,15 @@ class BusinessTemplate {
       'is_active': isActive,
     };
   }
+
+  // Gene - Dec, 23, 2026: compare templates by id
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BusinessTemplate &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
