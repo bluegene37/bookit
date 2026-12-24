@@ -14,6 +14,9 @@ import {
   toStripeMinorUnits,
   // Gene - Dec, 23, 2026: safe JSON parser helper
   parseJsonBody,
+  // Gene - Dec, 24, 2026: fail-closed env check and safe idempotency suffix helper
+  getSupabaseAdminEnv,
+  sanitizeIdempotencySuffix,
 } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
@@ -79,10 +82,23 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
+    */
+    // Gene - Dec, 24, 2026: return 503 if Supabase admin env vars are missing
+    let adminEnv: { url: string; serviceRoleKey: string };
+    try {
+      adminEnv = getSupabaseAdminEnv();
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Payment service is not configured.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 503 },
+      );
+    }
+    const supabaseAdmin = createClient(adminEnv.url, adminEnv.serviceRoleKey);
 
     const token = authHeader.replace('Bearer ', '').trim();
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
@@ -123,6 +139,18 @@ serve(async (req: Request) => {
     if (['cancelled', 'rejected', 'completed', 'no_show'].includes(booking.status)) {
       return new Response(
         JSON.stringify({ error: `Cannot pay for a ${booking.status} booking.` }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
+      );
+    }
+
+    // Gene - Dec, 24, 2026: reject expired awaiting_payment holds
+    if (
+      booking.status === 'awaiting_payment' &&
+      typeof booking.hold_expires_at === 'string' &&
+      Date.parse(booking.hold_expires_at) <= Date.now()
+    ) {
+      return new Response(
+        JSON.stringify({ error: 'This booking hold has expired. Please create a new booking.' }),
         { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 409 },
       );
     }
@@ -204,6 +232,7 @@ serve(async (req: Request) => {
         );
       }
 
+      /*
       const referenceCode = typeof payment_reference === 'string' ? payment_reference.trim() : '';
       if (referenceCode.length < 4) {
         return new Response(
@@ -213,6 +242,28 @@ serve(async (req: Request) => {
       }
 
       const senderStr = typeof payment_sender === 'string' && payment_sender.trim() ? payment_sender.trim() : null;
+      */
+      // Gene - Dec, 24, 2026: reject disabled manual methods and cap reference/sender lengths
+      const pmConfig = business?.settings?.payment_methods as Record<string, unknown> | undefined;
+      const enabledKey = payment_method === 'bank_transfer' ? 'bank_enabled' : `${payment_method}_enabled`;
+      if (pmConfig && pmConfig[enabledKey] === false) {
+        return new Response(
+          JSON.stringify({ error: `${payment_method} is not enabled for this business.` }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+        );
+      }
+
+      const referenceCode = typeof payment_reference === 'string' ? payment_reference.trim() : '';
+      if (referenceCode.length < 4 || referenceCode.length > 120) {
+        return new Response(
+          JSON.stringify({ error: 'A valid payment reference number (4 to 120 characters) is required.' }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+        );
+      }
+
+      const senderStr = typeof payment_sender === 'string' && payment_sender.trim()
+        ? payment_sender.trim().slice(0, 120)
+        : null;
       const holdUntil = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
       // Gene - Dec, 23, 2026: return idempotent 200 on duplicate pending reference and block conflicting pending refs
@@ -355,6 +406,8 @@ serve(async (req: Request) => {
     const publicBase = getPublicAppUrl();
     const resolvedSuccessUrl = success_url || `${publicBase}/booking-return?booking_id=${booking.id}&status=success`;
     const resolvedCancelUrl = cancel_url || `${publicBase}/booking-return?booking_id=${booking.id}&status=cancelled`;
+    // Gene - Dec, 24, 2026: match booking hold expiry to the 30-minute Stripe Checkout session
+    const expiresAtSec = Math.floor(Date.now() / 1000) + 1800;
 
     const sessionParams: Record<string, unknown> = {
       payment_method_types: ['card'],
@@ -381,7 +434,10 @@ serve(async (req: Request) => {
       },
       success_url: resolvedSuccessUrl,
       cancel_url: resolvedCancelUrl,
+      /*
       expires_at: Math.floor(Date.now() / 1000) + 1800,
+      */
+      expires_at: expiresAtSec,
     };
 
     if (business.stripe_account_id && business.stripe_charges_enabled) {
@@ -396,6 +452,7 @@ serve(async (req: Request) => {
     /*
     const session = await stripe.checkout.sessions.create(sessionParams);
     */
+    /*
     // Gene - Dec, 23, 2026: pass idempotency key so retries don't create duplicate Checkout Sessions
     const clientKey = typeof body.idempotency_key === 'string' && body.idempotency_key.trim().length > 0
       ? body.idempotency_key.trim()
@@ -404,6 +461,22 @@ serve(async (req: Request) => {
       clientKey ||
       `checkout_${booking.id}_${toStripeMinorUnits(alreadyPaid, currencyCode)}_${amountCents}_${Math.floor(Date.now() / 30000)}`;
     const session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey });
+    */
+    // Gene - Dec, 24, 2026: scope client idempotency keys to this booking so callers cannot collide across bookings
+    const rawClientKey = typeof body.idempotency_key === 'string' ? sanitizeIdempotencySuffix(body.idempotency_key) : '';
+    const idempotencyKey = rawClientKey
+      ? `checkout_${booking.id}_${rawClientKey}`
+      : `checkout_${booking.id}_${toStripeMinorUnits(alreadyPaid, currencyCode)}_${amountCents}_${Math.floor(Date.now() / 30000)}`;
+    const session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey });
+
+    await supabaseAdmin
+      .from('bookings')
+      .update({
+        hold_expires_at: new Date(expiresAtSec * 1000).toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', booking.id)
+      .eq('status', 'awaiting_payment');
 
     return new Response(
       JSON.stringify({

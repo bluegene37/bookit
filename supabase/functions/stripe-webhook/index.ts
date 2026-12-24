@@ -5,7 +5,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 // import { getStripeClient } from '../_shared/stripe.ts';
 // Gene - Dec, 3, 2026: import fromStripeMinorUnits for zero-decimal currency webhooks
 // Gene - Dec, 23, 2026: import isZeroDecimalCurrency for platform fee clamping
-import { getStripeClient, fromStripeMinorUnits, isZeroDecimalCurrency } from '../_shared/stripe.ts';
+// Gene - Dec, 24, 2026: import getSupabaseAdminEnv to fail closed when env vars are missing
+import { getStripeClient, fromStripeMinorUnits, isZeroDecimalCurrency, getSupabaseAdminEnv } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   // Gene - Dec, 23, 2026: reject non-POST webhook requests
@@ -34,10 +35,20 @@ serve(async (req: Request) => {
     return new Response('Invalid webhook signature', { status: 400 });
   }
 
+  /*
   const supabaseAdmin = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
+  */
+  // Gene - Dec, 24, 2026: fail closed if Supabase admin env vars are missing
+  let adminEnv: { url: string; serviceRoleKey: string };
+  try {
+    adminEnv = getSupabaseAdminEnv();
+  } catch {
+    return new Response('Webhook server is not configured.', { status: 503 });
+  }
+  const supabaseAdmin = createClient(adminEnv.url, adminEnv.serviceRoleKey);
 
   // Gene - Dec, 23, 2026: shared handler for paid checkout sessions (sync and async) plus cancellation-race alerts
   const settleCheckoutSession = async (session: {
@@ -50,7 +61,9 @@ serve(async (req: Request) => {
   }) => {
     const metadata = session.metadata ?? {};
     const bookingId = metadata.booking_id;
+    /*
     const businessId = metadata.business_id;
+    */
     const paymentType = metadata.payment_type || 'full';
 
     if (!bookingId) {
@@ -115,7 +128,11 @@ serve(async (req: Request) => {
 
     const { error: insertPayErr } = await supabaseAdmin.from('payments').insert({
       booking_id: bookingId,
+      /*
       business_id: businessId || booking.business_id,
+      */
+      // Gene - Dec, 24, 2026: always record payment under the booking's canonical business_id
+      business_id: booking.business_id,
       client_id: booking.client_id,
       stripe_checkout_session_id: session.id,
       stripe_payment_intent_id: typeof session.payment_intent === 'string' ? session.payment_intent : null,

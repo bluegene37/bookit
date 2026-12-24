@@ -4,7 +4,8 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 // Gene - Dec, 23, 2026: import timingSafeEqual for constant-time secret checks
-import { getCorsHeaders, getPublicAppUrl, timingSafeEqual } from '../_shared/stripe.ts';
+// Gene - Dec, 24, 2026: import getSupabaseAdminEnv to fail closed when env vars are missing
+import { getCorsHeaders, getPublicAppUrl, timingSafeEqual, getSupabaseAdminEnv } from '../_shared/stripe.ts';
 
 /*
 async function sendResendEmail(to: string, subject: string, html: string): Promise<boolean> {
@@ -141,8 +142,22 @@ serve(async (req: Request) => {
   }
 
   try {
+    /*
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    */
+    // Gene - Dec, 24, 2026: fail closed if Supabase admin env vars are missing
+    let adminEnv: { url: string; serviceRoleKey: string };
+    try {
+      adminEnv = getSupabaseAdminEnv();
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Reminder service is not configured.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 503 },
+      );
+    }
+    const supabaseUrl = adminEnv.url;
+    const serviceRoleKey = adminEnv.serviceRoleKey;
     const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
@@ -204,10 +219,19 @@ serve(async (req: Request) => {
     const in2Hours = new Date(now.getTime() + 2 * 60 * 60 * 1000);
     const appBaseUrl = getPublicAppUrl();
 
+    /*
     // First expire any stale payment holds automatically
     const { error: expireErr } = await supabaseAdmin.rpc('expire_stale_payment_holds');
     if (expireErr) {
       console.warn('[dispatch-reminders] expire_stale_payment_holds failed:', expireErr);
+    }
+    */
+    // Gene - Dec, 24, 2026: only run global hold expiry on cron or platform admin calls
+    if (isGlobalAuthorized) {
+      const { error: expireErr } = await supabaseAdmin.rpc('expire_stale_payment_holds');
+      if (expireErr) {
+        console.warn('[dispatch-reminders] expire_stale_payment_holds failed:', expireErr);
+      }
     }
 
     let query24 = supabaseAdmin
@@ -309,9 +333,19 @@ serve(async (req: Request) => {
         const safeBiz = escapeHtml(bizName);
         const safeTime = escapeHtml(formattedTime);
         const safeUrl = encodeURI(rescheduleUrl);
+        /*
         const sent = await sendResendEmail(
           booking.profiles.email,
           `Reminder: ${srvName} at ${bizName}`,
+          `<p>Hi ${safeClient},</p><p>Your booking for <strong>${safeSrv}</strong> with <strong>${safeBiz}</strong> is scheduled for <strong>${safeTime}</strong>.</p><p><a href="${safeUrl}">Manage or reschedule your booking</a></p>`,
+        );
+        */
+        // Gene - Dec, 24, 2026: strip CR/LF from email subject header values
+        const cleanSubjectSrv = srvName.replace(/[\r\n]+/g, ' ').trim();
+        const cleanSubjectBiz = bizName.replace(/[\r\n]+/g, ' ').trim();
+        const sent = await sendResendEmail(
+          booking.profiles.email,
+          `Reminder: ${cleanSubjectSrv} at ${cleanSubjectBiz}`,
           `<p>Hi ${safeClient},</p><p>Your booking for <strong>${safeSrv}</strong> with <strong>${safeBiz}</strong> is scheduled for <strong>${safeTime}</strong>.</p><p><a href="${safeUrl}">Manage or reschedule your booking</a></p>`,
         );
         if (sent) dispatched.emails_sent++;
@@ -346,9 +380,20 @@ serve(async (req: Request) => {
         });
       }
 
+      /*
       if (booking.profiles?.phone) {
         const sent = await sendTwilioSms(
           booking.profiles.phone,
+          `BookIt Reminder: Your ${srvName} at ${bizName} starts at ${formattedTime}.`,
+        );
+        if (sent) dispatched.sms_sent++;
+      }
+      */
+      // Gene - Dec, 24, 2026: skip malformed phone numbers before calling Twilio
+      const phoneRaw = typeof booking.profiles?.phone === 'string' ? booking.profiles.phone.trim() : '';
+      if (phoneRaw && /^\+?[0-9()\-\s]{7,20}$/.test(phoneRaw)) {
+        const sent = await sendTwilioSms(
+          phoneRaw,
           `BookIt Reminder: Your ${srvName} at ${bizName} starts at ${formattedTime}.`,
         );
         if (sent) dispatched.sms_sent++;

@@ -10,6 +10,8 @@ import {
   getPublicAppUrl,
   // Gene - Dec, 23, 2026: safe JSON parser helper
   parseJsonBody,
+  // Gene - Dec, 24, 2026: fail-closed env check helper
+  getSupabaseAdminEnv,
 } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
@@ -57,6 +59,14 @@ serve(async (req: Request) => {
       );
     }
 
+    // Gene - Dec, 24, 2026: allow only expected Stripe Connect actions
+    if (!['onboard', 'login_link', 'dashboard'].includes(action)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid action.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+      );
+    }
+
     if (return_url && !isAllowedRedirectUrl(return_url)) {
       return new Response(
         JSON.stringify({ error: 'Invalid return_url: Redirect destination is not permitted.' }),
@@ -70,10 +80,23 @@ serve(async (req: Request) => {
       );
     }
 
+    /*
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
+    */
+    // Gene - Dec, 24, 2026: fail closed if Supabase admin env vars are missing
+    let adminEnv: { url: string; serviceRoleKey: string };
+    try {
+      adminEnv = getSupabaseAdminEnv();
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Stripe Connect service is not configured.' }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 503 },
+      );
+    }
+    const supabaseAdmin = createClient(adminEnv.url, adminEnv.serviceRoleKey);
 
     const token = authHeader.replace('Bearer ', '').trim();
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);

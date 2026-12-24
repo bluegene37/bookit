@@ -141,3 +141,18 @@ export function fromStripeMinorUnits(minorAmount: number, currency: string): num
     ? Math.round(minorAmount)
     : Number((minorAmount / 100).toFixed(2));
 }
+
+// Gene - Dec, 24, 2026: fail closed when required Supabase env vars are missing
+export function getSupabaseAdminEnv(): { url: string; serviceRoleKey: string } {
+  const url = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
+  if (!url || !serviceRoleKey) {
+    throw new Error('SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing.');
+  }
+  return { url, serviceRoleKey };
+}
+
+// Gene - Dec, 24, 2026: keep client idempotency suffixes safe and bounded
+export function sanitizeIdempotencySuffix(raw: string): string {
+  return raw.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+}

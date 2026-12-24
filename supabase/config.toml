@@ -11,7 +11,9 @@ enabled = true
 port = 54321
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
-schemas = ["public", "graphql_public"]
+# schemas = ["public", "graphql_public"]
+# Gene - Dec, 24, 2026: stop exposing unused graphql_public schema
+schemas = ["public"]
 # Extra schemas to add to the search_path of every request.
 extra_search_path = ["public", "extensions"]
 # The maximum number of rows returns from a view, table, or stored procedure. Limits payload size
@@ -193,11 +195,14 @@ enable_confirmations = true
 # secure_password_change = false
 secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+# max_frequency = "1s"
+# Gene - Dec, 24, 2026: slow down confirmation and reset email sends per user
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# otp_expiry = 3600
+otp_expiry = 1800
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -266,8 +271,11 @@ max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+# enroll_enabled = false
+# verify_enabled = false
+# Gene - Dec, 24, 2026: allow authenticator app MFA enrollment and verification
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
@@ -350,6 +358,22 @@ deno_version = 2
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
+
+# Gene - Dec, 24, 2026: turn off gateway JWT checks because webhooks and cron use HMAC or CRON_SECRET, and user endpoints call getUser() directly (works with ES256 and sb_publishable_ keys)
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.dispatch-reminders]
+verify_jwt = false
+
+[functions.connect-onboarding]
+verify_jwt = false
+
+[functions.create-checkout-session]
+verify_jwt = false
+
+[functions.process-refund]
+verify_jwt = false
 
 [analytics]
 enabled = true
