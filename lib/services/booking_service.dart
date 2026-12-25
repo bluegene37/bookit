@@ -44,6 +44,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
   */
 
+  /*
   // Gene - Nov, 22, 2026: Start with empty list in live Supabase mode so mock bookings never flash or linger
   // Gene - Dec, 23, 2026: allow skipping constructor autoLoad in live mode until auth user is ready
   BookingNotifier([this._ref, bool autoLoad = true])
@@ -51,6 +52,18 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
         SupabaseService.client != null
             ? const []
             : List.from(SupabaseService.mockBookings),
+      ) {
+    if (autoLoad) {
+      loadBookings();
+    }
+  }
+  */
+  // Gene - Dec, 25, 2026: only seed mock bookings when demo mode is enabled
+  BookingNotifier([this._ref, bool autoLoad = true])
+    : super(
+        (SupabaseService.client == null && SupabaseConfig.isDemoModeEnabled)
+            ? List.from(SupabaseService.mockBookings)
+            : const [],
       ) {
     if (autoLoad) {
       loadBookings();
@@ -681,8 +694,15 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
   }
   */
 
+  /*
   // Gene - Nov, 05, 2026: Re-sync in-memory bookings with freshly reset DemoData
   void reloadDemoBookings() {
+    state = List.from(SupabaseService.mockBookings);
+  }
+  */
+  // Gene - Dec, 25, 2026: skip demo reload when demo mode is off
+  void reloadDemoBookings() {
+    if (!SupabaseConfig.isDemoModeEnabled) return;
     state = List.from(SupabaseService.mockBookings);
   }
 

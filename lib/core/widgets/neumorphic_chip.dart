@@ -6,7 +6,11 @@ import 'package:flutter/services.dart';
 import '../theme/neumorphic_colors.dart';
 import 'neumorphic_container.dart';
 
+/*
 class NeumorphicChip extends StatelessWidget {
+*/
+// Gene - Dec, 25, 2026: convert to StatefulWidget to render visible 2dp keyboard focus rings (WCAG 2.4.7)
+class NeumorphicChip extends StatefulWidget {
   final String label;
   final IconData? icon;
   final bool isSelected;
@@ -30,13 +34,20 @@ class NeumorphicChip extends StatelessWidget {
   });
 
   @override
+  State<NeumorphicChip> createState() => _NeumorphicChipState();
+}
+
+class _NeumorphicChipState extends State<NeumorphicChip> {
+  bool _isFocused = false;
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark
         ? NeumorphicColors.tealLight
         : NeumorphicColors.tealPrimary;
 
-    final textColor = isSelected
+    final textColor = widget.isSelected
         ? accent
         : (isDark
               ? NeumorphicColors.darkTextPrimary
@@ -52,16 +63,24 @@ class NeumorphicChip extends StatelessWidget {
         isInset: isSelected,
     */
     // Gene - Nov, 14, 2026: Wrapped chip in Semantics + FocusableActionDetector with flexible minHeight constraints (>= 48dp) so chips expand at 1.5x text scale without clipping
-    final minChipHeight = (subtitle != null ? height + 16 : height).clamp(
-      48.0,
-      double.infinity,
-    );
+    final minChipHeight =
+        (widget.subtitle != null ? widget.height + 16 : widget.height).clamp(
+          48.0,
+          double.infinity,
+        );
 
     return Semantics(
       button: true,
-      selected: isSelected,
-      label: subtitle != null ? '$label, $subtitle' : label,
+      selected: widget.isSelected,
+      label: widget.subtitle != null
+          ? '${widget.label}, ${widget.subtitle}'
+          : widget.label,
       child: FocusableActionDetector(
+        onShowFocusHighlight: (focused) {
+          if (_isFocused != focused && mounted) {
+            setState(() => _isFocused = focused);
+          }
+        },
         mouseCursor: SystemMouseCursors.click,
         shortcuts: const <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
@@ -70,13 +89,13 @@ class NeumorphicChip extends StatelessWidget {
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              onTap();
+              widget.onTap();
               return null;
             },
           ),
         },
         child: GestureDetector(
-          onTap: onTap,
+          onTap: widget.onTap,
           behavior: HitTestBehavior.opaque,
           child: NeumorphicContainer(
             constraints: BoxConstraints(
@@ -84,58 +103,26 @@ class NeumorphicChip extends StatelessWidget {
               minHeight: minChipHeight,
             ),
             borderRadius: 20.0,
-            isInset: isSelected,
-            /*
-        // Original NeumorphicChip child layout
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        border: isSelected ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.5) : null,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: textColor),
-              const SizedBox(width: 8),
-            ],
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 13,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  Text(
-                    subtitle!,
-                    style: TextStyle(
-                      color: isDark ? NeumorphicColors.darkTextMuted : NeumorphicColors.lightTextMuted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-        */
-            // Gene - Nov 06, 2026: Added Flexible container with text ellipsis to NeumorphicChip children to avoid RenderFlex overflow on mobile screens
+            isInset: widget.isSelected,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            border: isSelected
+            border: _isFocused
+                ? Border.all(color: accent, width: 2.0)
+                : widget.isSelected
                 ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.5)
-                : null,
+                : Border.all(
+                    color:
+                        (isDark
+                                ? NeumorphicColors.darkTextMuted
+                                : NeumorphicColors.lightTextMuted)
+                            .withValues(alpha: 0.35),
+                    width: 1.0,
+                  ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16, color: textColor),
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: 16, color: textColor),
                   const SizedBox(width: 6),
                 ],
                 Flexible(
@@ -145,20 +132,20 @@ class NeumorphicChip extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        label,
+                        widget.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: textColor,
-                          fontWeight: isSelected
+                          fontWeight: widget.isSelected
                               ? FontWeight.w700
                               : FontWeight.w500,
                           fontSize: 13,
                         ),
                       ),
-                      if (subtitle != null) ...[
+                      if (widget.subtitle != null) ...[
                         Text(
-                          subtitle!,
+                          widget.subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

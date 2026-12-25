@@ -305,6 +305,7 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                             ),
                             if (b.clientNotes != null) ...[
                               const SizedBox(height: 2),
+                              /*
                               Text(
                                 'Note: ${b.clientNotes}',
                                 style: TextStyle(
@@ -312,6 +313,17 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                                   color: isDark
                                       ? Colors.white38
                                       : Colors.black45,
+                                ),
+                              ),
+                              */
+                              // Gene - Dec, 25, 2026: use AA secondary text colors on client notes
+                              Text(
+                                'Note: ${b.clientNotes}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? NeumorphicColors.darkTextSecondary
+                                      : NeumorphicColors.lightTextSecondary,
                                 ),
                               ),
                             ],
@@ -323,6 +335,7 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            /*
                             IconButton(
                               icon: const Icon(
                                 Icons.check_circle_outline,
@@ -339,6 +352,32 @@ class _CalendarAgendaTabState extends ConsumerState<CalendarAgendaTab> {
                               icon: const Icon(
                                 Icons.cancel_outlined,
                                 color: NeumorphicColors.error,
+                              ),
+                              tooltip: 'Decline',
+                              onPressed: () {
+                                ref
+                                    .read(bookingsProvider.notifier)
+                                    .updateBookingStatus(b.id, 'rejected');
+                              },
+                            ),
+                            */
+                            // Gene - Dec, 25, 2026: use theme-aware status icon colors for dark mode contrast
+                            IconButton(
+                              icon: Icon(
+                                Icons.check_circle_outline,
+                                color: NeumorphicColors.successFor(isDark),
+                              ),
+                              tooltip: 'Approve',
+                              onPressed: () {
+                                ref
+                                    .read(bookingsProvider.notifier)
+                                    .updateBookingStatus(b.id, 'confirmed');
+                              },
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                Icons.cancel_outlined,
+                                color: NeumorphicColors.errorFor(isDark),
                               ),
                               tooltip: 'Decline',
                               onPressed: () {

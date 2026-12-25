@@ -10,9 +10,13 @@ if command -v flutter >/dev/null 2>&1; then
   echo "==> Using system Flutter SDK: $(command -v flutter)"
 else
   FLUTTER_DIR="/tmp/flutter"
+  # FLUTTER_VERSION pinned tag instead of floating stable branch
+  # git clone https://github.com/flutter/flutter.git --depth 1 -b stable "$FLUTTER_DIR"
+  # Gene - Dec, 25, 2026: pin Flutter SDK version tag so Vercel builds don't break on upstream SDK bumps
+  FLUTTER_VERSION="${FLUTTER_VERSION:-3.50.1}"
   if [ ! -d "$FLUTTER_DIR" ]; then
-    echo "==> Cloning Flutter stable SDK into $FLUTTER_DIR..."
-    git clone https://github.com/flutter/flutter.git --depth 1 -b stable "$FLUTTER_DIR"
+    echo "==> Cloning Flutter SDK ${FLUTTER_VERSION} into $FLUTTER_DIR..."
+    git clone https://github.com/flutter/flutter.git --depth 1 -b "$FLUTTER_VERSION" "$FLUTTER_DIR"
   fi
   export PATH="$FLUTTER_DIR/bin:$PATH"
 fi

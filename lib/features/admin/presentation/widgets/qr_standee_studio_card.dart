@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // Gene - Nov, 22, 2026: Added Riverpod + PlatformConfig imports for DB-driven standee presets and branding
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+/*
 // Gene - Dec, 23, 2026: import qr and web download helper for real printable SVG QR standees
 import 'package:qr/qr.dart';
+*/
+// Gene - Dec, 25, 2026: qr_flutter re-exports QrCode/QrImage, so skip duplicate qr import
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -215,6 +218,7 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                           ],
                         ),
                         IconButton(
+                          tooltip: 'Close print preview',
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
@@ -782,19 +786,23 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
                 ),
               ],
             ),
-            child: QrImageView(
-              // data: _bookingUrl,
-              data: bookingUrl,
-              version: QrVersions.auto,
-              size: qrSize,
-              backgroundColor: Colors.white,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: Color(0xFF0F172A),
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: Color(0xFF0F172A),
+            child: Semantics(
+              image: true,
+              label: 'Storefront booking QR code for ${business.name}',
+              child: QrImageView(
+                // data: _bookingUrl,
+                data: bookingUrl,
+                version: QrVersions.auto,
+                size: qrSize,
+                backgroundColor: Colors.white,
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square,
+                  color: Color(0xFF0F172A),
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
           ),
@@ -830,7 +838,11 @@ class _QrStandeeStudioCardState extends State<QrStandeeStudioCard> {
             style: const TextStyle(
               fontSize: 10,
               fontFamily: 'monospace',
+              /*
               color: Color(0xFF94A3B8),
+              */
+              // Gene - Dec, 25, 2026: darken standee URL text on white from 2.56:1 to 7.58:1
+              color: Color(0xFF475569),
             ),
           ),
           const SizedBox(height: 12),

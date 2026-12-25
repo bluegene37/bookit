@@ -1,5 +1,7 @@
 import java.io.FileInputStream
 import java.util.Properties
+// Gene - Dec, 25, 2026: import GradleException so unsigned release builds fail instead of falling back to debug keys
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -16,6 +18,13 @@ if (keystorePropertiesFile.exists()) {
 val releaseStoreFilePath: String? =
     keystoreProperties.getProperty("storeFile") ?: System.getenv("ANDROID_KEYSTORE_PATH")
 val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() && file(releaseStoreFilePath).exists()
+// Gene - Dec, 25, 2026: require explicit opt-in before allowing debug signing on release builds
+val allowDebugReleaseSigning =
+    (project.findProperty("allowDebugReleaseSigning")?.toString()?.equals("true", ignoreCase = true) == true) ||
+        (System.getenv("ALLOW_DEBUG_RELEASE_SIGNING")?.equals("true", ignoreCase = true) == true)
+val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
 
 android {
     namespace = "com.bookit.bookit"
@@ -58,7 +67,20 @@ android {
             /*
             signingConfig = signingConfigs.getByName("debug")
             */
+            /*
             // Gene - December, 2, 2026: Use release signing keystore when configured; enable R8 code shrinking & resource shrinking
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            */
+            // Gene - Dec, 25, 2026: block accidental debug-signed release bundles unless explicitly opted in
+            if (isReleaseTaskRequested && !hasReleaseSigning && !allowDebugReleaseSigning) {
+                throw GradleException(
+                    "Release signing credentials are missing. Configure android/key.properties or ANDROID_KEYSTORE_* env vars (or pass -PallowDebugReleaseSigning=true for local-only testing).",
+                )
+            }
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {

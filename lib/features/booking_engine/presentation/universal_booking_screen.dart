@@ -102,6 +102,8 @@ class UniversalBookingScreen extends ConsumerWidget {
           bookingWizardProvider(business).notifier,
         );
         final platformConfig = ref.watch(activePlatformConfigProvider);
+        // Gene - Dec, 25, 2026: resolve theme brightness for error banner contrast
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
         // final services = servicesAsync.value ?? [];
         // final staff = staffAsync.value ?? [];
@@ -647,50 +649,66 @@ class UniversalBookingScreen extends ConsumerWidget {
                     wizardState.currentStep < 4) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: NeumorphicColors.error.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: NeumorphicColors.error.withValues(alpha: 0.4),
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 18,
-                            color: NeumorphicColors.error,
+                        /*
+                        decoration: BoxDecoration(
+                          color: NeumorphicColors.error.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: NeumorphicColors.error.withValues(alpha: 0.4),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              wizardState.errorMessage!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: NeumorphicColors.error,
+                        ),
+                        */
+                        // Gene - Dec, 25, 2026: use theme-aware errorFor(isDark) for dark-mode WCAG contrast
+                        decoration: BoxDecoration(
+                          color: NeumorphicColors.errorFor(isDark)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: NeumorphicColors.errorFor(isDark)
+                                .withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 18,
+                              color: NeumorphicColors.errorFor(isDark),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                wizardState.errorMessage!,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: NeumorphicColors.errorFor(isDark),
+                                ),
                               ),
                             ),
-                          ),
-                          if (wizardState.errorMessage!.toLowerCase().contains(
-                            'sign in',
-                          ))
-                            TextButton(
-                              /*
+                            if (wizardState.errorMessage!
+                                .toLowerCase()
+                                .contains('sign in'))
+                              TextButton(
+                                /*
                               onPressed: () => context.push('/login'),
                               */
-                              // Gene - Dec, 19, 2026: preserve booking route so login sends the user straight back here
-                              onPressed: () => context.go(
-                                '/login?redirect=${Uri.encodeComponent('/book/${business.id}')}',
+                                // Gene - Dec, 19, 2026: preserve booking route so login sends the user straight back here
+                                onPressed: () => context.go(
+                                  '/login?redirect=${Uri.encodeComponent('/book/${business.id}')}',
+                                ),
+                                child: const Text('Sign In'),
                               ),
-                              child: const Text('Sign In'),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -762,6 +780,7 @@ class UniversalBookingScreen extends ConsumerWidget {
         : NeumorphicColors.tealPrimary;
 
     final node = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         NeumorphicContainer(
           isCircle: true,
@@ -769,8 +788,12 @@ class UniversalBookingScreen extends ConsumerWidget {
           height: 30,
           isInset: isCurrent,
           border: isCurrent ? Border.all(color: accent, width: 2) : null,
+          /*
           color: isDone ? accent : null,
           onTap: onTap,
+          */
+          // Gene - Dec, 25, 2026: keep white check icon on tealPrimary (6.83:1) and move tap target to outer 48x48 wrapper
+          color: isDone ? NeumorphicColors.tealPrimary : null,
           child: Center(
             child: isDone
                 ? const Icon(Icons.check, size: 16, color: Colors.white)
@@ -812,10 +835,25 @@ class UniversalBookingScreen extends ConsumerWidget {
     );
 
     if (onTap != null) {
+      /*
       return GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: node,
+      );
+      */
+      // Gene - Dec, 25, 2026: expand step node hit area to >= 48x48dp with Semantics
+      return Semantics(
+        button: true,
+        label: 'Go back to step ${step + 1}: $label',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(child: node),
+          ),
+        ),
       );
     }
     return node;

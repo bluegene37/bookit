@@ -123,12 +123,30 @@ class _ServiceDonutChartState extends State<ServiceDonutChart> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  /*
                   CustomPaint(
                     size: const Size(170, 170),
                     painter: _DonutChartPainter(
                       items: widget.items,
                       totalAmount: totalAmount,
                       hoveredIndex: _hoveredIndex,
+                    ),
+                  ),
+                  */
+                  // Gene - Dec, 25, 2026: expose chart summary semantics and exclude decorative canvas noise
+                  Semantics(
+                    image: true,
+                    label:
+                        'Service revenue breakdown across ${widget.items.length} services totaling ${widget.currencySymbol}${NumberFormat('#,##0').format(totalAmount)}',
+                    child: ExcludeSemantics(
+                      child: CustomPaint(
+                        size: const Size(170, 170),
+                        painter: _DonutChartPainter(
+                          items: widget.items,
+                          totalAmount: totalAmount,
+                          hoveredIndex: _hoveredIndex,
+                        ),
+                      ),
                     ),
                   ),
                   // Center cutout metric text

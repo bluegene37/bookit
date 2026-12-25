@@ -827,6 +827,7 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        /*
                         Text(
                           business.category,
                           style: TextStyle(
@@ -834,15 +835,39 @@ class _ClinicMapPreviewCard extends StatelessWidget {
                             color: isDark ? Colors.white54 : Colors.black54,
                           ),
                         ),
+                        */
+                        // Gene - Dec, 25, 2026: use AA secondary text colors on map preview card
+                        Text(
+                          business.category,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
+                          ),
+                        ),
                       ],
                     ),
                     if (business.address != null) ...[
                       const SizedBox(height: 3),
+                      /*
                       Text(
                         '${business.address!}, ${business.city ?? ''}',
                         style: TextStyle(
                           fontSize: 11,
                           color: isDark ? Colors.white38 : Colors.black38,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      */
+                      Text(
+                        '${business.address!}, ${business.city ?? ''}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -877,9 +902,14 @@ class _ClinicMapPreviewCard extends StatelessWidget {
               ElevatedButton.icon(
                 onPressed: () => context.push('/business/${business.id}'),
                 style: ElevatedButton.styleFrom(
+                  /*
                   backgroundColor: accent,
+                  */
+                  // Gene - Dec, 25, 2026: use tealPrimary so white text keeps 6.83:1 contrast in dark mode
+                  backgroundColor: NeumorphicColors.tealPrimary,
                   foregroundColor: Colors.white,
                   elevation: 0,
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 8,

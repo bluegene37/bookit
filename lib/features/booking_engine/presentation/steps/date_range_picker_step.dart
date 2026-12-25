@@ -180,6 +180,7 @@ class DateRangePickerStep extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
+                      /*
                       Text(
                         business.settings['checkin_time'] != null
                             ? 'Check-in: ${business.settings['checkin_time']}'
@@ -187,6 +188,19 @@ class DateRangePickerStep extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: isDark ? Colors.white38 : Colors.black38,
+                        ),
+                      ),
+                      */
+                      // Gene - Dec, 25, 2026: use AA secondary text token instead of black38/white38
+                      Text(
+                        business.settings['checkin_time'] != null
+                            ? 'Check-in: ${business.settings['checkin_time']}'
+                            : 'Check-in: 2:00 PM',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                     ],
@@ -233,6 +247,7 @@ class DateRangePickerStep extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
+                      /*
                       Text(
                         business.settings['checkout_time'] != null
                             ? 'Check-out: ${business.settings['checkout_time']}'
@@ -240,6 +255,18 @@ class DateRangePickerStep extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: isDark ? Colors.white38 : Colors.black38,
+                        ),
+                      ),
+                      */
+                      Text(
+                        business.settings['checkout_time'] != null
+                            ? 'Check-out: ${business.settings['checkout_time']}'
+                            : 'Check-out: 11:00 AM',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
                         ),
                       ),
                     ],
@@ -338,6 +365,7 @@ class DateRangePickerStep extends StatelessWidget {
                   ),
                   if (isRangeOutOfBounds) ...[
                     const SizedBox(height: 12),
+                    /*
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -366,6 +394,44 @@ class DateRangePickerStep extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    */
+                    // Gene - Dec, 25, 2026: use errorFor(isDark) and liveRegion for min/max nights warning
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: NeumorphicColors.errorFor(isDark)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: NeumorphicColors.errorFor(isDark)
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 16,
+                              color: NeumorphicColors.errorFor(isDark),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Please select between $effectiveMin and $effectiveMax nights.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: NeumorphicColors.errorFor(isDark),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

@@ -423,6 +423,7 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                 Icons.calendar_today_rounded,
                 isDark,
               ),
+              /*
               _buildMetricChip(
                 'In Waiting: $waitingCount',
                 Icons.hourglass_top_rounded,
@@ -478,6 +479,69 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                     ),
                   ],
                 ),
+              ),
+              */
+              // Gene - Dec, 25, 2026: use dark/light contrast-safe status colors on queue metric chips
+              _buildMetricChip(
+                'In Waiting: $waitingCount',
+                Icons.hourglass_top_rounded,
+                isDark,
+                color: NeumorphicColors.warningFor(isDark),
+              ),
+              _buildMetricChip(
+                'In-Service: $inServiceCount',
+                Icons.medical_services_rounded,
+                isDark,
+                color: isDark
+                    ? const Color(0xFFD8B4FE)
+                    : const Color(0xFF7E22CE),
+              ),
+              _buildMetricChip(
+                'Discharged: $completedCount',
+                Icons.check_circle_rounded,
+                isDark,
+                color: NeumorphicColors.successFor(isDark),
+              ),
+              Builder(
+                builder: (context) {
+                  final waitColor = avgWaitMins > 15
+                      ? NeumorphicColors.errorFor(isDark)
+                      : accent;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: waitColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: waitColor.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          avgWaitMins > 15
+                              ? Icons.warning_amber_rounded
+                              : Icons.timer_outlined,
+                          size: 14,
+                          color: waitColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Avg Wait: ${avgWaitMins}m',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: waitColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -690,6 +754,7 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                       : Colors.black.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(6),
                 ),
+                /*
                 child: Text(
                   '#${booking.formattedId}',
                   style: TextStyle(
@@ -697,6 +762,19 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.w700,
                     color: isDark ? Colors.white60 : Colors.black54,
+                  ),
+                ),
+                */
+                // Gene - Dec, 25, 2026: use AA secondary text colors on queue card metadata
+                child: Text(
+                  '#${booking.formattedId}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                 ),
               ),
@@ -723,7 +801,9 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                 Icon(
                   Icons.person_outline,
                   size: 12,
-                  color: isDark ? Colors.white54 : Colors.black45,
+                  color: isDark
+                      ? NeumorphicColors.darkTextSecondary
+                      : NeumorphicColors.lightTextSecondary,
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -731,7 +811,9 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                     'With ${booking.staffName}',
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark ? Colors.white60 : Colors.black54,
+                      color: isDark
+                          ? NeumorphicColors.darkTextSecondary
+                          : NeumorphicColors.lightTextSecondary,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -747,7 +829,9 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
               Icon(
                 Icons.schedule,
                 size: 12,
-                color: isDark ? Colors.white38 : Colors.black38,
+                color: isDark
+                    ? NeumorphicColors.darkTextSecondary
+                    : NeumorphicColors.lightTextSecondary,
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -755,7 +839,9 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                   booking.formattedSchedule,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? Colors.white54 : Colors.black45,
+                    color: isDark
+                        ? NeumorphicColors.darkTextSecondary
+                        : NeumorphicColors.lightTextSecondary,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),

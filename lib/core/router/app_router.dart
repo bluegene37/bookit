@@ -15,6 +15,8 @@ import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/auth/presentation/auth_callback_screen.dart';
 // Gene - Dec, 19, 2026: add check-in pass landing route for QR codes
 import '../../features/client_bookings/presentation/checkin_landing_screen.dart';
+// Gene - Dec, 25, 2026: import SupabaseService for router-level live auth guard on /admin
+import '../../services/supabase_service.dart';
 
 // Gene - December, 2, 2026: Strictly validate post-login redirect targets to internal routes only (blocks open redirects like //evil.com or https://evil.com — fixes #22)
 String? sanitizeInternalRedirect(String? raw) {
@@ -197,9 +199,23 @@ final appRouter = GoRouter(
         );
       },
     ),
+    /*
     // Gene - Nov, 05, 2026: Enabled universal cross-platform access to /admin so business owners can manage practices on Mobile, Tablet, Desktop, and Web
     GoRoute(
       path: '/admin',
+      builder: (context, state) => const AdminShellScreen(),
+    ),
+    */
+    // Gene - Dec, 25, 2026: redirect unauthenticated live Supabase visitors away from /admin before loading the shell
+    GoRoute(
+      path: '/admin',
+      redirect: (context, state) {
+        final client = SupabaseService.client;
+        if (client != null && client.auth.currentSession == null) {
+          return '/login?redirect=%2Fadmin';
+        }
+        return null;
+      },
       builder: (context, state) => const AdminShellScreen(),
     ),
   ],

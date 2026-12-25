@@ -622,7 +622,13 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                         id: 'gcash',
                         label: 'GCash',
                         icon: Icons.account_balance_wallet_rounded,
+                        /*
                         accent: const Color(0xFF007DFE),
+                        */
+                        // Gene - Dec, 25, 2026: darken GCash/Maya brand accents for >= 4.5:1 AA contrast
+                        accent: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF0056B3),
                         isDark: isDark,
                       ),
                     ),
@@ -633,7 +639,12 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                         id: 'maya',
                         label: 'Maya',
                         icon: Icons.qr_code_scanner_rounded,
+                        /*
                         accent: const Color(0xFF00B14F),
+                        */
+                        accent: isDark
+                            ? const Color(0xFF34D399)
+                            : const Color(0xFF006837),
                         isDark: isDark,
                       ),
                     ),
@@ -684,15 +695,23 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
 
           // 3. Inline validation error & Neumorphic Action Button
           if (_validationError != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _validationError!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: NeumorphicColors.error,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _validationError!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    /*
+                    color: NeumorphicColors.error,
+                    */
+                    // Gene - Dec, 25, 2026: use dark-safe error color for inline validation
+                    color: NeumorphicColors.errorFor(isDark),
+                  ),
                 ),
               ),
             ),
@@ -929,6 +948,7 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                       color: brandColor,
                     ),
                   ),
+                  /*
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -936,6 +956,15 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  */
+                  // Gene - Dec, 25, 2026: keep >= 48dp touch target on demo helper button
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(48, 48),
                   ),
                 ),
             ],
@@ -1054,8 +1083,15 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                               color: brandColor,
                             ),
                             tooltip: 'Copy Account / Mobile Number',
+                            /*
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
+                            */
+                            // Gene - Dec, 25, 2026: enforce 48x48dp touch target on copy icon button
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
                             onPressed: () {
                               Clipboard.setData(
                                 ClipboardData(text: accountNumber),

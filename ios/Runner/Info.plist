@@ -38,6 +38,11 @@
 	<array>
 		<string>location</string>
 	</array>
+	<!-- Gene - Dec, 25, 2026: declare standard HTTPS-only encryption and enable Flutter Universal Links routing -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

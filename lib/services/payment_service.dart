@@ -56,6 +56,7 @@ final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((r
 */
 
 // Gene - Nov, 22, 2026: Isolate live Supabase payment streams from local mock fixtures
+/*
 final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((
   ref,
   businessId,
@@ -68,6 +69,21 @@ final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((
             .toList();
   if (!isLive) {
     yield mockList;
+    return;
+  }
+*/
+// Gene - Dec, 25, 2026: return empty list instead of mock payments when demo mode is off
+final businessPaymentsProvider = StreamProvider.family<List<Payment>, String>((
+  ref,
+  businessId,
+) async* {
+  final isLive = SupabaseConfig.isConfigured && SupabaseService.client != null;
+  if (!isLive) {
+    yield SupabaseConfig.isDemoModeEnabled
+        ? SupabaseService.mockPayments
+              .where((p) => p.businessId == businessId)
+              .toList()
+        : const <Payment>[];
     return;
   }
 
@@ -239,7 +255,25 @@ class PaymentService {
   }) async {
     final liveClient = SupabaseService.client;
 
+    /*
     if (!SupabaseConfig.isConfigured || liveClient == null) {
+      await simulateMockPaymentSuccess(
+        bookingId,
+        paymentMethod: paymentMethod,
+        referenceNumber: referenceNumber,
+        senderAccount: senderAccount,
+      );
+      onSuccess(true);
+      return;
+    }
+    */
+    // Gene - Dec, 25, 2026: fail closed in release builds instead of faking payment success
+    if (!SupabaseConfig.isConfigured || liveClient == null) {
+      if (!SupabaseConfig.isDemoModeEnabled) {
+        throw StateError(
+          'Payment service is currently unavailable. Please try again later.',
+        );
+      }
       await simulateMockPaymentSuccess(
         bookingId,
         paymentMethod: paymentMethod,
@@ -606,8 +640,14 @@ class PaymentService {
     String? referenceNumber,
     String? senderAccount,
   }) async {
+    /*
     // Gene - Dec, 23, 2026: never mutate payments directly when live Supabase is connected
     if (SupabaseService.client != null) return;
+    */
+    // Gene - Dec, 25, 2026: block mock payment simulation outside demo mode
+    if (SupabaseService.client != null || !SupabaseConfig.isDemoModeEnabled) {
+      return;
+    }
     Booking? booking;
     if (_ref != null) {
       final all = _ref.read(bookingsProvider);
@@ -917,6 +957,13 @@ class PaymentService {
       }
     }
 
+    // Gene - Dec, 25, 2026: fail closed on refunds when Supabase is missing outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Refund service is currently unavailable. Please try again later.',
+      );
+    }
+
     // 1. Update in-memory mock payments
     final payIdx = SupabaseService.mockPayments.indexWhere(
       (p) => p.id == paymentId,
@@ -1007,7 +1054,18 @@ class PaymentService {
     String? refreshUrl,
     String? action,
   }) async {
+    /*
     if (!SupabaseConfig.isConfigured) {
+      return '$returnUrl?stripe_connected=true&mock=true';
+    }
+    */
+    // Gene - Dec, 25, 2026: don't return a fake Connect URL when demo mode is off
+    if (!SupabaseConfig.isConfigured || SupabaseService.client == null) {
+      if (!SupabaseConfig.isDemoModeEnabled) {
+        throw StateError(
+          'Stripe Connect is currently unavailable. Please try again later.',
+        );
+      }
       return '$returnUrl?stripe_connected=true&mock=true';
     }
 

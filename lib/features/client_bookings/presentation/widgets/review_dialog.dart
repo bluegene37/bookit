@@ -146,6 +146,7 @@ class _ReviewSubmissionDialogState
             ),
             const SizedBox(height: 20),
 
+            /*
             // Interactive Star Rating Bar
             Center(
               child: Row(
@@ -180,6 +181,54 @@ class _ReviewSubmissionDialogState
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: Colors.amber,
+                ),
+              ),
+            ),
+            */
+            // Gene - Dec, 25, 2026: make star rating buttons keyboard/screen-reader accessible with >= 48dp targets and AA warning color
+            Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final starNum = index + 1;
+                  final isFilled = starNum <= _selectedRating;
+                  final starColor = NeumorphicColors.warningFor(isDark);
+
+                  return Semantics(
+                    button: true,
+                    selected: isFilled,
+                    label: '$starNum ${starNum == 1 ? 'star' : 'stars'}',
+                    child: IconButton(
+                      tooltip: 'Rate $starNum of 5 stars',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: () =>
+                          setState(() => _selectedRating = starNum),
+                      icon: Icon(
+                        isFilled
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 36,
+                        color: isFilled
+                            ? starColor
+                            : textSecondary.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: Text(
+                _getRatingLabel(_selectedRating),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: NeumorphicColors.warningFor(isDark),
                 ),
               ),
             ),

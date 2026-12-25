@@ -410,8 +410,17 @@ void main() {
           await _pumpBounded(tester);
           await tester.tap(createAccountBtn);
           await tester.pump();
+          /*
           expect(
             find.text('Password must be at least 6 characters.'),
+            findsOneWidget,
+          );
+          */
+          // Gene - Dec, 25, 2026: match updated 8+ char upper/lower/digit password rule on signup
+          expect(
+            find.text(
+              'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+            ),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);

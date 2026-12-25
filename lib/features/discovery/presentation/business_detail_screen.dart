@@ -407,6 +407,7 @@ class BusinessDetailScreen extends ConsumerWidget {
                             SizedBox(
                               height: 130,
                             */
+                            /*
                             // Gene - Dec, 01, 2026: Allow extra vertical height for verified home-service badge pills on staff cards
                             SizedBox(
                               height: business.supportsHomeService ? 162 : 130,
@@ -423,6 +424,31 @@ class BusinessDetailScreen extends ConsumerWidget {
                                       width: 196,
                                       borderRadius: 18.0,
                                       padding: const EdgeInsets.all(12),
+                                      // Gene - Nov, 7, 2026: Make specialist card tappable to pre-select practitioner and start booking wizard
+                                      onTap: () {
+                            */
+                            // Gene - Dec, 25, 2026: scale staff card row height with text scale and label each tappable card
+                            SizedBox(
+                              height:
+                                  (business.supportsHomeService ? 162 : 134) *
+                                  MediaQuery.textScalerOf(context)
+                                      .scale(1.0)
+                                      .clamp(1.0, 2.0),
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: staff.length,
+                                itemBuilder: (context, index) {
+                                  final st = staff[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 12),
+                                    child: NeumorphicContainer(
+                                      // width: 150,
+                                      // Gene - Dec, 3, 2026: widen specialist cards so full credentials and specialties fit cleanly
+                                      width: 196,
+                                      borderRadius: 18.0,
+                                      padding: const EdgeInsets.all(12),
+                                      semanticLabel:
+                                          'Book with ${st.name}${st.specialty != null ? ', ${st.specialty}' : ''}',
                                       // Gene - Nov, 7, 2026: Make specialist card tappable to pre-select practitioner and start booking wizard
                                       onTap: () {
                                         final wizardNotifier = ref.read(
@@ -669,6 +695,9 @@ class BusinessDetailScreen extends ConsumerWidget {
                               child: NeumorphicContainer(
                                 borderRadius: 16.0,
                                 padding: const EdgeInsets.all(16),
+                                // Gene - Dec, 25, 2026: add semantic label for keyboard and screen reader users
+                                semanticLabel:
+                                    'Book ${srv.name}, ${srv.formattedPrice}, ${srv.formattedDuration}',
                                 onTap: () {
                                   final wizardNotifier = ref.read(
                                     bookingWizardProvider(business).notifier,

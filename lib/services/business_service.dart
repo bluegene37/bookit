@@ -14,6 +14,7 @@ import '../models/business_template.dart';
 import '../models/review.dart';
 import 'supabase_service.dart';
 // Gene - Nov 07, 2026: Added PaginatedResult and AppErrorLogger imports for high-scale discovery pagination and telemetry
+import '../core/constants/supabase_config.dart';
 import '../core/utils/paginated_result.dart';
 import '../core/utils/app_error_logger.dart';
 
@@ -206,6 +207,9 @@ class BusinessService {
         return [];
       }
     }
+
+    // Gene - Dec, 25, 2026: return empty list instead of demo data when demo mode is off
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
 
     final filteredMock = SupabaseService.mockBusinesses.where((b) {
       final matchesCategory = category == null || _matchesCategory(b, category);
@@ -402,6 +406,9 @@ class BusinessService {
         return null;
       }
     }
+    // Gene - Dec, 25, 2026: skip demo business lookup when demo mode is off
+    if (!SupabaseConfig.isDemoModeEnabled) return null;
+
     return SupabaseService.mockBusinesses.firstWhere(
       (b) => b.id == id,
       orElse: () => SupabaseService.mockBusinesses.isNotEmpty
@@ -489,6 +496,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo services outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockServices
         .where((s) => s.businessId == businessId && s.isActive)
         .toList();
@@ -515,6 +525,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo admin services outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockServices
         .where((s) => s.businessId == businessId)
         .toList();
@@ -599,6 +612,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo staff outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockStaff
         .where((st) => st.businessId == businessId && st.isActive)
         .toList();
@@ -625,6 +641,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo admin staff outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockStaff
         .where((st) => st.businessId == businessId)
         .toList();
@@ -654,6 +673,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo staff assignments outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockStaff
         .where((st) => st.isActive && st.userId == userId)
         .map((st) => st.businessId)
@@ -778,6 +800,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo categories outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockCategories;
   }
 
@@ -806,6 +831,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo templates outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     if (categoryId != null && categoryId != 'All') {
       return SupabaseService.mockTemplates
           .where((t) => t.categoryId == categoryId)
@@ -1066,6 +1094,13 @@ class BusinessService {
       }
     }
 
+    // Gene - Dec, 25, 2026: fail closed on business creation when Supabase is missing outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
+    }
+
     final existingIdx = SupabaseService.mockBusinesses.indexWhere(
       (b) => b.id == business.id,
     );
@@ -1109,6 +1144,13 @@ class BusinessService {
       }
     }
 
+    // Gene - Dec, 25, 2026: fail closed on business updates outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
+    }
+
     final existingIdx = SupabaseService.mockBusinesses.indexWhere(
       (b) => b.id == business.id,
     );
@@ -1140,6 +1182,13 @@ class BusinessService {
         );
         rethrow;
       }
+    }
+
+    // Gene - Dec, 25, 2026: fail closed on staff updates outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
     }
 
     final existingIdx = SupabaseService.mockStaff.indexWhere(
@@ -1174,6 +1223,13 @@ class BusinessService {
       }
     }
 
+    // Gene - Dec, 25, 2026: fail closed on staff creation outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
+    }
+
     final existingIdx = SupabaseService.mockStaff.indexWhere(
       (st) => st.id == staff.id,
     );
@@ -1204,6 +1260,13 @@ class BusinessService {
         );
         rethrow;
       }
+    }
+
+    // Gene - Dec, 25, 2026: fail closed on service creation outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
     }
 
     final existingIdx = SupabaseService.mockServices.indexWhere(
@@ -1237,6 +1300,13 @@ class BusinessService {
         );
         rethrow;
       }
+    }
+
+    // Gene - Dec, 25, 2026: fail closed on service updates outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
     }
 
     final existingIdx = SupabaseService.mockServices.indexWhere(
@@ -1362,6 +1432,9 @@ class BusinessService {
         return [];
       }
     }
+    // Gene - Dec, 25, 2026: skip demo reviews outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) return const [];
+
     return SupabaseService.mockReviews
         .where((r) => r.businessId == businessId)
         .toList();
@@ -1382,6 +1455,13 @@ class BusinessService {
         );
         rethrow;
       }
+    }
+
+    // Gene - Dec, 25, 2026: fail closed on review submission outside demo mode
+    if (!SupabaseConfig.isDemoModeEnabled) {
+      throw StateError(
+        'Service is currently unavailable. Please try again later.',
+      );
     }
 
     // Offline / demo mode local recalculation

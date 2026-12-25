@@ -68,6 +68,7 @@ class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
   // Gene - Nov, 22, 2026: Start with empty notifications in live mode and always replace state on loadNotifications
   RealtimeChannel? _realtimeChannel;
 
+  /*
   NotificationsNotifier()
     : super(
         SupabaseService.client != null
@@ -99,6 +100,52 @@ class NotificationsNotifier extends StateNotifier<List<NotificationItem>> {
   @override
   void dispose() {
     _realtimeChannel?.unsubscribe();
+    super.dispose();
+  }
+  */
+  // Gene - Dec, 25, 2026: seed mock notifications only in demo mode and clean up Realtime channels with removeChannel
+  NotificationsNotifier()
+    : super(
+        (SupabaseService.client == null && SupabaseConfig.isDemoModeEnabled)
+            ? List.from(SupabaseService.mockNotifications)
+            : const [],
+      );
+
+  void _cleanupRealtimeChannel() {
+    final channel = _realtimeChannel;
+    _realtimeChannel = null;
+    if (channel == null) return;
+    final client = SupabaseService.client;
+    if (client != null) {
+      client.removeChannel(channel);
+    } else {
+      channel.unsubscribe();
+    }
+  }
+
+  void subscribeToRealtime(String userId) {
+    final client = SupabaseService.client;
+    if (client == null) return;
+    _cleanupRealtimeChannel();
+    _realtimeChannel = client
+        .channel('public:notifications:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: userId,
+          ),
+          callback: (_) => loadNotifications(userId),
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    _cleanupRealtimeChannel();
     super.dispose();
   }
 

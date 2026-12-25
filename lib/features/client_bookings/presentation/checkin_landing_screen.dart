@@ -14,6 +14,7 @@ import '../../../services/auth_service.dart';
 import '../../../services/booking_service.dart';
 import '../../../services/supabase_service.dart';
 
+/*
 class CheckInLandingScreen extends ConsumerWidget {
   final String bookingId;
   final String? token;
@@ -62,6 +63,125 @@ class CheckInLandingScreen extends ConsumerWidget {
     final encodedSelf = Uri.encodeComponent(
       '/checkin/$bookingId${token != null && token!.trim().isNotEmpty ? '?token=${token!.trim()}' : ''}',
     );
+*/
+// Gene - Dec, 25, 2026: fetch target booking directly on cold deep links and require QR token in live/release mode
+class CheckInLandingScreen extends ConsumerStatefulWidget {
+  final String bookingId;
+  final String? token;
+
+  const CheckInLandingScreen({super.key, required this.bookingId, this.token});
+
+  @override
+  ConsumerState<CheckInLandingScreen> createState() =>
+      _CheckInLandingScreenState();
+}
+
+class _CheckInLandingScreenState extends ConsumerState<CheckInLandingScreen> {
+  Booking? _remoteBooking;
+  bool _isLoadingRemote = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBookingDirectlyIfNeeded();
+  }
+
+  Future<void> _loadBookingDirectlyIfNeeded() async {
+    final client = SupabaseService.client;
+    if (client == null) return;
+    final cached = ref
+        .read(bookingsProvider)
+        .where(
+          (b) => b.id.toLowerCase() == widget.bookingId.trim().toLowerCase(),
+        )
+        .firstOrNull;
+    if (cached != null) return;
+
+    setState(() => _isLoadingRemote = true);
+    try {
+      final row = await client
+          .from('bookings')
+          .select('''
+            *,
+            businesses (name, settings),
+            services (name),
+            business_staff (name),
+            profiles:client_id (full_name)
+          ''')
+          .eq('id', widget.bookingId.trim())
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _remoteBooking = row != null ? Booking.fromJson(row) : null;
+        _isLoadingRemote = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingRemote = false);
+    }
+  }
+
+  bool _matchesToken(
+    Booking booking,
+    String? rawToken, {
+    required bool requireToken,
+  }) {
+    final trimmed = rawToken?.trim() ?? '';
+    final hasStoredToken =
+        booking.qrToken != null && booking.qrToken!.trim().isNotEmpty;
+    if (trimmed.isEmpty) {
+      return !(requireToken && hasStoredToken);
+    }
+    final lower = trimmed.toLowerCase();
+    if (hasStoredToken && booking.qrToken!.trim().toLowerCase() == lower) {
+      return true;
+    }
+    final prefix = booking.id.length >= 6
+        ? booking.id.substring(0, 6).toLowerCase()
+        : booking.id.toLowerCase();
+    return lower == prefix;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
+    final textPrimary = isDark
+        ? NeumorphicColors.darkTextPrimary
+        : NeumorphicColors.lightTextPrimary;
+    final textSecondary = isDark
+        ? NeumorphicColors.darkTextSecondary
+        : NeumorphicColors.lightTextSecondary;
+
+    final bookings = ref.watch(bookingsProvider);
+    final user = ref.watch(authProvider).user;
+
+    final isLiveOrRelease =
+        SupabaseService.client != null || !SupabaseConfig.isDemoModeEnabled;
+    final candidate =
+        bookings
+            .where(
+              (b) =>
+                  b.id.toLowerCase() == widget.bookingId.trim().toLowerCase(),
+            )
+            .firstOrNull ??
+        _remoteBooking;
+    final booking =
+        (candidate != null &&
+            _matchesToken(
+              candidate,
+              widget.token,
+              requireToken: isLiveOrRelease,
+            ))
+        ? candidate
+        : null;
+    final needsSignIn =
+        !_isLoadingRemote && booking == null && user == null && isLiveOrRelease;
+    final encodedSelf = Uri.encodeComponent(
+      '/checkin/${widget.bookingId}${widget.token != null && widget.token!.trim().isNotEmpty ? '?token=${widget.token!.trim()}' : ''}',
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -77,7 +197,28 @@ class CheckInLandingScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: booking == null
+            child: _isLoadingRemote
+                ? NeumorphicContainer(
+                    borderRadius: 24,
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(color: accent),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Verifying Check-In Pass...',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                : booking == null
                 ? NeumorphicContainer(
                     borderRadius: 24,
                     padding: const EdgeInsets.all(28),

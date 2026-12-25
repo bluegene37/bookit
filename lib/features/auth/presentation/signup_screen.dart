@@ -119,8 +119,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       showErrorSnack('Please enter a valid email address.');
       return;
     }
+    /*
     if (password.length < 6) {
       showErrorSnack('Password must be at least 6 characters.');
+      return;
+    }
+    */
+    // Gene - Dec, 25, 2026: align signup password validation with Supabase Auth policy
+    final passwordError = AuthNotifier.validateNewPassword(password);
+    if (passwordError != null) {
+      showErrorSnack(passwordError);
       return;
     }
     if (password != confirm) {
@@ -677,8 +685,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                               NeumorphicTextField(
                                 controller: _passwordController,
                                 labelText: 'Password',
+                                /*
                                 hintText:
                                     'Create a password (min 6 characters)',
+                                */
+                                // Gene - Dec, 25, 2026: reflect 8+ char upper/lower/digit password rule
+                                hintText:
+                                    'Min 8 chars, upper/lowercase & number',
                                 obscureText: _obscurePassword,
                                 prefixIcon: Icon(
                                   Icons.lock_outline,

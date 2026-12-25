@@ -1239,10 +1239,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     );
     */
 
+    /*
     // Gene - Nov, 04, 2026: Responsive horizontal-scroll-protected Web Top Bar with spaceBetween alignment to eliminate overflows under any font scale or desktop viewport width
     return Container(
       height: 68,
       padding: const EdgeInsets.symmetric(horizontal: 24),
+    */
+    // Gene - Dec, 25, 2026: use minHeight instead of fixed height so larger text scales don't clip the web top bar
+    return Container(
+      constraints: const BoxConstraints(minHeight: 68),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
             ? NeumorphicColors.darkSurface
@@ -1356,12 +1362,15 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: NeumorphicColors.success,
-                                shape: BoxShape.circle,
+                            Semantics(
+                              label: 'Workspace online',
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: NeumorphicColors.successFor(isDark),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -1719,44 +1728,51 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         ],
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 18,
-                                backgroundColor: accent.withValues(alpha: 0.2),
-                                child: Icon(
-                                  Icons.person,
-                                  size: 20,
-                                  color: accent,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: accent.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  child: Icon(
+                                    Icons.person,
+                                    size: 20,
+                                    color: accent,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    currentUser?.fullName ?? 'Workspace Admin',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                                const SizedBox(width: 10),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      currentUser?.fullName ??
+                                          'Workspace Admin',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    // Gene - Nov, 22, 2026: Universal role subtitle
-                                    currentUser?.role == 'staff'
-                                        ? 'Staff Member ▾'
-                                        : 'Administrator ▾',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? NeumorphicColors.darkTextSecondary
-                                          : NeumorphicColors.lightTextSecondary,
+                                    Text(
+                                      // Gene - Nov, 22, 2026: Universal role subtitle
+                                      currentUser?.role == 'staff'
+                                          ? 'Staff Member ▾'
+                                          : 'Administrator ▾',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? NeumorphicColors.darkTextSecondary
+                                            : NeumorphicColors
+                                                  .lightTextSecondary,
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -2441,7 +2457,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                   const SizedBox(height: 28),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
+                      /*
                       backgroundColor: accent,
+                      */
+                      // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
+                      backgroundColor: NeumorphicColors.tealPrimary,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
@@ -2561,7 +2581,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                   const SizedBox(height: 28),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
+                      /*
                       backgroundColor: accent,
+                      */
+                      // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
+                      backgroundColor: NeumorphicColors.tealPrimary,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(

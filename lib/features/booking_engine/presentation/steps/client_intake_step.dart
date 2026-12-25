@@ -437,27 +437,29 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                label + (required ? ' *' : ''),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
+                        MergeSemantics(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  label + (required ? ' *' : ''),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Switch(
-                              value: isChecked,
-                              activeTrackColor: accent,
-                              onChanged: (val) {
-                                setState(() => _dynamicBooleans[id] = val);
-                                _syncNotes();
-                              },
-                            ),
-                          ],
+                              Switch(
+                                value: isChecked,
+                                activeTrackColor: accent,
+                                onChanged: (val) {
+                                  setState(() => _dynamicBooleans[id] = val);
+                                  _syncNotes();
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                         if (helperText != null) ...[
                           const SizedBox(height: 4),
@@ -465,7 +467,9 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                             helperText,
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? Colors.white60 : Colors.black54,
+                              color: isDark
+                                  ? NeumorphicColors.darkTextSecondary
+                                  : NeumorphicColors.lightTextSecondary,
                             ),
                           ),
                         ],
@@ -473,6 +477,7 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                             isChecked &&
                             blockingMessage != null) ...[
                           const SizedBox(height: 8),
+                          /*
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
@@ -506,6 +511,47 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                                   ),
                                 ),
                               ],
+                            ),
+                          ),
+                          */
+                          // Gene - Dec, 25, 2026: use errorFor(isDark) and liveRegion for contraindication alerts
+                          Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: NeumorphicColors.errorFor(isDark)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: NeumorphicColors.errorFor(isDark)
+                                      .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 16,
+                                    color: NeumorphicColors.errorFor(isDark),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      blockingMessage,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: NeumorphicColors.errorFor(
+                                          isDark,
+                                        ),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -580,7 +626,11 @@ class _ClientIntakeStepState extends State<ClientIntakeStep> {
                                 ),
                               ),
                               selected: isSelected,
+                              /*
                               selectedColor: accent,
+                              */
+                              // Gene - Dec, 25, 2026: use tealPrimary so white chip label keeps 6.83:1 contrast in dark mode
+                              selectedColor: NeumorphicColors.tealPrimary,
                               checkmarkColor: Colors.white,
                               backgroundColor: isDark
                                   ? Colors.white.withValues(alpha: 0.08)

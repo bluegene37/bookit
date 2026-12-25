@@ -830,6 +830,8 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
 
   // Gene - Nov, 22, 2026: Live auth guard, valid 'unpaid' paymentStatus, intakeResponses JSONB, dynamic currency & clientLabel, and actionable error messages
   Future<bool> confirmBooking() async {
+    // Gene - Dec, 25, 2026: block duplicate submissions from rapid double-taps
+    if (state.isSubmitting) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
       final user = ref.read(authProvider).user;
@@ -916,6 +918,8 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
   }
 
   Future<bool> proceedToPaymentAndConfirm(PaymentService paymentService) async {
+    // Gene - Dec, 25, 2026: block duplicate submissions from rapid double-taps
+    if (state.isSubmitting) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
       final user = ref.read(authProvider).user;

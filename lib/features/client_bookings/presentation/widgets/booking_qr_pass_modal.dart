@@ -388,6 +388,7 @@ class BookingQrPassModal extends StatelessWidget {
                                         ),
                                       ),
                                     ),
+                                    /*
                                     InkWell(
                                       borderRadius: BorderRadius.circular(8),
                                       onTap: () {
@@ -418,6 +419,39 @@ class BookingQrPassModal extends StatelessWidget {
                                           size: 15,
                                           color: accent,
                                         ),
+                                      ),
+                                    ),
+                                    */
+                                    // Gene - Dec, 25, 2026: use 48x48 IconButton with tooltip for copying Arrival PIN
+                                    IconButton(
+                                      tooltip: 'Copy Arrival PIN',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          ClipboardData(
+                                            text: booking.arrivalPin!,
+                                          ),
+                                        );
+                                        ScaffoldMessenger.maybeOf(
+                                          context,
+                                        )?.showSnackBar(
+                                          SnackBar(
+                                            content: const Text(
+                                              'Arrival PIN copied to clipboard.',
+                                            ),
+                                            backgroundColor:
+                                                NeumorphicColors.tealPrimary,
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      },
+                                      icon: Icon(
+                                        Icons.copy_rounded,
+                                        size: 18,
+                                        color: accent,
                                       ),
                                     ),
                                   ],
@@ -510,18 +544,23 @@ class BookingQrPassModal extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              child: QrImageView(
-                                data: _checkinUrlFor(context),
-                                version: QrVersions.auto,
-                                size: 180,
-                                backgroundColor: Colors.white,
-                                eyeStyle: const QrEyeStyle(
-                                  eyeShape: QrEyeShape.square,
-                                  color: Color(0xFF0F172A),
-                                ),
-                                dataModuleStyle: const QrDataModuleStyle(
-                                  dataModuleShape: QrDataModuleShape.square,
-                                  color: Color(0xFF0F172A),
+                              child: Semantics(
+                                image: true,
+                                label:
+                                    'Booking check-in QR code for reference ${booking.formattedId}',
+                                child: QrImageView(
+                                  data: _checkinUrlFor(context),
+                                  version: QrVersions.auto,
+                                  size: 180,
+                                  backgroundColor: Colors.white,
+                                  eyeStyle: const QrEyeStyle(
+                                    eyeShape: QrEyeShape.square,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                  dataModuleStyle: const QrDataModuleStyle(
+                                    dataModuleShape: QrDataModuleShape.square,
+                                    color: Color(0xFF0F172A),
+                                  ),
                                 ),
                               ),
                             ),
@@ -663,6 +702,7 @@ class BookingQrPassModal extends StatelessWidget {
                           ),
                         ],
                         child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
                           padding: const EdgeInsets.symmetric(
                             vertical: 12,
                             horizontal: 8,
@@ -718,6 +758,7 @@ class BookingQrPassModal extends StatelessWidget {
   }
 
   Widget _buildStatusBanner(BuildContext context) {
+    /*
     Color bannerBg;
     Color bannerBorder;
     Color iconColor;
@@ -755,6 +796,41 @@ class BookingQrPassModal extends StatelessWidget {
       icon = Icons.info_outline_rounded;
       statusText = 'Status: ${booking.status.toUpperCase()}';
     }
+    */
+    // Gene - Dec, 25, 2026: use theme-aware semantic colors in QR pass status banner for dark mode contrast
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    Color iconColor;
+    IconData icon;
+    String statusText;
+
+    if (booking.status == 'checked_in') {
+      iconColor = NeumorphicColors.successFor(isDark);
+      icon = Icons.check_circle_rounded;
+      statusText = 'Checked In! You are in the queue.';
+    } else if (booking.status == 'in_service') {
+      iconColor = isDark
+          ? NeumorphicColors.cyanLight
+          : NeumorphicColors.cyanAccent;
+      icon = Icons.health_and_safety_rounded;
+      statusText = 'In Service — Currently in appointment.';
+    } else if (booking.status == 'confirmed') {
+      iconColor = isDark
+          ? NeumorphicColors.tealLight
+          : NeumorphicColors.tealPrimary;
+      icon = Icons.verified_rounded;
+      statusText = 'Scheduled — Present upon arrival';
+    } else if (booking.status == 'pending') {
+      iconColor = NeumorphicColors.warningFor(isDark);
+      icon = Icons.hourglass_top_rounded;
+      statusText = 'Pending Confirmation — Present upon arrival';
+    } else {
+      iconColor = NeumorphicColors.infoFor(isDark);
+      icon = Icons.info_outline_rounded;
+      statusText = 'Status: ${booking.status.toUpperCase()}';
+    }
+
+    final bannerBg = iconColor.withValues(alpha: 0.15);
+    final bannerBorder = iconColor.withValues(alpha: 0.4);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

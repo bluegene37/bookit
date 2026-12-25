@@ -110,9 +110,19 @@ void main() {
 
         final shortOk = await notifier.updatePassword('12345');
         expect(shortOk, isFalse);
+        /*
         expect(notifier.state.error, 'Password must be at least 6 characters.');
+        */
+        // Gene - Dec, 25, 2026: match updated 8+ char mixed-character password policy
+        expect(
+          notifier.state.error,
+          'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+        );
 
-        final validOk = await notifier.updatePassword('newSecret123');
+        final weakOk = await notifier.updatePassword('lowercase123');
+        expect(weakOk, isFalse);
+
+        final validOk = await notifier.updatePassword('NewSecret123');
         expect(validOk, isTrue);
         expect(notifier.state.error, isNull);
         expect(notifier.state.successMessage, contains('updated successfully'));
@@ -235,6 +245,7 @@ void main() {
         await tester.enterText(find.byType(TextField).at(1), '123');
         await tester.tap(find.text('Update Password'));
         await tester.pump();
+        /*
         expect(
           find.text('Password must be at least 6 characters.'),
           findsOneWidget,
@@ -248,6 +259,23 @@ void main() {
 
         await tester.enterText(find.byType(TextField).at(0), 'secret123');
         await tester.enterText(find.byType(TextField).at(1), 'secret123');
+        */
+        // Gene - Dec, 25, 2026: test updated 8+ char mixed password validation
+        expect(
+          find.text(
+            'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.enterText(find.byType(TextField).at(0), 'Secret123');
+        await tester.enterText(find.byType(TextField).at(1), 'Different123');
+        await tester.tap(find.text('Update Password'));
+        await tester.pump();
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField).at(0), 'Secret123');
+        await tester.enterText(find.byType(TextField).at(1), 'Secret123');
         await tester.tap(find.text('Update Password'));
         await tester.pumpAndSettle();
         expect(find.text('LOGIN_ROUTE'), findsOneWidget);

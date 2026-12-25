@@ -266,6 +266,7 @@ class _ReceptionQrScannerModalState
                                 }
                               }
                             },
+                            /*
                             errorBuilder: (context, error, child) {
                               return Center(
                                 child: Padding(
@@ -295,6 +296,62 @@ class _ReceptionQrScannerModalState
                                             alpha: 0.5,
                                           ),
                                           fontSize: 11,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            */
+                            // Gene - Dec, 25, 2026: distinguish camera permission denial from missing hardware or unsupported browsers
+                            errorBuilder: (context, error, child) {
+                              final isDenied =
+                                  error.errorCode ==
+                                  MobileScannerErrorCode.permissionDenied;
+                              final isUnsupported =
+                                  error.errorCode ==
+                                  MobileScannerErrorCode.unsupported;
+                              final title = isDenied
+                                  ? 'Camera permission denied'
+                                  : (isUnsupported
+                                        ? 'Camera not supported here'
+                                        : 'Camera feed unavailable');
+                              final detail = isDenied
+                                  ? 'Allow camera access in your browser or device settings, or enter the code manually below.'
+                                  : (isUnsupported
+                                        ? 'Open this page over HTTPS on a camera-enabled device, or enter the code manually below.'
+                                        : 'Use manual code entry or a USB scanner below.');
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isDenied
+                                            ? Icons.no_photography_outlined
+                                            : Icons.videocam_off_outlined,
+                                        color: Colors.white70,
+                                        size: 36,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        title,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        detail,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11.5,
                                         ),
                                         textAlign: TextAlign.center,
                                       ),
@@ -344,6 +401,7 @@ class _ReceptionQrScannerModalState
 
                 // Error Message if lookup fails
                 if (_errorMessage != null) ...[
+                  /*
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -375,6 +433,46 @@ class _ReceptionQrScannerModalState
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  */
+                  // Gene - Dec, 25, 2026: announce scanner lookup errors via liveRegion and use dark-safe error color
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: NeumorphicColors.errorFor(isDark)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: NeumorphicColors.errorFor(isDark)
+                              .withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 16,
+                            color: NeumorphicColors.errorFor(isDark),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: NeumorphicColors.errorFor(isDark),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),

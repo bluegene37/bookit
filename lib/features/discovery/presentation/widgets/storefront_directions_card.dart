@@ -370,6 +370,7 @@ class _DirectionsPinMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    /*
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -398,6 +399,41 @@ class _DirectionsPinMarker extends StatelessWidget {
           decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
         ),
       ],
+    );
+    */
+    // Gene - Dec, 25, 2026: add semantics label and use tealPrimary behind white icon for 6.83:1 contrast
+    return Semantics(
+      image: true,
+      label: '$businessName map location pin',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: NeumorphicColors.tealPrimary,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.5),
+                  blurRadius: 8,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.storefront_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+          ),
+        ],
+      ),
     );
   }
 }

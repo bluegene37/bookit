@@ -465,6 +465,7 @@ class _RescheduleBookingDialogState
                     ),
                   )
                 else if (slots.where((s) => s.isAvailable).isEmpty)
+                  /*
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
@@ -477,6 +478,25 @@ class _RescheduleBookingDialogState
                       style: TextStyle(
                         fontSize: 12,
                         color: NeumorphicColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                  */
+                  // Gene - Dec, 25, 2026: use errorFor(isDark) for dark-mode contrast
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: NeumorphicColors.errorFor(isDark)
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'No available slots on this date. Please choose another date.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: NeumorphicColors.errorFor(isDark),
                         fontWeight: FontWeight.w600,
                       ),
                     ),

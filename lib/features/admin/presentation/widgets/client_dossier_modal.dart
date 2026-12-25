@@ -387,6 +387,7 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                 : NeumorphicColors.lightTextPrimary,
                           ),
                         ),
+                        /*
                         TextButton.icon(
                           onPressed: _showAddFlagDialog,
                           icon: const Icon(
@@ -403,10 +404,29 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                             ),
                           ),
                         ),
+                        */
+                        // Gene - Dec, 25, 2026: use theme-aware error color on Add Flag button
+                        TextButton.icon(
+                          onPressed: _showAddFlagDialog,
+                          icon: Icon(
+                            Icons.add_moderator_outlined,
+                            size: 15,
+                            color: NeumorphicColors.errorFor(isDark),
+                          ),
+                          label: Text(
+                            'Add Flag',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: NeumorphicColors.errorFor(isDark),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     if (_profile.medicalFlags.isEmpty)
+                      /*
                       Text(
                         'No $flagLabel recorded on file.',
                         style: TextStyle(
@@ -414,11 +434,26 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                           color: isDark ? Colors.white38 : Colors.black38,
                         ),
                       )
+                      */
+                      // Gene - Dec, 25, 2026: raise empty flag state text contrast to AA
+                      Text(
+                        'No $flagLabel recorded on file.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
+                        ),
+                      )
                     else
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
                         children: _profile.medicalFlags.map((flag) {
+                          final flagErrorColor = NeumorphicColors.errorFor(
+                            isDark,
+                          );
+                          /*
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -459,6 +494,51 @@ class _ClientDossierModalState extends ConsumerState<ClientDossierModal> {
                                     Icons.close,
                                     size: 13,
                                     color: NeumorphicColors.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                          */
+                          // Gene - Dec, 25, 2026: use dark-safe error color and focusable 48dp IconButton to remove flags
+                          return Container(
+                            padding: const EdgeInsets.only(left: 10),
+                            decoration: BoxDecoration(
+                              color: flagErrorColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: flagErrorColor.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 14,
+                                  color: flagErrorColor,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  flag,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: flagErrorColor,
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () => _removeFlag(flag),
+                                  tooltip: 'Remove flag $flag',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: flagErrorColor,
                                   ),
                                 ),
                               ],

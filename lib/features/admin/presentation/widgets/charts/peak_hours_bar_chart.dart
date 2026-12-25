@@ -250,9 +250,19 @@ class _PeakHoursBarChartState extends State<PeakHoursBarChart> {
                   onExit: (_) {
                     setState(() => _hoveredIndex = null);
                   },
+                  /*
                   child: Semantics(
                     container: true,
                     label: 'Peak hours traffic bar chart',
+                    child: GestureDetector(
+                  */
+                  // Gene - Dec, 25, 2026: include peak hour and total booking counts in chart semantics
+                  child: Semantics(
+                    container: true,
+                    image: true,
+                    label: peakHour != null
+                        ? 'Peak hours traffic bar chart. Peak at ${peakHour.hourLabel} with ${peakHour.count} bookings across ${widget.hourlyData.length} time slots.'
+                        : 'Peak hours traffic bar chart with no bookings recorded.',
                     child: GestureDetector(
                       onTapDown: (details) {
                         _updateHoverIndex(

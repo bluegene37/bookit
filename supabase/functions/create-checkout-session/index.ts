@@ -243,10 +243,21 @@ serve(async (req: Request) => {
 
       const senderStr = typeof payment_sender === 'string' && payment_sender.trim() ? payment_sender.trim() : null;
       */
+      /*
       // Gene - Dec, 24, 2026: reject disabled manual methods and cap reference/sender lengths
       const pmConfig = business?.settings?.payment_methods as Record<string, unknown> | undefined;
       const enabledKey = payment_method === 'bank_transfer' ? 'bank_enabled' : `${payment_method}_enabled`;
       if (pmConfig && pmConfig[enabledKey] === false) {
+        return new Response(
+          JSON.stringify({ error: `${payment_method} is not enabled for this business.` }),
+          { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },
+        );
+      }
+      */
+      // Gene - Dec, 25, 2026: require explicit opt-in (=== true) for manual transfer methods
+      const pmConfig = business?.settings?.payment_methods as Record<string, unknown> | undefined;
+      const enabledKey = payment_method === 'bank_transfer' ? 'bank_enabled' : `${payment_method}_enabled`;
+      if (pmConfig?.[enabledKey] !== true) {
         return new Response(
           JSON.stringify({ error: `${payment_method} is not enabled for this business.` }),
           { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 400 },

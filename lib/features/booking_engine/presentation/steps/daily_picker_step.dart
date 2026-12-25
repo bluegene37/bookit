@@ -74,6 +74,7 @@ class DailyPickerStep extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
+          /*
           // Next 14 days grid
           GridView.builder(
             shrinkWrap: true,
@@ -133,6 +134,89 @@ class DailyPickerStep extends StatelessWidget {
                     ),
                   ),
                 ),
+              );
+            },
+          ),
+          */
+          // Gene - Dec, 25, 2026: make daily date cards keyboard-accessible with Semantics, AA text, and scale-safe height
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+              final cardHeight = (74.0 * textScale).clamp(74.0, 140.0);
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: cardHeight,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: dayCount,
+                itemBuilder: (context, index) {
+                  final date = firstDate.add(Duration(days: index));
+                  final isOpen = _isDayOpen(date);
+                  final isSelected =
+                      isOpen && DateUtils.isSameDay(date, selectedDate);
+                  final formattedDate = DateFormat('EEE, MMM d').format(date);
+
+                  return Semantics(
+                    button: isOpen,
+                    selected: isSelected,
+                    enabled: isOpen,
+                    label:
+                        '$formattedDate, ${isOpen ? 'Full Day Pass Available' : 'Closed on this day'}',
+                    child: Opacity(
+                      opacity: isOpen ? 1.0 : 0.45,
+                      child: NeumorphicContainer(
+                        borderRadius: 16.0,
+                        isInset: isSelected,
+                        onTap: isOpen ? () => onDateSelected(date) : null,
+                        border: isSelected
+                            ? Border.all(color: accent, width: 2)
+                            : null,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              formattedDate,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected
+                                    ? accent
+                                    : (isDark
+                                          ? NeumorphicColors.darkTextPrimary
+                                          : NeumorphicColors.lightTextPrimary),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isOpen
+                                  ? 'Full Day Pass Available'
+                                  : 'Closed on this day',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextSecondary
+                                    : NeumorphicColors.lightTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),

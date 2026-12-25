@@ -36,6 +36,8 @@ class NeumorphicButton extends StatefulWidget {
 
 class _NeumorphicButtonState extends State<NeumorphicButton> {
   bool _isPressed = false;
+  // Gene - Dec, 25, 2026: track keyboard focus highlight for WCAG 2.4.7 visible focus ring
+  bool _isFocused = false;
 
   void _handleTapDown(TapDownDetails _) {
     if (widget.onPressed != null && !widget.isLoading) {
@@ -130,12 +132,20 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
 
     final bool isEnabled = widget.onPressed != null && !widget.isLoading;
     final double minHeight = widget.height < 48.0 ? 48.0 : widget.height;
+    final focusColor = isDark
+        ? NeumorphicColors.tealLight
+        : NeumorphicColors.tealPrimary;
 
     return Semantics(
       button: true,
       enabled: isEnabled,
       child: FocusableActionDetector(
         enabled: isEnabled,
+        onShowFocusHighlight: (focused) {
+          if (_isFocused != focused && mounted) {
+            setState(() => _isFocused = focused);
+          }
+        },
         mouseCursor: isEnabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
@@ -166,12 +176,32 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
               borderRadius: widget.borderRadius,
               isInset: _isPressed,
               color: buttonColor,
+              /*
               border: (isDark && widget.isPrimary)
                   ? Border.all(
                       color: NeumorphicColors.tealLight.withValues(alpha: 0.35),
                       width: 1.0,
                     )
                   : null,
+              */
+              // Gene - Dec, 25, 2026: draw 2dp high-contrast focus ring and subtle resting border for WCAG 2.4.7 and 1.4.11
+              border: _isFocused
+                  ? Border.all(color: focusColor, width: 2.0)
+                  : (isDark && widget.isPrimary)
+                  ? Border.all(
+                      color: NeumorphicColors.tealLight.withValues(alpha: 0.35),
+                      width: 1.0,
+                    )
+                  : (!widget.isPrimary
+                        ? Border.all(
+                            color:
+                                (isDark
+                                        ? NeumorphicColors.darkTextMuted
+                                        : NeumorphicColors.lightTextMuted)
+                                    .withValues(alpha: 0.35),
+                            width: 1.0,
+                          )
+                        : null),
               padding: widget.padding,
               child: Center(
                 child: widget.isLoading

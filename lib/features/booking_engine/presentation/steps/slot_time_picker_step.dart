@@ -286,8 +286,14 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                 ),
               )
             else
+              /*
               SizedBox(
                 height: 70,
+              */
+              // Gene - Dec, 25, 2026: scale staff chip strip height with system text scale to prevent clipping at 1.5x-2.0x
+              SizedBox(
+                height: (76.0 * MediaQuery.textScalerOf(context).scale(1.0))
+                    .clamp(76.0, 140.0),
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
@@ -341,6 +347,7 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
             ),
           ),
           const SizedBox(height: 12),
+          /*
           SizedBox(
             height: 80,
             child: ListView.builder(
@@ -386,6 +393,80 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                               color: isSelected
                                   ? accent
                                   : (isDark ? Colors.white : Colors.black87),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          */
+          // Gene - Dec, 25, 2026: make date pills keyboard-accessible, scale-safe at 1.5x-2.0x, and AA contrast compliant
+          SizedBox(
+            height: (84.0 * MediaQuery.textScalerOf(context).scale(1.0)).clamp(
+              84.0,
+              150.0,
+            ),
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: advanceDays,
+              itemBuilder: (context, index) {
+                final date = firstSelectableDay.add(Duration(days: index));
+                final isSelected = DateUtils.isSameDay(date, selectedDate);
+                final dayOfWeek = DateFormat('EEE').format(date);
+                final dayNum = DateFormat('d').format(date);
+                final fullDateLabel = DateFormat('EEEE, MMM d').format(date);
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10, bottom: 4),
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: fullDateLabel,
+                    child: NeumorphicContainer(
+                      constraints: const BoxConstraints(
+                        minWidth: 60,
+                        minHeight: 48,
+                      ),
+                      borderRadius: 16.0,
+                      isInset: isSelected,
+                      onTap: () => widget.onDateSelected(date),
+                      border: isSelected
+                          ? Border.all(color: accent, width: 2)
+                          : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            dayOfWeek,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected
+                                  ? accent
+                                  : (isDark
+                                        ? NeumorphicColors.darkTextSecondary
+                                        : NeumorphicColors.lightTextSecondary),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            dayNum,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: isSelected
+                                  ? accent
+                                  : (isDark
+                                        ? NeumorphicColors.darkTextPrimary
+                                        : NeumorphicColors.lightTextPrimary),
                             ),
                           ),
                         ],
@@ -496,6 +577,7 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   );
                 }
 
+                /*
                 return GestureDetector(
                   onTap: () => widget.onSlotSelected(slot),
                   child: NeumorphicContainer(
@@ -518,6 +600,43 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                         color: isSelected
                             ? accent
                             : (isDark ? Colors.white : Colors.black87),
+                      ),
+                    ),
+                  ),
+                );
+                */
+                // Gene - Dec, 25, 2026: make time slot pills keyboard-focusable with >= 48dp touch height and Semantics
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: 'Time slot ${slot.formattedTime}',
+                  child: NeumorphicContainer(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    borderRadius: 14.0,
+                    isInset: isSelected,
+                    onTap: () => widget.onSlotSelected(slot),
+                    border: isSelected
+                        ? Border.all(color: accent, width: 2)
+                        : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
+                    child: Text(
+                      slot.formattedTime,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? accent
+                            : (isDark
+                                  ? NeumorphicColors.darkTextPrimary
+                                  : NeumorphicColors.lightTextPrimary),
                       ),
                     ),
                   ),

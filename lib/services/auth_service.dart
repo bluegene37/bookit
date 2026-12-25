@@ -124,6 +124,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
+  // Gene - Dec, 25, 2026: match supabase/config.toml password policy (8+ chars, lower, upper, digit)
+  static String? validateNewPassword(String password) {
+    final hasLower = RegExp(r'[a-z]').hasMatch(password);
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(password);
+    if (password.length < 8 || !hasLower || !hasUpper || !hasDigit) {
+      return 'Password must be at least 8 characters and include uppercase, lowercase, and a number.';
+    }
+    return null;
+  }
+
   StreamSubscription<supa.AuthState>? _authSub;
 
   AuthNotifier()
@@ -368,11 +379,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
         return false;
       }
+      /*
       if (password.length < 6) {
         state = state.copyWith(
           isLoading: false,
           error: 'Password must be at least 6 characters.',
         );
+        return false;
+      }
+      */
+      // Gene - Dec, 25, 2026: enforce Supabase Auth 8+ char mixed-case+digit password policy on signup
+      final passwordError = validateNewPassword(password);
+      if (passwordError != null) {
+        state = state.copyWith(isLoading: false, error: passwordError);
         return false;
       }
 
@@ -636,11 +655,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   // Gene - Nov, 22, 2026: Complete password reset flow from /auth/callback?type=recovery
   Future<bool> updatePassword(String newPassword) async {
+    /*
     if (newPassword.length < 6) {
       state = state.copyWith(
         isLoading: false,
         error: 'Password must be at least 6 characters.',
       );
+      return false;
+    }
+    */
+    // Gene - Dec, 25, 2026: enforce Supabase Auth 8+ char mixed-case+digit password policy on recovery
+    final passwordError = validateNewPassword(newPassword);
+    if (passwordError != null) {
+      state = state.copyWith(isLoading: false, error: passwordError);
       return false;
     }
 

@@ -1173,7 +1173,13 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
+                            /*
                             color: isRefunded ? NeumorphicColors.error : accent,
+                            */
+                            // Gene - Dec, 25, 2026: use errorFor(isDark) for dark-mode refund row contrast
+                            color: isRefunded
+                                ? NeumorphicColors.errorFor(isDark)
+                                : accent,
                           ),
                         ),
                       ),
@@ -1212,7 +1218,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                                   size: 18,
                                 ),
                                 tooltip: 'Issue Refund',
+                                /*
                                 color: NeumorphicColors.error,
+                                */
+                                // Gene - Dec, 25, 2026: use errorFor(isDark) for refund icon button contrast
+                                color: NeumorphicColors.errorFor(isDark),
                                 onPressed: () => _openRefundDialog(p),
                               ),
                             if (p.receiptUrl != null)

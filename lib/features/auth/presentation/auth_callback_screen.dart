@@ -155,10 +155,18 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
       );
       return;
     }
+    /*
     if (password.length < 6) {
       setState(
         () => _localValidationError = 'Password must be at least 6 characters.',
       );
+      return;
+    }
+    */
+    // Gene - Dec, 25, 2026: match Supabase Auth 8+ char mixed password rules on reset
+    final passwordError = AuthNotifier.validateNewPassword(password);
+    if (passwordError != null) {
+      setState(() => _localValidationError = passwordError);
       return;
     }
     if (password != confirm) {
@@ -361,7 +369,11 @@ class _AuthCallbackScreenState extends ConsumerState<AuthCallbackScreen> {
           NeumorphicTextField(
             controller: _passwordController,
             labelText: 'New Password',
+            /*
             hintText: 'Enter new password (min 6 characters)',
+            */
+            // Gene - Dec, 25, 2026: match 8+ char upper/lower/digit policy in placeholder
+            hintText: 'Min 8 chars, upper/lowercase & number',
             obscureText: _obscurePassword,
             prefixIcon: Icon(Icons.lock_outline, size: 18, color: accent),
             suffixIcon: IconButton(

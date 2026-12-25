@@ -1398,8 +1398,13 @@ class _SafetySosDialogState extends ConsumerState<_SafetySosDialog> {
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
+            /*
             backgroundColor: errColor,
+            */
+            // Gene - Dec, 25, 2026: keep white SOS label on deep error red (6.47:1) in dark mode
+            backgroundColor: NeumorphicColors.error,
             foregroundColor: Colors.white,
+            minimumSize: const Size(48, 48),
           ),
           icon: const Icon(Icons.warning_amber_rounded, size: 16),
           label: const Text('Send SOS Alert'),

@@ -277,10 +277,19 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
             OutlinedButton.icon(
               icon: const Icon(Icons.restart_alt_rounded, size: 18),
               label: const Text('Reset Demo Data to Initial State'),
+              /*
               style: OutlinedButton.styleFrom(
                 foregroundColor: NeumorphicColors.error,
                 side: BorderSide(
                   color: NeumorphicColors.error.withValues(alpha: 0.4),
+                ),
+              */
+              // Gene - Dec, 25, 2026: use errorFor(isDark) so destructive reset button stays readable in dark mode
+              style: OutlinedButton.styleFrom(
+                foregroundColor: NeumorphicColors.errorFor(isDark),
+                side: BorderSide(
+                  color: NeumorphicColors.errorFor(isDark)
+                      .withValues(alpha: 0.45),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

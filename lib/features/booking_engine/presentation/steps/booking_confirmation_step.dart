@@ -196,6 +196,8 @@ class BookingConfirmationStep extends StatelessWidget {
           NeumorphicContainer(
             borderRadius: 18.0,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            semanticLabel:
+                'Open digital boarding pass QR code for booking ${booking.formattedId}',
             onTap: () => BookingQrPassModal.show(context, booking),
             child: Row(
               children: [
@@ -206,13 +208,15 @@ class BookingConfirmationStep extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.black12),
                   ),
-                  child: QrImageView(
-                    // Gene - December, 2, 2026: Resolve check-in QR base URL dynamically from PlatformConfig (#39)
-                    data:
-                        '${_resolveBaseUrl(context)}/checkin/${booking.id}?token=${booking.qrToken ?? (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id)}',
-                    version: QrVersions.auto,
-                    size: 58,
-                    padding: EdgeInsets.zero,
+                  child: ExcludeSemantics(
+                    child: QrImageView(
+                      // Gene - December, 2, 2026: Resolve check-in QR base URL dynamically from PlatformConfig (#39)
+                      data:
+                          '${_resolveBaseUrl(context)}/checkin/${booking.id}?token=${booking.qrToken ?? (booking.id.length >= 6 ? booking.id.substring(0, 6) : booking.id)}',
+                      version: QrVersions.auto,
+                      size: 58,
+                      padding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -485,39 +489,36 @@ class BookingConfirmationStep extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      // Gene - Dec, 25, 2026: use theme-aware semantic colors in payment badges for dark-mode contrast
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: NeumorphicColors.tealPrimary.withValues(
-                            alpha: 0.15,
-                          ),
+                          color: accent.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: NeumorphicColors.tealPrimary.withValues(
-                              alpha: 0.4,
-                            ),
+                            color: accent.withValues(alpha: 0.4),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.check_circle_outline,
                               size: 14,
-                              color: NeumorphicColors.tealPrimary,
+                              color: accent,
                             ),
                             const SizedBox(width: 5),
                             // Gene - Dec, 3, 2026: wrap payment summary badge labels in Flexible so long home-service captions never overflow
                             Flexible(
                               child: Text(
                                 'Deposit Paid: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: NeumorphicColors.tealPrimary,
+                                  color: accent,
                                 ),
                               ),
                             ),
@@ -530,23 +531,21 @@ class BookingConfirmationStep extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: NeumorphicColors.warning.withValues(
-                            alpha: 0.15,
-                          ),
+                          color: NeumorphicColors.warningFor(isDark)
+                              .withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: NeumorphicColors.warning.withValues(
-                              alpha: 0.4,
-                            ),
+                            color: NeumorphicColors.warningFor(isDark)
+                                .withValues(alpha: 0.4),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.schedule,
                               size: 14,
-                              color: NeumorphicColors.warning,
+                              color: NeumorphicColors.warningFor(isDark),
                             ),
                             const SizedBox(width: 5),
                             Flexible(
@@ -556,10 +555,10 @@ class BookingConfirmationStep extends StatelessWidget {
                                 */
                                 // Gene - Dec, 01, 2026: Use home-service-aware balance wording
                                 '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue, currencyCode: booking.currency)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: NeumorphicColors.warning,
+                                  color: NeumorphicColors.warningFor(isDark),
                                 ),
                               ),
                             ),
@@ -579,28 +578,30 @@ class BookingConfirmationStep extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: NeumorphicColors.success.withValues(alpha: 0.15),
+                      color: NeumorphicColors.successFor(isDark)
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: NeumorphicColors.success.withValues(alpha: 0.4),
+                        color: NeumorphicColors.successFor(isDark)
+                            .withValues(alpha: 0.4),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.verified_outlined,
                           size: 14,
-                          color: NeumorphicColors.success,
+                          color: NeumorphicColors.successFor(isDark),
                         ),
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             'Paid in Full: ${PlatformConfig.formatCurrency(booking.amountPaid, currencyCode: booking.currency)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: NeumorphicColors.success,
+                              color: NeumorphicColors.successFor(isDark),
                             ),
                           ),
                         ),
@@ -618,29 +619,31 @@ class BookingConfirmationStep extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: NeumorphicColors.info.withValues(alpha: 0.15),
+                      color: NeumorphicColors.infoFor(isDark)
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: NeumorphicColors.info.withValues(alpha: 0.4),
+                        color: NeumorphicColors.infoFor(isDark)
+                            .withValues(alpha: 0.4),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.payment_outlined,
                           size: 14,
-                          color: NeumorphicColors.info,
+                          color: NeumorphicColors.infoFor(isDark),
                         ),
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             // Gene - December, 2, 2026: Use home-service-aware wording for unpaid balance (#39)
                             '${booking.isHomeService ? 'Balance Due on Completion' : 'Balance Due at Venue'}: ${PlatformConfig.formatCurrency(booking.amountDue > 0 ? booking.amountDue : booking.totalPrice, currencyCode: booking.currency)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: NeumorphicColors.info,
+                              color: NeumorphicColors.infoFor(isDark),
                             ),
                           ),
                         ),
