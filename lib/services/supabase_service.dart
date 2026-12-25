@@ -18,6 +18,10 @@ import '../models/business_template.dart';
 // Gene - Nov, 05, 2026: Added demo_data and review imports for dynamic seeding and reset
 import '../core/constants/demo_data.dart';
 import '../models/review.dart';
+// Gene - Dec, 25, 2026: import Milestone A models for mock stores and demo reset
+import '../models/promo_code.dart';
+import '../models/staff_blockout.dart';
+import '../models/waitlist_entry.dart';
 
 class SupabaseService {
   static SupabaseClient? get client {
@@ -67,6 +71,17 @@ class SupabaseService {
     DemoData.freshNotifications,
   );
   static final List<Review> mockReviews = List.from(DemoData.freshReviews);
+  // Gene - Dec, 25, 2026: in-memory demo stores for blockouts, promos, redemptions, and waitlist
+  static final List<StaffBlockout> mockBlockouts = List.from(
+    DemoData.freshBlockouts,
+  );
+  static final List<PromoCode> mockPromoCodes = List.from(
+    DemoData.freshPromoCodes,
+  );
+  static final Map<String, int> mockPromoRedemptions = {};
+  static final List<WaitlistEntry> mockWaitlistEntries = List.from(
+    DemoData.freshWaitlistEntries,
+  );
 
   // Gene - Nov, 05, 2026: Reset all in-memory mock datasets to clean fresh seed state
   static void resetToDefaultData() {
@@ -90,6 +105,18 @@ class SupabaseService {
 
     mockReviews.clear();
     mockReviews.addAll(DemoData.freshReviews);
+
+    // Gene - Dec, 25, 2026: reset Milestone A demo fixtures cleanly
+    mockBlockouts.clear();
+    mockBlockouts.addAll(DemoData.freshBlockouts);
+
+    mockPromoCodes.clear();
+    mockPromoCodes.addAll(DemoData.freshPromoCodes);
+
+    mockPromoRedemptions.clear();
+
+    mockWaitlistEntries.clear();
+    mockWaitlistEntries.addAll(DemoData.freshWaitlistEntries);
 
     mockCurrentUser = DemoData.demoAdmin;
   }

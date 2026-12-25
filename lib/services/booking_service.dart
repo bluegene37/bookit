@@ -22,6 +22,11 @@ import '../models/business_staff.dart';
 import '../models/payment.dart';
 import '../models/service_item.dart';
 import '../features/booking_engine/domain/slot_calculator.dart';
+// Gene - Dec, 25, 2026: import blockout, waitlist, and recurring series support for BookingNotifier
+import '../models/recurring_series.dart';
+import '../models/staff_blockout.dart';
+import 'blockout_service.dart';
+import 'waitlist_service.dart';
 
 class BookingNotifier extends StateNotifier<List<Booking>> {
   final Ref? _ref;
@@ -109,7 +114,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           businesses (name, settings),
           services (name),
           business_staff (name),
-          profiles:client_id (full_name)
+          profiles:client_id (full_name),
+          booking_items (*),
+          recurring_series (frequency, occurrence_count)
         ''');
 
         if (businessId != null) {
@@ -146,7 +153,9 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           businesses (name, settings),
           services (name),
           business_staff (name),
-          profiles:client_id (full_name)
+          profiles:client_id (full_name),
+          booking_items (*),
+          recurring_series (frequency, occurrence_count)
         ''');
 
         if (businessId != null) {
@@ -255,6 +264,16 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       excludeBookingId: excludeBookingId,
     );
 
+    // Gene - Dec, 25, 2026: pass active business blockouts and staff count into local SlotCalculator fallback
+    final List<StaffBlockout> dayBlockouts = _ref != null
+        ? _ref.read(businessBlockoutsProvider(business.id))
+        : SupabaseService.mockBlockouts
+              .where((b) => b.businessId == business.id)
+              .toList();
+    final activeStaffCount = SupabaseService.mockStaff
+        .where((s) => s.businessId == business.id && s.isActive)
+        .length;
+
     return SlotCalculator.calculateAvailableSlots(
       business: business,
       date: date,
@@ -263,6 +282,8 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       filterStaffId: filterStaffId,
       staffMember: staffMember,
       excludeBookingId: excludeBookingId,
+      blockouts: dayBlockouts,
+      activeStaffCount: activeStaffCount > 0 ? activeStaffCount : 1,
     );
   }
 
@@ -434,7 +455,24 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           profiles:client_id (full_name)
         ''')
             .single();
-        final newBooking = Booking.fromJson(res);
+        var newBooking = Booking.fromJson(res);
+        // Gene - Dec, 25, 2026: persist multi-service line items when present
+        if (bookingToInsert.items.isNotEmpty) {
+          final itemRows = bookingToInsert.items
+              .map(
+                (item) => {
+                  'booking_id': newBooking.id,
+                  'service_id': item.serviceId,
+                  'service_name_snapshot': item.serviceNameSnapshot,
+                  'duration_minutes': item.durationMinutes,
+                  'unit_price': item.unitPrice,
+                  'sort_order': item.sortOrder,
+                },
+              )
+              .toList();
+          await client.from('booking_items').insert(itemRows);
+          newBooking = newBooking.copyWith(items: bookingToInsert.items);
+        }
         state = [newBooking, ...state];
         return newBooking;
       } catch (e, st) {
@@ -927,6 +965,119 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
+    // Gene - Dec, 25, 2026: trigger 30-min waitlist priority offer when a future slot opens in demo mode
+    if (client == null && _ref != null) {
+      final cancelled = state.where((b) => b.id == bookingId).firstOrNull;
+      if (cancelled != null &&
+          cancelled.startTime != null &&
+          cancelled.endTime != null &&
+          cancelled.startTime!.isAfter(DateTime.now())) {
+        await _ref
+            .read(waitlistProvider.notifier)
+            .offerNextForSlot(
+              businessId: cancelled.businessId,
+              slotStart: cancelled.startTime!,
+              slotEnd: cancelled.endTime!,
+              staffId: cancelled.staffId,
+            );
+      }
+    }
+  }
+
+  // Gene - Dec, 25, 2026: create recurring_series parent row and atomically cancel remaining occurrences
+  Future<RecurringSeries?> createRecurringSeriesRecord({
+    required String seriesId,
+    required String businessId,
+    required String clientId,
+    required RecurringFrequency frequency,
+    required int occurrenceCount,
+  }) async {
+    if (frequency == RecurringFrequency.none || occurrenceCount < 2) {
+      return null;
+    }
+    final series = RecurringSeries(
+      id: seriesId,
+      businessId: businessId,
+      clientId: clientId,
+      frequency: frequency,
+      occurrenceCount: occurrenceCount,
+      status: 'active',
+      createdAt: DateTime.now(),
+    );
+    final client = SupabaseService.client;
+    if (client != null) {
+      final res = await client
+          .from('recurring_series')
+          .insert({
+            'id': series.id,
+            'business_id': series.businessId,
+            'client_id': series.clientId,
+            'frequency': series.frequency.dbValue,
+            'occurrence_count': series.occurrenceCount,
+            'status': 'active',
+          })
+          .select()
+          .single();
+      return RecurringSeries.fromJson(Map<String, dynamic>.from(res));
+    }
+    return series;
+  }
+
+  Future<int> cancelRecurringSeries({
+    required String seriesId,
+    int fromIndex = 1,
+    String reason = 'Recurring series cancelled',
+  }) async {
+    final client = SupabaseService.client;
+    if (client != null) {
+      final count = await client.rpc(
+        'cancel_recurring_series',
+        params: {
+          'p_series_id': seriesId,
+          'p_from_index': fromIndex,
+          'p_reason': reason,
+        },
+      );
+      await loadBookings();
+      return (count as num?)?.toInt() ?? 0;
+    }
+
+    int cancelledCount = 0;
+    final List<Booking> freedSlots = [];
+    state = state.map((b) {
+      final idx = b.seriesIndex ?? 1;
+      final canCancel =
+          b.seriesId == seriesId &&
+          idx >= fromIndex &&
+          b.status != 'completed' &&
+          b.status != 'in_service' &&
+          b.status != 'cancelled' &&
+          b.status != 'rejected' &&
+          b.status != 'no_show';
+      if (!canCancel) return b;
+      cancelledCount++;
+      if (b.startTime != null &&
+          b.endTime != null &&
+          b.startTime!.isAfter(DateTime.now())) {
+        freedSlots.add(b);
+      }
+      return b.copyWith(status: 'cancelled', cancellationReason: reason);
+    }).toList();
+
+    if (_ref != null) {
+      for (final freed in freedSlots) {
+        await _ref
+            .read(waitlistProvider.notifier)
+            .offerNextForSlot(
+              businessId: freed.businessId,
+              slotStart: freed.startTime!,
+              slotEnd: freed.endTime!,
+              staffId: freed.staffId,
+            );
+      }
+    }
+    return cancelledCount;
   }
 
   // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions

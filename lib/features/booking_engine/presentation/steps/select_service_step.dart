@@ -9,12 +9,15 @@ class SelectServiceStep extends StatelessWidget {
   final List<ServiceItem> services;
   final ServiceItem? selectedService;
   final ValueChanged<ServiceItem> onSelect;
+  // Gene - Dec, 25, 2026: optional multi-service cart selection list
+  final List<ServiceItem> selectedServices;
 
   const SelectServiceStep({
     super.key,
     required this.services,
     required this.selectedService,
     required this.onSelect,
+    this.selectedServices = const [],
   });
 
   @override
@@ -34,7 +37,11 @@ class SelectServiceStep extends StatelessWidget {
       separatorBuilder: (context, index) => const SizedBox(height: 14),
       itemBuilder: (context, index) {
         final service = services[index];
-        final isSelected = selectedService?.id == service.id;
+        // final isSelected = selectedService?.id == service.id;
+        // Gene - Dec, 25, 2026: check multi-service cart membership while staying compatible with single selectedService
+        final isSelected = selectedServices.isNotEmpty
+            ? selectedServices.any((s) => s.id == service.id)
+            : selectedService?.id == service.id;
 
         return NeumorphicContainer(
           borderRadius: 18.0,
@@ -165,7 +172,9 @@ class SelectServiceStep extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      Icons.medical_services_outlined,
+                      isSelected
+                          ? Icons.check_circle_rounded
+                          : Icons.medical_services_outlined,
                       color: isSelected
                           ? accent
                           : (isDark

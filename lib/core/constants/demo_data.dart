@@ -7,6 +7,10 @@ import '../../models/payment.dart';
 import '../../models/review.dart';
 import '../../models/notification_item.dart';
 import '../../models/user_profile.dart';
+// Gene - Dec, 25, 2026: import Milestone A models for seeded blockouts, promos, and waitlist fixtures
+import '../../models/promo_code.dart';
+import '../../models/staff_blockout.dart';
+import '../../models/waitlist_entry.dart';
 
 class DemoData {
   // --- Demo Personas ---
@@ -1711,4 +1715,181 @@ class DemoData {
       createdAt: DateTime.now().subtract(const Duration(hours: 4)),
     ),
   ];
+
+  // Gene - Dec, 25, 2026: Milestone A demo fixtures (staff PTO/holidays, promo codes, and active 30-min waitlist offer cascade)
+  static List<StaffBlockout> get freshBlockouts {
+    final now = DateTime.now();
+    final ptoDay = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 3));
+    final holidayDay = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 10));
+    return [
+      StaffBlockout(
+        id: 'blk-demo-1',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        staffId: '44444444-4444-4444-4444-444444444442',
+        staffName: 'Dr. Sophia Martinez, DMD',
+        title: 'Afternoon Conference PTO',
+        blockoutType: 'pto',
+        startTime: DateTime(ptoDay.year, ptoDay.month, ptoDay.day, 13, 0),
+        endTime: DateTime(ptoDay.year, ptoDay.month, ptoDay.day, 17, 0),
+        isAllDay: false,
+        createdBy: adminOwnerId,
+      ),
+      StaffBlockout(
+        id: 'blk-demo-2',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        staffId: null,
+        title: 'Annual Clinic Deep Sterilization',
+        blockoutType: 'holiday',
+        startTime: DateTime(holidayDay.year, holidayDay.month, holidayDay.day),
+        endTime: DateTime(
+          holidayDay.year,
+          holidayDay.month,
+          holidayDay.day,
+        ).add(const Duration(days: 1)),
+        isAllDay: true,
+        createdBy: adminOwnerId,
+      ),
+    ];
+  }
+
+  static List<PromoCode> get freshPromoCodes {
+    final now = DateTime.now();
+    return [
+      PromoCode(
+        id: 'promo-demo-welcome',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        code: 'WELCOME15',
+        description: '15% off first dental visit (up to \$40 off)',
+        discountType: 'percentage',
+        discountValue: 15.0,
+        minSpend: 50.0,
+        maxDiscount: 40.0,
+        maxUses: 100,
+        maxUsesPerClient: 1,
+        currentUses: 14,
+        expiresAt: now.add(const Duration(days: 60)),
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 20)),
+      ),
+      PromoCode(
+        id: 'promo-demo-clinic25',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        code: 'CLINIC25',
+        description: '\$25 off bundled treatments over \$100',
+        discountType: 'fixed',
+        discountValue: 25.0,
+        minSpend: 100.0,
+        maxUses: 50,
+        maxUsesPerClient: 2,
+        currentUses: 8,
+        expiresAt: now.add(const Duration(days: 45)),
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 10)),
+      ),
+      PromoCode(
+        id: 'promo-demo-vipfree',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        code: 'VIPFREE',
+        description: 'Complimentary VIP checkup voucher (100% off)',
+        discountType: 'percentage',
+        discountValue: 100.0,
+        minSpend: 0.0,
+        maxUses: 10,
+        maxUsesPerClient: 1,
+        currentUses: 1,
+        expiresAt: now.add(const Duration(days: 30)),
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 5)),
+      ),
+      PromoCode(
+        id: 'promo-demo-expired',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        code: 'EXPIRED10',
+        description: 'Expired seasonal offer',
+        discountType: 'percentage',
+        discountValue: 10.0,
+        minSpend: 0.0,
+        maxUses: 50,
+        maxUsesPerClient: 1,
+        currentUses: 5,
+        expiresAt: now.subtract(const Duration(days: 2)),
+        isActive: true,
+        createdAt: now.subtract(const Duration(days: 40)),
+      ),
+    ];
+  }
+
+  static List<WaitlistEntry> get freshWaitlistEntries {
+    final now = DateTime.now();
+    final targetDay = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 2));
+    final offeredStart = DateTime(
+      targetDay.year,
+      targetDay.month,
+      targetDay.day,
+      10,
+      30,
+    );
+    return [
+      WaitlistEntry(
+        id: 'wl-demo-1',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        clientId: clientUserId,
+        serviceId: '55555555-5555-5555-5555-555555555552',
+        staffId: '44444444-4444-4444-4444-444444444441',
+        preferredDate: targetDay,
+        preferredWindow: 'morning',
+        status: 'offered',
+        offeredSlotStart: offeredStart,
+        offeredSlotEnd: offeredStart.add(const Duration(minutes: 60)),
+        offerExpiresAt: now.add(const Duration(minutes: 28)),
+        notes: 'Prefer morning before 11 AM if whitening chair opens.',
+        createdAt: now.subtract(const Duration(hours: 6)),
+        businessName: 'Apex Dental & Orthodontic Care',
+        serviceName: 'Laser Teeth Whitening (Zoom!)',
+        staffName: 'Dr. Alexander Vance, DDS',
+        clientName: 'Michael Chen',
+      ),
+      WaitlistEntry(
+        id: 'wl-demo-2',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        clientId: '00000000-0000-0000-0000-000000000099',
+        serviceId: '55555555-5555-5555-5555-555555555552',
+        staffId: '44444444-4444-4444-4444-444444444441',
+        preferredDate: targetDay,
+        preferredWindow: 'any',
+        status: 'waiting',
+        notes: 'Flexible any morning or early afternoon slot.',
+        createdAt: now.subtract(const Duration(hours: 4)),
+        businessName: 'Apex Dental & Orthodontic Care',
+        serviceName: 'Laser Teeth Whitening (Zoom!)',
+        staffName: 'Dr. Alexander Vance, DDS',
+        clientName: 'Jessica Wu',
+      ),
+      WaitlistEntry(
+        id: 'wl-demo-3',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        clientId: '00000000-0000-0000-0000-000000000098',
+        serviceId: '55555555-5555-5555-5555-555555555551',
+        preferredDate: targetDay,
+        preferredWindow: 'morning',
+        status: 'waiting',
+        createdAt: now.subtract(const Duration(hours: 2)),
+        businessName: 'Apex Dental & Orthodontic Care',
+        serviceName: 'Comprehensive Dental Exam & Cleaning',
+        clientName: 'David Sterling',
+      ),
+    ];
+  }
 }

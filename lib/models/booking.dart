@@ -1,9 +1,12 @@
 // Gene - Nov, 03, 2026: Universal Booking model supporting slot appointments, date ranges, and daily sessions
 // Gene - Dec, 01, 2026: Added dart:math and ServiceAddress import for secure Arrival PIN generation and home-service address parsing
+// Gene - Dec, 25, 2026: import BookingItem and RecurringFrequency for multi-service bundles and recurring series metadata
 import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
 
+import 'booking_item.dart';
+import 'recurring_series.dart';
 import 'service_address.dart';
 
 class Booking {
@@ -66,6 +69,17 @@ class Booking {
   final DateTime? checkedOutAt;
   final String safetyStatus;
   final Map<String, dynamic> inspectionPhotos;
+
+  // Gene - Dec, 25, 2026: additive multi-service items, promo discount, and recurring series metadata
+  final List<BookingItem> items;
+  final double subtotalAmount;
+  final double discountAmount;
+  final String? promoCodeId;
+  final String? promoCodeSnapshot;
+  final String? seriesId;
+  final int? seriesIndex;
+  final int? seriesTotalCount;
+  final String? seriesFrequency;
 
   static final math.Random _secureRandom = math.Random.secure();
   static String generateArrivalPin() =>
@@ -272,6 +286,16 @@ class Booking {
     this.checkedOutAt,
     this.safetyStatus = 'none',
     this.inspectionPhotos = const {},
+    // Gene - Dec, 25, 2026: optional Milestone A fields with safe defaults for existing callers
+    this.items = const [],
+    this.subtotalAmount = 0.0,
+    this.discountAmount = 0.0,
+    this.promoCodeId,
+    this.promoCodeSnapshot,
+    this.seriesId,
+    this.seriesIndex,
+    this.seriesTotalCount,
+    this.seriesFrequency,
   });
 
   /*
@@ -534,6 +558,16 @@ class Booking {
     DateTime? checkedOutAt,
     String? safetyStatus,
     Map<String, dynamic>? inspectionPhotos,
+    // Gene - Dec, 25, 2026: copyWith parameters for multi-service items, promos, and recurring series
+    List<BookingItem>? items,
+    double? subtotalAmount,
+    double? discountAmount,
+    String? promoCodeId,
+    String? promoCodeSnapshot,
+    String? seriesId,
+    int? seriesIndex,
+    int? seriesTotalCount,
+    String? seriesFrequency,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -583,6 +617,15 @@ class Booking {
       checkedOutAt: checkedOutAt ?? this.checkedOutAt,
       safetyStatus: safetyStatus ?? this.safetyStatus,
       inspectionPhotos: inspectionPhotos ?? this.inspectionPhotos,
+      items: items ?? this.items,
+      subtotalAmount: subtotalAmount ?? this.subtotalAmount,
+      discountAmount: discountAmount ?? this.discountAmount,
+      promoCodeId: promoCodeId ?? this.promoCodeId,
+      promoCodeSnapshot: promoCodeSnapshot ?? this.promoCodeSnapshot,
+      seriesId: seriesId ?? this.seriesId,
+      seriesIndex: seriesIndex ?? this.seriesIndex,
+      seriesTotalCount: seriesTotalCount ?? this.seriesTotalCount,
+      seriesFrequency: seriesFrequency ?? this.seriesFrequency,
     );
   }
 
@@ -602,6 +645,46 @@ class Booking {
       paymentStatus == 'pending_verification';
   ServiceAddress get parsedServiceAddress =>
       ServiceAddress.fromJson(serviceAddress);
+
+  // Gene - Dec, 25, 2026: helpers for multi-service carts, promo savings, and recurring visit labels
+  bool get hasAddOnServices => items.length > 1;
+  bool get hasPromoDiscount =>
+      discountAmount > 0 && (promoCodeSnapshot?.isNotEmpty ?? false);
+  bool get isRecurring => seriesId != null && seriesId!.isNotEmpty;
+
+  int get totalDurationMinutes {
+    if (items.isNotEmpty) {
+      return items.fold<int>(0, (sum, item) => sum + item.durationMinutes);
+    }
+    if (startTime != null && endTime != null) {
+      final mins = endTime!.difference(startTime!).inMinutes;
+      if (mins > 0) return mins;
+    }
+    return 30;
+  }
+
+  String get displayServiceSummary {
+    if (items.length > 1) {
+      final extra = items.length - 1;
+      return '${items.first.serviceNameSnapshot} + $extra ${extra == 1 ? 'add-on' : 'add-ons'}';
+    }
+    if (items.length == 1) return items.first.serviceNameSnapshot;
+    return serviceName ?? 'Appointment';
+  }
+
+  String? get formattedSeriesLabel {
+    if (!isRecurring) return null;
+    final idx = seriesIndex ?? 1;
+    final countPart = seriesTotalCount != null
+        ? 'Visit $idx of $seriesTotalCount'
+        : 'Visit #$idx';
+    final freqLabel = seriesFrequency != null && seriesFrequency!.isNotEmpty
+        ? RecurringFrequency.fromString(seriesFrequency).label
+        : null;
+    return freqLabel != null && freqLabel != 'One-time'
+        ? '$countPart · $freqLabel'
+        : countPart;
+  }
 
   Duration? get currentWaitDuration {
     if (checkedInAt == null) return null;
@@ -641,6 +724,15 @@ class Booking {
     final sMap = json['services'] as Map<String, dynamic>?;
     final stMap = json['business_staff'] as Map<String, dynamic>?;
     final pMap = json['profiles'] as Map<String, dynamic>?;
+    final serMap = json['recurring_series'] as Map<String, dynamic>?;
+    final rawItems = json['booking_items'];
+    final parsedItems = rawItems is List
+        ? (rawItems
+              .whereType<Map>()
+              .map((m) => BookingItem.fromJson(Map<String, dynamic>.from(m)))
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)))
+        : const <BookingItem>[];
 
     return Booking(
       id: json['id'] as String,
@@ -681,6 +773,15 @@ class Booking {
     final sMap = json['services'] as Map<String, dynamic>?;
     final stMap = json['business_staff'] as Map<String, dynamic>?;
     final pMap = json['profiles'] as Map<String, dynamic>?;
+    final serMap = json['recurring_series'] as Map<String, dynamic>?;
+    final rawItems = json['booking_items'];
+    final parsedItems = rawItems is List
+        ? (rawItems
+              .whereType<Map>()
+              .map((m) => BookingItem.fromJson(Map<String, dynamic>.from(m)))
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)))
+        : const <BookingItem>[];
 
     return Booking(
       id: json['id'] as String,
@@ -752,6 +853,15 @@ class Booking {
     final sMap = json['services'] as Map<String, dynamic>?;
     final stMap = json['business_staff'] as Map<String, dynamic>?;
     final pMap = json['profiles'] as Map<String, dynamic>?;
+    final serMap = json['recurring_series'] as Map<String, dynamic>?;
+    final rawItems = json['booking_items'];
+    final parsedItems = rawItems is List
+        ? (rawItems
+              .whereType<Map>()
+              .map((m) => BookingItem.fromJson(Map<String, dynamic>.from(m)))
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)))
+        : const <BookingItem>[];
 
     return Booking(
       id: json['id'] as String? ?? 'bk-fallback-0',
@@ -805,6 +915,15 @@ class Booking {
     final sMap = json['services'] as Map<String, dynamic>?;
     final stMap = json['business_staff'] as Map<String, dynamic>?;
     final pMap = json['profiles'] as Map<String, dynamic>?;
+    final serMap = json['recurring_series'] as Map<String, dynamic>?;
+    final rawItems = json['booking_items'];
+    final parsedItems = rawItems is List
+        ? (rawItems
+              .whereType<Map>()
+              .map((m) => BookingItem.fromJson(Map<String, dynamic>.from(m)))
+              .toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)))
+        : const <BookingItem>[];
 
     final bookingId = json['id'] as String? ?? 'bk-fallback-0';
     final fallbackToken =
@@ -926,6 +1045,23 @@ class Booking {
       inspectionPhotos: json['inspection_photos'] is Map
           ? Map<String, dynamic>.from(json['inspection_photos'] as Map)
           : const {},
+      // Gene - Dec, 25, 2026: parse multi-service items, promo totals, and recurring series link
+      items: parsedItems,
+      subtotalAmount:
+          (json['subtotal_amount'] as num?)?.toDouble() ??
+          (json['total_price'] as num?)?.toDouble() ??
+          0.0,
+      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0.0,
+      promoCodeId: json['promo_code_id'] as String?,
+      promoCodeSnapshot: json['promo_code_snapshot'] as String?,
+      seriesId: json['series_id'] as String?,
+      seriesIndex: (json['series_index'] as num?)?.toInt(),
+      seriesTotalCount:
+          (serMap?['occurrence_count'] as num?)?.toInt() ??
+          (json['series_total_count'] as num?)?.toInt(),
+      seriesFrequency:
+          serMap?['frequency'] as String? ??
+          json['series_frequency'] as String?,
     );
   }
 
@@ -1087,6 +1223,13 @@ class Booking {
       'checked_out_at': checkedOutAt?.toUtc().toIso8601String(),
       'safety_status': safetyStatus,
       'inspection_photos': inspectionPhotos,
+      // Gene - Dec, 25, 2026: serialize promo, subtotal, and recurring series columns
+      'subtotal_amount': subtotalAmount > 0 ? subtotalAmount : totalPrice,
+      'discount_amount': discountAmount,
+      'promo_code_id': promoCodeId,
+      'promo_code_snapshot': promoCodeSnapshot,
+      'series_id': seriesId,
+      'series_index': seriesIndex,
     };
   }
 

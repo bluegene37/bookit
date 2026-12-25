@@ -281,11 +281,22 @@ serve(async (req: Request) => {
     const { data: upcoming2h, error: err2 } = await query2;
     if (err2) throw err2;
 
+    /*
     const dispatched = {
       reminders_24h: 0,
       reminders_2h: 0,
       emails_sent: 0,
       sms_sent: 0,
+    };
+    */
+    // Gene - Dec, 25, 2026: include expired waitlist offer sweep counters
+    const dispatched = {
+      reminders_24h: 0,
+      reminders_2h: 0,
+      emails_sent: 0,
+      sms_sent: 0,
+      waitlist_expired: 0,
+      waitlist_cascaded: 0,
     };
 
     for (const booking of upcoming24h ?? []) {
@@ -400,6 +411,43 @@ serve(async (req: Request) => {
       }
 
       dispatched.reminders_2h++;
+    }
+
+    // Gene - Dec, 25, 2026: sweep expired 30-min waitlist offers and cascade each slot to the next waiting client
+    let expiredWaitlistQuery = supabaseAdmin
+      .from('waitlist_entries')
+      .select('id, business_id, staff_id, offered_slot_start, offered_slot_end')
+      .eq('status', 'offered')
+      .lte('offer_expires_at', now.toISOString())
+      .limit(100);
+
+    if (scopedBusinessIds) {
+      expiredWaitlistQuery = expiredWaitlistQuery.in('business_id', scopedBusinessIds);
+    }
+
+    const { data: expiredOffers } = await expiredWaitlistQuery;
+    for (const offer of expiredOffers ?? []) {
+      const { data: expiredRows } = await supabaseAdmin
+        .from('waitlist_entries')
+        .update({ status: 'expired', updated_at: now.toISOString() })
+        .eq('id', offer.id)
+        .eq('status', 'offered')
+        .select('id');
+
+      if (!expiredRows || expiredRows.length === 0) continue;
+      dispatched.waitlist_expired++;
+
+      if (offer.offered_slot_start && offer.offered_slot_end) {
+        const { data: nextId } = await supabaseAdmin.rpc('offer_next_waitlist_slot', {
+          p_business_id: offer.business_id,
+          p_slot_start: offer.offered_slot_start,
+          p_slot_end: offer.offered_slot_end,
+          p_staff_id: offer.staff_id ?? null,
+        });
+        if (nextId) {
+          dispatched.waitlist_cascaded++;
+        }
+      }
     }
 
     return new Response(

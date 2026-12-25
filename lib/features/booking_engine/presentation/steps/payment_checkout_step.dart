@@ -13,6 +13,9 @@ import '../../../../core/constants/supabase_config.dart';
 import '../../../../models/platform_config.dart';
 import '../../../../models/business.dart';
 import '../../../../models/service_item.dart';
+// Gene - Dec, 25, 2026: import PromoValidationResult and PromoCodeInputCard for checkout vouchers and multi-service summaries
+import '../../../../models/promo_code.dart';
+import '../widgets/promo_code_input_card.dart';
 
 /*
 class PaymentCheckoutStep extends StatelessWidget {
@@ -57,27 +60,15 @@ class PaymentCheckoutStep extends StatefulWidget {
   final bool isHomeService;
   final double travelFee;
   final String? serviceAddressSummary;
-
-  /*
-  const PaymentCheckoutStep({
-    super.key,
-    this.service,
-    this.business,
-    this.platformConfig,
-    required this.totalPrice,
-    required this.dueToday,
-    required this.dueAtVenue,
-    this.practitionerName,
-    required this.onProceed,
-    this.isLoading = false,
-    this.selectedPaymentMethod = 'stripe_card',
-    this.onPaymentMethodChanged,
-    this.initialReferenceNumber = '',
-    this.onReferenceNumberChanged,
-    this.initialSenderAccount = '',
-    this.onSenderAccountChanged,
-  });
-  */
+  // Gene - Dec, 25, 2026: optional multi-service list, promo code wiring, and recurring visit count
+  final List<ServiceItem> selectedServices;
+  final double subtotalAmount;
+  final double discountAmount;
+  final PromoValidationResult? appliedPromo;
+  final Future<PromoValidationResult> Function(String code)? onApplyPromo;
+  final VoidCallback? onRemovePromo;
+  final int recurringVisitCount;
+  final String? recurringFrequencyLabel;
 
   const PaymentCheckoutStep({
     super.key,
@@ -99,6 +90,14 @@ class PaymentCheckoutStep extends StatefulWidget {
     this.isHomeService = false,
     this.travelFee = 0.0,
     this.serviceAddressSummary,
+    this.selectedServices = const [],
+    this.subtotalAmount = 0.0,
+    this.discountAmount = 0.0,
+    this.appliedPromo,
+    this.onApplyPromo,
+    this.onRemovePromo,
+    this.recurringVisitCount = 1,
+    this.recurringFrequencyLabel,
   });
 
   @override
@@ -203,6 +202,10 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
   }
 
   String _submitButtonLabel(bool isPayOnArrival) {
+    // Gene - Dec, 25, 2026: show complimentary voucher confirmation when 100% promo reduces total to zero
+    if (widget.totalPrice <= 0 && widget.discountAmount > 0) {
+      return 'Confirm Complimentary Booking';
+    }
     if (isPayOnArrival) {
       return 'Confirm Booking (Pay on Arrival)';
     }
@@ -355,13 +358,72 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  service?.name ?? 'Standard Appointment',
+                  widget.selectedServices.length > 1
+                      ? '${widget.selectedServices.first.name} + ${widget.selectedServices.length - 1} add-${widget.selectedServices.length == 2 ? 'on' : 'ons'}'
+                      : (service?.name ?? 'Standard Appointment'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: textPrimary,
                   ),
                 ),
+                if (widget.selectedServices.length > 1) ...[
+                  const SizedBox(height: 8),
+                  ...widget.selectedServices.map(
+                    (srv) => Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_rounded, size: 14, color: accent),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${srv.name} (${srv.formattedDuration})',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            PlatformConfig.formatCurrency(
+                              srv.price,
+                              currencyCode: currencyCode,
+                              currencies: config.supportedCurrencies,
+                            ),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (widget.recurringVisitCount > 1 &&
+                    widget.recurringFrequencyLabel != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Recurring Series: ${widget.recurringVisitCount} visits (${widget.recurringFrequencyLabel}) · Visit 1 paid today',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -423,6 +485,17 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
           ),
           const SizedBox(height: 20),
 
+          // Gene - Dec, 25, 2026: inline promo / voucher code input card
+          if (widget.onApplyPromo != null && widget.onRemovePromo != null) ...[
+            PromoCodeInputCard(
+              currencyCode: currencyCode,
+              appliedPromo: widget.appliedPromo,
+              onApply: widget.onApplyPromo!,
+              onRemove: widget.onRemovePromo!,
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // 2. Inset Neumorphic Container: Financial Breakdown
           NeumorphicContainer(
             borderRadius: 20.0,
@@ -476,6 +549,33 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                           ),
                     isBold: false,
                     textColor: textSecondary,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Gene - Dec, 25, 2026: show subtotal and promo savings row when a voucher is applied
+                if (widget.discountAmount > 0) ...[
+                  _buildFeeRow(
+                    context,
+                    label: 'Subtotal',
+                    amount: PlatformConfig.formatCurrency(
+                      widget.subtotalAmount > 0
+                          ? widget.subtotalAmount
+                          : totalPrice + widget.discountAmount,
+                      currencyCode: currencyCode,
+                      currencies: config.supportedCurrencies,
+                    ),
+                    isBold: false,
+                    textColor: textSecondary,
+                  ),
+                  const SizedBox(height: 8),
+                  _buildFeeRow(
+                    context,
+                    label: 'Promo (${widget.appliedPromo?.code ?? 'DISCOUNT'})',
+                    amount:
+                        '-${PlatformConfig.formatCurrency(widget.discountAmount, currencyCode: currencyCode, currencies: config.supportedCurrencies)}',
+                    isBold: true,
+                    textColor: NeumorphicColors.successFor(isDark),
                   ),
                   const SizedBox(height: 10),
                 ],

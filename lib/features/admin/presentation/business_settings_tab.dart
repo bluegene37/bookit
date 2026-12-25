@@ -17,6 +17,8 @@ import '../../../../services/platform_config_service.dart';
 import '../../../../services/business_service.dart';
 // Gene - Nov, 05, 2026: Added Storefront QR Standee Studio import
 import 'widgets/qr_standee_studio_card.dart';
+// Gene - Dec, 25, 2026: import ClinicBlockoutsCard for clinic-wide holidays and staff PTO overview
+import 'widgets/staff_blockout_dialog.dart';
 
 // Gene - Nov 06, 2026: Added LocationGeocodingService and LocationPinPicker imports
 import 'dart:async';
@@ -1433,6 +1435,10 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
             ),
           ),
           const SizedBox(height: 32),
+
+          // Gene - Dec, 25, 2026: Clinic holidays & staff blockouts manager card
+          ClinicBlockoutsCard(businessId: widget.business.id),
+          const SizedBox(height: 24),
 
           // Gene - Nov, 05, 2026: Storefront QR & Marketing Standee Studio
           QrStandeeStudioCard(business: widget.business),

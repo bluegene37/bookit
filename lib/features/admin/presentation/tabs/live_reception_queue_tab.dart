@@ -13,6 +13,9 @@ import '../widgets/reception_qr_scanner_modal.dart';
 // Gene - Nov 07, 2026: Added AdminWalkInBookingDialog and SupabaseService imports for 1-tap Walk-In patient check-in
 import '../../../../services/supabase_service.dart';
 import '../widgets/admin_walk_in_booking_dialog.dart';
+// Gene - Dec, 25, 2026: import smart waitlist service and admin queue panel
+import '../../../../services/waitlist_service.dart';
+import '../widgets/admin_waitlist_panel.dart';
 
 class LiveReceptionQueueTab extends ConsumerStatefulWidget {
   final String businessId;
@@ -409,6 +412,59 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                     ),
                   ),
                 ),
+              ),
+              // Gene - Dec, 25, 2026: add Waitlist queue launcher button with live count
+              const SizedBox(width: 8),
+              Builder(
+                builder: (context) {
+                  final wlCount = ref
+                      .watch(businessWaitlistProvider(widget.businessId))
+                      .length;
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => AdminWaitlistPanel.showSheet(
+                        context,
+                        widget.businessId,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          color: NeumorphicColors.warningFor(isDark)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: NeumorphicColors.warningFor(isDark)
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.hourglass_top_rounded,
+                              size: 15,
+                              color: NeumorphicColors.warningFor(isDark),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Waitlist ($wlCount)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: NeumorphicColors.warningFor(isDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

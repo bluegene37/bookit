@@ -16,6 +16,8 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/business_service.dart';
 // Gene - Nov 06, 2026: Added StaffShiftEditorDialog import for shift matrix & break management
 import 'widgets/staff_shift_editor_dialog.dart';
+// Gene - Dec, 25, 2026: import StaffBlockoutDialog for per-staff PTO and partial-day blockouts
+import 'widgets/staff_blockout_dialog.dart';
 
 class StaffManagerTab extends ConsumerWidget {
   final Business business;
@@ -581,6 +583,37 @@ class StaffManagerTab extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   const Text(
                                     'Edit Shifts',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Gene - Dec, 25, 2026: add Time Off button for staff PTO and partial-day blockouts
+                            const SizedBox(width: 6),
+                            NeumorphicButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              onPressed: () => StaffBlockoutDialog.show(
+                                context,
+                                businessId: business.id,
+                                staff: st,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.event_busy_rounded,
+                                    size: 14,
+                                    color: NeumorphicColors.warningFor(isDark),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'Time Off',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,

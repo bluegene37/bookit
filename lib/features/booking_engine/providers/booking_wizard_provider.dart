@@ -14,6 +14,15 @@ import '../domain/slot_calculator.dart';
 import '../../../services/booking_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/payment_service.dart';
+// Gene - Dec, 25, 2026: import Milestone A models and services for cart, promos, waitlist, and recurring series
+import '../../../models/booking_item.dart';
+import '../../../models/promo_code.dart';
+import '../../../models/recurring_series.dart';
+import '../../../models/waitlist_entry.dart';
+import '../../../services/blockout_service.dart';
+import '../../../services/promo_service.dart';
+import '../../../services/waitlist_service.dart';
+import '../domain/recurring_schedule_helper.dart';
 // Gene - Nov, 22, 2026: Added SupabaseConfig and SupabaseService imports for live-mode auth guard & demo separation
 import '../../../core/constants/supabase_config.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly booking & payment error messages
@@ -49,6 +58,12 @@ class BookingWizardState {
   final double travelFee;
   final bool isOutOfCoverage;
   final String? genderFilter;
+  // Gene - Dec, 25, 2026: multi-service cart, promo code result, recurring series config, and waitlist claim id
+  final List<ServiceItem> selectedServices;
+  final PromoValidationResult? appliedPromo;
+  final RecurringFrequency recurringFrequency;
+  final int recurringCount;
+  final String? waitlistEntryId;
 
   /*
   BookingWizardState({
@@ -138,9 +153,11 @@ class BookingWizardState {
   */
 
   // Gene - Dec, 01, 2026: Extended constructor & calculateTotalPrice with home-service fulfillment, address, travel fee, and gender filter
+  // Gene - Dec, 25, 2026: sync selectedService with multi-service cart, apply promo discount, and calculate strictest bundled deposit
   BookingWizardState({
     this.currentStep = 0,
-    this.selectedService,
+    ServiceItem? selectedService,
+    List<ServiceItem>? selectedServices,
     this.selectedStaff,
     DateTime? selectedDate,
     this.selectedSlot,
@@ -162,81 +179,132 @@ class BookingWizardState {
     this.travelFee = 0.0,
     this.isOutOfCoverage = false,
     this.genderFilter,
-  }) : selectedDate =
+    this.appliedPromo,
+    this.recurringFrequency = RecurringFrequency.none,
+    this.recurringCount = 4,
+    this.waitlistEntryId,
+  }) : selectedServices =
+           selectedServices ??
+           (selectedService != null ? [selectedService] : const []),
+       selectedService =
+           selectedService ??
+           ((selectedServices != null && selectedServices.isNotEmpty)
+               ? selectedServices.first
+               : null),
+       selectedDate =
            selectedDate ?? DateTime.now().add(const Duration(days: 1));
 
-  double calculateTotalPrice() {
-    if (selectedService == null) return 0.0;
-    final double basePrice;
+  bool get isRecurring =>
+      recurringFrequency != RecurringFrequency.none && recurringCount >= 2;
+
+  int get totalDurationMinutes {
+    if (selectedServices.isEmpty) {
+      return selectedService?.durationMinutes ?? 30;
+    }
+    return selectedServices.fold<int>(0, (sum, s) => sum + s.durationMinutes);
+  }
+
+  double get serviceSubtotalAmount {
+    if (selectedServices.isEmpty) return 0.0;
+    final int multiplier;
     if (dateRangeStart != null && dateRangeEnd != null) {
       final days = dateRangeEnd!.difference(dateRangeStart!).inDays;
-      final count = days <= 0 ? 1 : days;
-      basePrice = selectedService!.price * count;
+      multiplier = days <= 0 ? 1 : days;
     } else {
-      basePrice = selectedService!.price;
+      multiplier = 1;
     }
-    return basePrice + (fulfillmentType == 'home_service' ? travelFee : 0.0);
+    final raw = selectedServices.fold<double>(
+      0.0,
+      (sum, s) => sum + (s.price * multiplier),
+    );
+    return double.parse(raw.toStringAsFixed(2));
   }
 
-  /*
-  // Gene - Nov, 04, 2026: Added deposit and balance calculations to wizard state
-  double get dueTodayAmount {
-    if (selectedService == null) return 0.0;
-    return selectedService!.calculateDepositAmount();
-  }
-  */
-
-  /*
-  // Gene - Nov, 7, 2026: Compute dueTodayAmount against calculateTotalPrice() so multi-day dateRange stays calculate accurate upfront/percentage deposits
-  double get dueTodayAmount {
-    if (selectedService == null) return 0.0;
-    final total = calculateTotalPrice();
-    final srv = selectedService!;
-    if (srv.paymentPolicy == 'full_upfront') return total;
-    if (srv.paymentPolicy == 'pay_at_venue') return 0.0;
-    if (srv.depositType == 'percentage') {
-      return double.parse((total * (srv.depositAmount / 100)).toStringAsFixed(2));
-    }
-    return srv.depositAmount > total ? total : srv.depositAmount;
+  double get subtotalAmount {
+    final travel = fulfillmentType == 'home_service' ? travelFee : 0.0;
+    return double.parse((serviceSubtotalAmount + travel).toStringAsFixed(2));
   }
 
-  double get dueAtVenueAmount {
-    final total = calculateTotalPrice();
-    final dueToday = dueTodayAmount;
-    final balance = total - dueToday;
-    return balance > 0 ? balance : 0.0;
-  }
-
-  /*
-  bool get isDepositOnly => selectedService?.paymentPolicy == 'deposit';
-  */
-  // Gene - Nov 06, 2026: Support both 'deposit' and 'deposit_required' policy keys for deposit calculations
-  bool get isDepositOnly =>
-      selectedService?.paymentPolicy == 'deposit' || selectedService?.paymentPolicy == 'deposit_required';
-  bool get isPayAtVenue => selectedService?.paymentPolicy == 'pay_at_venue';
-  */
-
-  // Gene - Nov, 22, 2026: Delegate dueTodayAmount to ServiceItem.calculateDepositAmount and support free_consultation as no-prepayment
-  double get dueTodayAmount {
-    if (selectedService == null) return 0.0;
-    return selectedService!.calculateDepositAmount(
-      totalOverride: calculateTotalPrice(),
+  double get discountAmount {
+    if (appliedPromo == null || !appliedPromo!.valid) return 0.0;
+    final cap = serviceSubtotalAmount;
+    final raw = appliedPromo!.discountAmount;
+    return double.parse(
+      (raw > cap ? cap : raw).clamp(0.0, double.infinity).toStringAsFixed(2),
     );
   }
 
+  double calculateTotalPrice() {
+    if (selectedServices.isEmpty && selectedService == null) return 0.0;
+    return double.parse(
+      (subtotalAmount - discountAmount)
+          .clamp(0.0, double.infinity)
+          .toStringAsFixed(2),
+    );
+  }
+
+  int _policyRank(String policy) {
+    if (policy == 'full_upfront') return 3;
+    if (policy == 'deposit' || policy == 'deposit_required') return 2;
+    return 1;
+  }
+
+  String get effectivePaymentPolicy {
+    if (selectedServices.isEmpty) {
+      return selectedService?.paymentPolicy ?? 'pay_at_venue';
+    }
+    String strictest = 'pay_at_venue';
+    for (final srv in selectedServices) {
+      if (_policyRank(srv.paymentPolicy) > _policyRank(strictest)) {
+        strictest = srv.paymentPolicy;
+      }
+    }
+    return strictest;
+  }
+
+  double get dueTodayAmount {
+    if (selectedServices.isEmpty && selectedService == null) return 0.0;
+    final total = calculateTotalPrice();
+    if (total <= 0) return 0.0;
+    if (selectedServices.length <= 1 && selectedService != null) {
+      return selectedService!.calculateDepositAmount(totalOverride: total);
+    }
+    final policy = effectivePaymentPolicy;
+    if (policy == 'pay_at_venue' || policy == 'free_consultation') return 0.0;
+    if (policy == 'full_upfront') return total;
+
+    double maxPct = 0.0;
+    double fixedSum = 0.0;
+    for (final srv in selectedServices) {
+      if (srv.paymentPolicy == 'deposit' ||
+          srv.paymentPolicy == 'deposit_required') {
+        if (srv.depositType == 'percentage') {
+          if (srv.depositAmount > maxPct) maxPct = srv.depositAmount;
+        } else {
+          fixedSum += srv.depositAmount;
+        }
+      }
+    }
+    if (maxPct > 0) {
+      return double.parse((total * (maxPct / 100.0)).toStringAsFixed(2));
+    }
+    return fixedSum > total ? total : double.parse(fixedSum.toStringAsFixed(2));
+  }
+
   double get dueAtVenueAmount {
     final total = calculateTotalPrice();
     final dueToday = dueTodayAmount;
     final balance = total - dueToday;
-    return balance > 0 ? balance : 0.0;
+    return balance > 0 ? double.parse(balance.toStringAsFixed(2)) : 0.0;
   }
 
   bool get isDepositOnly =>
-      selectedService?.paymentPolicy == 'deposit' ||
-      selectedService?.paymentPolicy == 'deposit_required';
+      effectivePaymentPolicy == 'deposit' ||
+      effectivePaymentPolicy == 'deposit_required';
   bool get isPayAtVenue =>
-      selectedService?.paymentPolicy == 'pay_at_venue' ||
-      selectedService?.paymentPolicy == 'free_consultation';
+      effectivePaymentPolicy == 'pay_at_venue' ||
+      effectivePaymentPolicy == 'free_consultation' ||
+      calculateTotalPrice() <= 0;
 
   /*
   bool canProceed(BookingModelType modelType) {
@@ -463,10 +531,24 @@ class BookingWizardState {
     double? travelFee,
     bool? isOutOfCoverage,
     String? genderFilter,
+    // Gene - Dec, 25, 2026: copyWith support for multi-service cart, promo code, recurring config, and waitlist claim
+    List<ServiceItem>? selectedServices,
+    PromoValidationResult? appliedPromo,
+    bool clearPromo = false,
+    RecurringFrequency? recurringFrequency,
+    int? recurringCount,
+    String? waitlistEntryId,
+    bool clearWaitlistEntryId = false,
   }) {
+    final resolvedServices =
+        selectedServices ??
+        (selectedService != null ? [selectedService] : this.selectedServices);
     return BookingWizardState(
       currentStep: currentStep ?? this.currentStep,
-      selectedService: selectedService ?? this.selectedService,
+      selectedService:
+          selectedService ??
+          (resolvedServices.isNotEmpty ? resolvedServices.first : null),
+      selectedServices: resolvedServices,
       selectedStaff: clearStaff ? null : (selectedStaff ?? this.selectedStaff),
       selectedDate: selectedDate ?? this.selectedDate,
       selectedSlot: clearSlot ? null : (selectedSlot ?? this.selectedSlot),
@@ -492,6 +574,12 @@ class BookingWizardState {
       genderFilter: clearGenderFilter
           ? null
           : (genderFilter ?? this.genderFilter),
+      appliedPromo: clearPromo ? null : (appliedPromo ?? this.appliedPromo),
+      recurringFrequency: recurringFrequency ?? this.recurringFrequency,
+      recurringCount: recurringCount ?? this.recurringCount,
+      waitlistEntryId: clearWaitlistEntryId
+          ? null
+          : (waitlistEntryId ?? this.waitlistEntryId),
     );
   }
 }
@@ -584,7 +672,93 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       );
 
   void selectService(ServiceItem service) {
-    state = state.copyWith(selectedService: service, clearError: true);
+    state = state.copyWith(
+      selectedService: service,
+      selectedServices: [service],
+      clearPromo: true,
+      clearError: true,
+    );
+  }
+
+  // Gene - Dec, 25, 2026: multi-service cart toggle, promo validation, recurring config, and waitlist claim prefill
+  void toggleService(ServiceItem service) {
+    final current = List<ServiceItem>.from(state.selectedServices);
+    final idx = current.indexWhere((s) => s.id == service.id);
+    if (idx != -1) {
+      current.removeAt(idx);
+    } else {
+      current.add(service);
+    }
+    state = state.copyWith(
+      selectedServices: current,
+      clearSlot: true,
+      clearPromo: true,
+      clearError: true,
+    );
+  }
+
+  void setRecurringFrequency(RecurringFrequency frequency) {
+    state = state.copyWith(
+      recurringFrequency: frequency,
+      recurringCount: frequency == RecurringFrequency.none
+          ? 4
+          : state.recurringCount.clamp(2, 12),
+      clearError: true,
+    );
+  }
+
+  void setRecurringCount(int count) {
+    state = state.copyWith(
+      recurringCount: count.clamp(2, 12),
+      clearError: true,
+    );
+  }
+
+  Future<PromoValidationResult> applyPromoCode(String rawCode) async {
+    final user = ref.read(authProvider).user;
+    final res = await ref
+        .read(promoCodesProvider.notifier)
+        .validatePromoCode(
+          businessId: business.id,
+          code: rawCode,
+          subtotal: state.serviceSubtotalAmount,
+          serviceIds: state.selectedServices.map((s) => s.id).toList(),
+          clientId: user?.id,
+        );
+    if (res.valid) {
+      state = state.copyWith(appliedPromo: res, clearError: true);
+    }
+    return res;
+  }
+
+  void clearPromo() {
+    state = state.copyWith(clearPromo: true, clearError: true);
+  }
+
+  void prefillFromWaitlistOffer({
+    required WaitlistEntry offer,
+    required ServiceItem service,
+    BusinessStaff? staff,
+  }) {
+    final slot =
+        (offer.offeredSlotStart != null && offer.offeredSlotEnd != null)
+        ? TimeSlot(
+            startTime: offer.offeredSlotStart!,
+            endTime: offer.offeredSlotEnd!,
+            isAvailable: true,
+          )
+        : null;
+    state = state.copyWith(
+      selectedService: service,
+      selectedServices: [service],
+      selectedStaff: staff,
+      clearStaff: staff == null,
+      selectedDate: offer.offeredSlotStart ?? offer.preferredDate,
+      selectedSlot: slot,
+      waitlistEntryId: offer.id,
+      currentStep: slot != null ? 2 : 1,
+      clearError: true,
+    );
   }
 
   void selectStaff(BusinessStaff? staff) {
@@ -939,6 +1113,7 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       final bookingId = const Uuid().v4();
       final total = state.calculateTotalPrice();
       final deposit = state.dueTodayAmount;
+      final isFreeViaPromo = total <= 0 && state.discountAmount > 0;
       final isPayAtVenue = state.isPayAtVenue || deposit == 0.0;
 
       final method = state.selectedPaymentMethod;
@@ -960,6 +1135,54 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         );
         return false;
       }
+
+      // Gene - Dec, 25, 2026: build bundled booking_items, recurring series linkage, and promo metadata
+      final bookingItems = <BookingItem>[
+        for (int i = 0; i < state.selectedServices.length; i++)
+          BookingItem.fromService(
+            id: const Uuid().v4(),
+            bookingId: bookingId,
+            service: state.selectedServices[i],
+            sortOrder: i,
+          ),
+      ];
+
+      String? seriesId;
+      List<RecurringOccurrencePreview> openFollowUps = const [];
+      if (state.isRecurring && state.selectedSlot != null) {
+        final previews = RecurringScheduleHelper.previewOccurrences(
+          business: business,
+          firstStart: state.selectedSlot!.startTime,
+          durationMinutes: state.totalDurationMinutes,
+          frequency: state.recurringFrequency,
+          occurrenceCount: state.recurringCount,
+          existingBookings: ref
+              .read(bookingsProvider)
+              .where((b) => b.businessId == business.id)
+              .toList(),
+          filterStaffId: state.selectedStaff?.id,
+          staffMember: state.selectedStaff,
+          blockouts: ref.read(businessBlockoutsProvider(business.id)),
+        );
+        openFollowUps = previews.skip(1).where((p) => p.isAvailable).toList();
+        if (openFollowUps.isNotEmpty) {
+          seriesId = const Uuid().v4();
+          await ref
+              .read(bookingsProvider.notifier)
+              .createRecurringSeriesRecord(
+                seriesId: seriesId,
+                businessId: business.id,
+                clientId: clientId,
+                frequency: state.recurringFrequency,
+                occurrenceCount: openFollowUps.length + 1,
+              );
+        }
+      }
+
+      final seriesTotal = seriesId != null ? openFollowUps.length + 1 : null;
+      final seriesFreqDb = seriesId != null
+          ? state.recurringFrequency.dbValue
+          : null;
 
       final booking = Booking(
         id: bookingId,
@@ -986,9 +1209,9 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         serviceName: state.selectedService?.name,
         staffName: state.selectedStaff?.name,
         clientName: clientName,
-        paymentStatus: 'unpaid',
+        paymentStatus: isFreeViaPromo ? 'paid_in_full' : 'unpaid',
         amountPaid: 0.0,
-        amountDue: total,
+        amountDue: isFreeViaPromo ? 0.0 : total,
         intakeResponses: state.intakeResponses,
         currency: business.currency,
         // Gene - Dec, 01, 2026: Attach home-service fulfillment, structured PH address, travel fee, and doorstep Arrival PIN
@@ -1002,12 +1225,102 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         arrivalPin: state.fulfillmentType == 'home_service'
             ? Booking.generateArrivalPin()
             : null,
+        items: bookingItems,
+        subtotalAmount: state.subtotalAmount,
+        discountAmount: state.discountAmount,
+        promoCodeId: state.appliedPromo?.promoCodeId,
+        promoCodeSnapshot: state.appliedPromo?.code,
+        seriesId: seriesId,
+        seriesIndex: seriesId != null ? 1 : null,
+        seriesTotalCount: seriesTotal,
+        seriesFrequency: seriesFreqDb,
       );
 
       // Gene - December, 2, 2026: Pass preserveDirectStatus: isPayAtVenue so pay_at_venue + requires_approval stays 'pending' (#19)
       final created = await ref
           .read(bookingsProvider.notifier)
           .createBooking(booking, preserveDirectStatus: isPayAtVenue);
+
+      // Record promo redemption atomically when a voucher was applied
+      if (state.appliedPromo != null &&
+          state.appliedPromo!.valid &&
+          state.appliedPromo!.code != null) {
+        await ref
+            .read(promoCodesProvider.notifier)
+            .redeemPromoCode(
+              businessId: business.id,
+              bookingId: created.id,
+              clientId: clientId,
+              code: state.appliedPromo!.code!,
+              subtotal: state.serviceSubtotalAmount,
+              serviceIds: state.selectedServices.map((s) => s.id).toList(),
+            );
+      }
+
+      // Create follow-up recurring visits (payable at venue per visit)
+      if (seriesId != null && openFollowUps.isNotEmpty) {
+        for (int idx = 0; idx < openFollowUps.length; idx++) {
+          final occ = openFollowUps[idx];
+          final childId = const Uuid().v4();
+          final childItems = <BookingItem>[
+            for (int i = 0; i < state.selectedServices.length; i++)
+              BookingItem.fromService(
+                id: const Uuid().v4(),
+                bookingId: childId,
+                service: state.selectedServices[i],
+                sortOrder: i,
+              ),
+          ];
+          await ref
+              .read(bookingsProvider.notifier)
+              .createBooking(
+                Booking(
+                  id: childId,
+                  businessId: business.id,
+                  clientId: clientId,
+                  serviceId: state.selectedService?.id,
+                  staffId: state.selectedStaff?.id,
+                  bookingModel: business.bookingModel.toDbString(),
+                  startTime: occ.startTime,
+                  endTime: occ.endTime,
+                  status: business.requiresApproval ? 'pending' : 'confirmed',
+                  totalPrice: state.subtotalAmount,
+                  subtotalAmount: state.subtotalAmount,
+                  amountDue: state.subtotalAmount,
+                  paymentStatus: 'unpaid',
+                  clientNotes: state.clientNotes,
+                  createdAt: DateTime.now(),
+                  businessName: business.name,
+                  serviceName: state.selectedService?.name,
+                  staffName: state.selectedStaff?.name,
+                  clientName: clientName,
+                  currency: business.currency,
+                  fulfillmentType: state.fulfillmentType,
+                  serviceAddress: state.fulfillmentType == 'home_service'
+                      ? state.serviceAddress.toJson()
+                      : const {},
+                  travelFee: state.fulfillmentType == 'home_service'
+                      ? state.travelFee
+                      : 0.0,
+                  items: childItems,
+                  seriesId: seriesId,
+                  seriesIndex: idx + 2,
+                  seriesTotalCount: seriesTotal,
+                  seriesFrequency: seriesFreqDb,
+                ),
+                preserveDirectStatus: true,
+              );
+        }
+      }
+
+      // Mark claimed waitlist offer once booking is created
+      if (state.waitlistEntryId != null && state.waitlistEntryId!.isNotEmpty) {
+        try {
+          await ref
+              .read(waitlistProvider.notifier)
+              .claimOffer(state.waitlistEntryId!, bookingId: created.id);
+        } catch (_) {}
+      }
 
       if (isPayAtVenue) {
         state = state.copyWith(

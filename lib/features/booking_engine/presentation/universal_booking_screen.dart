@@ -19,6 +19,11 @@ import '../../../../services/platform_config_service.dart';
 import '../../../../services/business_service.dart';
 import '../../../../services/booking_service.dart';
 import '../providers/booking_wizard_provider.dart';
+// Gene - Dec, 25, 2026: import blockout, waitlist, auth, and cart summary for Milestone A wizard wiring
+import '../../../../services/auth_service.dart';
+import '../../../../services/blockout_service.dart';
+import '../../../../services/waitlist_service.dart';
+import 'widgets/service_cart_summary.dart';
 import 'steps/select_service_step.dart';
 import 'steps/slot_time_picker_step.dart';
 import 'steps/date_range_picker_step.dart';
@@ -28,17 +33,40 @@ import 'steps/booking_confirmation_step.dart';
 import 'steps/payment_checkout_step.dart';
 import '../../../../services/payment_service.dart';
 
+/*
 class UniversalBookingScreen extends ConsumerWidget {
   final String businessId;
 
   const UniversalBookingScreen({super.key, required this.businessId});
+*/
+// Gene - Dec, 25, 2026: accept optional waitlistEntryId query param to prefill priority waitlist claims
+class UniversalBookingScreen extends ConsumerStatefulWidget {
+  final String businessId;
+  final String? waitlistEntryId;
+
+  const UniversalBookingScreen({
+    super.key,
+    required this.businessId,
+    this.waitlistEntryId,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UniversalBookingScreen> createState() =>
+      _UniversalBookingScreenState();
+}
+
+class _UniversalBookingScreenState
+    extends ConsumerState<UniversalBookingScreen> {
+  String? _appliedWaitlistId;
+
+  @override
+  Widget build(BuildContext context) {
+    final businessId = widget.businessId;
     final businessAsync = ref.watch(businessDetailProvider(businessId));
     final servicesAsync = ref.watch(businessServicesProvider(businessId));
     final staffAsync = ref.watch(businessStaffProvider(businessId));
     final allBookings = ref.watch(bookingsProvider);
+    final businessBlockouts = ref.watch(businessBlockoutsProvider(businessId));
 
     // final isDark = Theme.of(context).brightness == Brightness.dark;
     // final accent = isDark ? NeumorphicColors.tealLight : NeumorphicColors.tealPrimary;
@@ -110,6 +138,34 @@ class UniversalBookingScreen extends ConsumerWidget {
         // Gene - Nov, 7, 2026: Use valueOrNull instead of value to prevent rethrowing AsyncError during widget build
         final services = servicesAsync.valueOrNull ?? [];
         final staff = staffAsync.valueOrNull ?? [];
+
+        // Gene - Dec, 25, 2026: apply one-time waitlist offer prefill when launched from Claim Slot
+        if (widget.waitlistEntryId != null &&
+            widget.waitlistEntryId!.isNotEmpty &&
+            _appliedWaitlistId != widget.waitlistEntryId &&
+            services.isNotEmpty) {
+          final offer = ref
+              .read(waitlistProvider)
+              .where((w) => w.id == widget.waitlistEntryId)
+              .firstOrNull;
+          if (offer != null && offer.isOfferActive) {
+            final matchedService =
+                services.where((s) => s.id == offer.serviceId).firstOrNull ??
+                services.first;
+            final matchedStaff = offer.staffId != null
+                ? staff.where((st) => st.id == offer.staffId).firstOrNull
+                : null;
+            _appliedWaitlistId = widget.waitlistEntryId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              wizardNotifier.prefillFromWaitlistOffer(
+                offer: offer,
+                service: matchedService,
+                staff: matchedStaff,
+              );
+            });
+          }
+        }
 
         return Scaffold(
           /*
@@ -378,13 +434,22 @@ class UniversalBookingScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ],
+                                // Gene - Dec, 25, 2026: multi-service cart summary bar and toggle selection
+                                ServiceCartSummaryBar(
+                                  selectedServices:
+                                      wizardState.selectedServices,
+                                  currencyCode: business.currency,
+                                  onRemove: wizardNotifier.toggleService,
+                                ),
                                 Expanded(
                                   child: SelectServiceStep(
                                     services: services,
                                     selectedService:
                                         wizardState.selectedService,
+                                    selectedServices:
+                                        wizardState.selectedServices,
                                     onSelect: (srv) {
-                                      wizardNotifier.selectService(srv);
+                                      wizardNotifier.toggleService(srv);
                                     },
                                   ),
                                 ),
@@ -419,15 +484,58 @@ class UniversalBookingScreen extends ConsumerWidget {
                                   selectedDate: wizardState.selectedDate,
                                   selectedSlot: wizardState.selectedSlot,
                                   selectedStaff: wizardState.selectedStaff,
+                                  /*
                                   serviceDurationMinutes: wizardState
                                       .selectedService
                                       ?.durationMinutes,
+                                  */
+                                  // Gene - Dec, 25, 2026: use chained cart duration and pass blockouts, waitlist opt-in, and recurring controls
+                                  serviceDurationMinutes:
+                                      wizardState.totalDurationMinutes,
                                   onDateSelected: wizardNotifier.selectDate,
                                   onSlotSelected: wizardNotifier.selectSlot,
                                   onStaffSelected: wizardNotifier.selectStaff,
                                   genderFilter: wizardState.genderFilter,
                                   onGenderFilterChanged:
                                       wizardNotifier.setGenderFilter,
+                                  blockouts: businessBlockouts,
+                                  primaryServiceName:
+                                      wizardState.selectedService?.name,
+                                  onJoinWaitlist: (window, note) async {
+                                    final user = ref.read(authProvider).user;
+                                    final primary =
+                                        wizardState.selectedService ??
+                                        services.firstOrNull;
+                                    if (primary == null) return;
+                                    await ref
+                                        .read(waitlistProvider.notifier)
+                                        .joinWaitlist(
+                                          businessId: business.id,
+                                          clientId:
+                                              user?.id ?? 'guest-waitlist-user',
+                                          clientName:
+                                              user?.fullName ??
+                                              business.clientLabel,
+                                          serviceId: primary.id,
+                                          serviceName: primary.name,
+                                          staffId:
+                                              wizardState.selectedStaff?.id,
+                                          staffName:
+                                              wizardState.selectedStaff?.name,
+                                          preferredDate:
+                                              wizardState.selectedDate,
+                                          preferredWindow: window,
+                                          notes: note,
+                                          businessName: business.name,
+                                        );
+                                  },
+                                  recurringFrequency:
+                                      wizardState.recurringFrequency,
+                                  recurringCount: wizardState.recurringCount,
+                                  onRecurringFrequencyChanged:
+                                      wizardNotifier.setRecurringFrequency,
+                                  onRecurringCountChanged:
+                                      wizardNotifier.setRecurringCount,
                                 );
 
                               case BookingModelType.dateRange:
@@ -509,6 +617,19 @@ class UniversalBookingScreen extends ConsumerWidget {
                               serviceAddressSummary:
                                   wizardState.fulfillmentType == 'home_service'
                                   ? wizardState.serviceAddress.singleLineSummary
+                                  : null,
+                              // Gene - Dec, 25, 2026: forward multi-service cart, promo code callbacks, and recurring summary
+                              selectedServices: wizardState.selectedServices,
+                              subtotalAmount: wizardState.subtotalAmount,
+                              discountAmount: wizardState.discountAmount,
+                              appliedPromo: wizardState.appliedPromo,
+                              onApplyPromo: wizardNotifier.applyPromoCode,
+                              onRemovePromo: wizardNotifier.clearPromo,
+                              recurringVisitCount: wizardState.isRecurring
+                                  ? wizardState.recurringCount
+                                  : 1,
+                              recurringFrequencyLabel: wizardState.isRecurring
+                                  ? wizardState.recurringFrequency.label
                                   : null,
                               onProceed: () async {
                                 final paymentService = ref.read(
@@ -635,7 +756,7 @@ class UniversalBookingScreen extends ConsumerWidget {
                             // Gene - Dec, 01, 2026: Include mobilization fee in Step 2 Review & Pay button total for home-service bookings
                             child: Text(
                               wizardState.currentStep == 2
-                                  ? 'Review & Pay (${(business.bookingModel == BookingModelType.dateRange || wizardState.fulfillmentType == 'home_service') ? PlatformConfig.formatCurrency(wizardState.calculateTotalPrice(), currencyCode: business.currency, decimals: 0, currencies: platformConfig.supportedCurrencies) : wizardState.selectedService?.formattedPrice ?? ''})'
+                                  ? 'Review & Pay (${PlatformConfig.formatCurrency(wizardState.calculateTotalPrice(), currencyCode: business.currency, decimals: 0, currencies: platformConfig.supportedCurrencies)})'
                                   : 'Continue',
                             ),
                           ),

@@ -184,6 +184,7 @@ serve(async (req: Request) => {
     const travelFee = Math.max(0, Number(booking.travel_fee ?? 0));
     const grandTotal = Number((totalPrice + travelFee).toFixed(2));
     */
+    /*
     // Gene - Dec, 3, 2026: compute base price from service so home_service travel_fee is not added twice on top of booking.total_price
     const isHomeService = booking.fulfillment_type === 'home_service';
     const travelFee = isHomeService ? Math.max(0, Number(booking.travel_fee ?? 0)) : 0;
@@ -219,9 +220,140 @@ serve(async (req: Request) => {
       amountToCharge = 0;
       paymentType = 'pay_at_venue';
     }
+    */
+    // Gene - Dec, 25, 2026: recompute totals from booking_items, verify promo_redemptions discount, and apply strictest bundled payment policy
+    const isHomeService = booking.fulfillment_type === 'home_service';
+    const travelFee = isHomeService ? Math.max(0, Number(booking.travel_fee ?? 0)) : 0;
+    const { data: bookingItems } = await supabaseAdmin
+      .from('booking_items')
+      .select('service_id, service_name_snapshot, unit_price, services (id, name, price, payment_policy, deposit_type, deposit_amount)')
+      .eq('booking_id', booking.id)
+      .order('sort_order', { ascending: true });
+
+    let nights = 1;
+    if (booking.booking_model === 'date_range' && booking.date_from && booking.date_to) {
+      const fromMs = Date.parse(booking.date_from);
+      const toMs = Date.parse(booking.date_to);
+      if (!Number.isNaN(fromMs) && !Number.isNaN(toMs) && toMs > fromMs) {
+        nights = Math.max(1, Math.round((toMs - fromMs) / (1000 * 60 * 60 * 24)));
+      }
+    }
+
+    type CheckoutServiceRow = {
+      name?: string | null;
+      price?: number | null;
+      payment_policy?: string | null;
+      deposit_type?: string | null;
+      deposit_amount?: number | null;
+    };
+
+    const itemServices: CheckoutServiceRow[] = [];
+    let baseServiceSubtotal = 0;
+    if (Array.isArray(bookingItems) && bookingItems.length > 0) {
+      for (const row of bookingItems) {
+        const joined = (row.services ?? null) as CheckoutServiceRow | null;
+        const unit = joined?.price !== undefined && joined?.price !== null
+          ? Number(joined.price)
+          : Number(row.unit_price ?? 0);
+        baseServiceSubtotal += Number((unit * nights).toFixed(2));
+        if (joined) itemServices.push(joined);
+      }
+    } else if (service?.price !== undefined && service?.price !== null) {
+      baseServiceSubtotal = Number((Number(service.price) * nights).toFixed(2));
+      itemServices.push(service);
+    } else {
+      baseServiceSubtotal = Math.max(0, Number(booking.total_price ?? 0) - travelFee);
+    }
+
+    let discountAmount = 0;
+    if (booking.promo_code_id) {
+      const { data: redemption } = await supabaseAdmin
+        .from('promo_redemptions')
+        .select('discount_amount')
+        .eq('booking_id', booking.id)
+        .eq('promo_code_id', booking.promo_code_id)
+        .maybeSingle();
+      if (redemption?.discount_amount !== undefined && redemption?.discount_amount !== null) {
+        discountAmount = Math.min(baseServiceSubtotal, Math.max(0, Number(redemption.discount_amount)));
+      }
+    }
+
+    const grandTotal = Number(Math.max(0, baseServiceSubtotal - discountAmount + travelFee).toFixed(2));
+
+    const policyRank = (p?: string | null) => {
+      if (p === 'full_upfront') return 3;
+      if (p === 'deposit' || p === 'deposit_required') return 2;
+      return 1;
+    };
+    let strictestPolicy = service?.payment_policy ?? 'full_upfront';
+    let maxDepositPct = 0;
+    let fixedDepositSum = 0;
+    if (itemServices.length > 0) {
+      strictestPolicy = 'pay_at_venue';
+      for (const item of itemServices) {
+        const pol = item.payment_policy ?? 'full_upfront';
+        if (policyRank(pol) > policyRank(strictestPolicy)) {
+          strictestPolicy = pol;
+        }
+        if (pol === 'deposit' || pol === 'deposit_required') {
+          const val = Number(item.deposit_amount ?? 20);
+          if (item.deposit_type === 'percentage') {
+            maxDepositPct = Math.max(maxDepositPct, val);
+          } else {
+            fixedDepositSum += val;
+          }
+        }
+      }
+    }
+
+    let amountToCharge = grandTotal;
+    let paymentType = 'full';
+    if (strictestPolicy === 'deposit' || strictestPolicy === 'deposit_required') {
+      paymentType = 'deposit';
+      if (maxDepositPct > 0) {
+        amountToCharge = Number((grandTotal * (maxDepositPct / 100)).toFixed(2));
+      } else {
+        const fallbackFixed = fixedDepositSum > 0 ? fixedDepositSum : Number(service?.deposit_amount ?? 20);
+        amountToCharge = Math.min(grandTotal, fallbackFixed);
+      }
+    } else if (strictestPolicy === 'pay_at_venue' || strictestPolicy === 'free_consultation') {
+      amountToCharge = 0;
+      paymentType = 'pay_at_venue';
+    }
 
     const alreadyPaid = Number(booking.amount_paid ?? 0);
     amountToCharge = Number(Math.max(0, Math.min(grandTotal - alreadyPaid, amountToCharge)).toFixed(2));
+
+    // Settle $0 promo-discounted bookings directly without calling Stripe
+    if (grandTotal <= 0 && discountAmount > 0) {
+      const requiresApproval = Boolean(business?.settings?.requires_approval);
+      const nextStatus = requiresApproval ? 'pending' : 'confirmed';
+      await supabaseAdmin
+        .from('bookings')
+        .update({
+          status: nextStatus,
+          payment_status: 'paid_in_full',
+          total_price: 0,
+          amount_due: 0,
+          hold_expires_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id);
+
+      const defaultTarget = `${getPublicAppUrl()}/my-bookings`;
+      const target = success_url || defaultTarget;
+      return new Response(
+        JSON.stringify({
+          session_id: `promo_free_${booking.id.slice(0, 8)}`,
+          checkout_url: `${target}${target.includes('?') ? '&' : '?'}status=success&booking_id=${booking.id}`,
+          amount_due_now: 0,
+          currency: currencyCode,
+          payment_status: 'paid_in_full',
+          free_promo_settled: true,
+        }),
+        { headers: { ...responseCors, 'Content-Type': 'application/json' }, status: 200 },
+      );
+    }
 
     // Handle direct transfer methods (GCash, Maya, Bank Transfer) BEFORE checking STRIPE_SECRET_KEY
     if (payment_method !== 'stripe_card') {

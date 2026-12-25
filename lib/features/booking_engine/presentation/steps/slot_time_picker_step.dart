@@ -12,6 +12,12 @@ import '../../../../models/booking.dart';
 import '../../../../services/booking_service.dart';
 import '../../../../services/supabase_service.dart';
 import '../../domain/slot_calculator.dart';
+// Gene - Dec, 25, 2026: import blockout, waitlist, and recurring widgets/models for Step 2
+import '../../../../models/recurring_series.dart';
+import '../../../../models/staff_blockout.dart';
+import '../../domain/recurring_schedule_helper.dart';
+import '../widgets/recurring_series_picker.dart';
+import '../widgets/waitlist_optin_card.dart';
 
 /*
 class SlotTimePickerStep extends StatelessWidget {
@@ -34,24 +40,18 @@ class SlotTimePickerStep extends StatefulWidget {
   // Gene - Dec, 01, 2026: Added optional therapist/provider gender preference filter for home-service wellness
   final String? genderFilter;
   final ValueChanged<String?>? onGenderFilterChanged;
-
-  /*
-  const SlotTimePickerStep({
-    super.key,
-    required this.business,
-    required this.staffList,
-    required this.existingBookings,
-    required this.selectedDate,
-    required this.selectedSlot,
-    required this.selectedStaff,
-    required this.onDateSelected,
-    required this.onSlotSelected,
-    required this.onStaffSelected,
-    this.serviceDurationMinutes,
-  });
-  */
+  // Gene - Dec, 25, 2026: optional blockouts, waitlist opt-in callback, and recurring series picker wiring
+  final List<StaffBlockout> blockouts;
+  final String? primaryServiceName;
+  final Future<void> Function(String preferredWindow, String note)?
+  onJoinWaitlist;
+  final RecurringFrequency recurringFrequency;
+  final int recurringCount;
+  final ValueChanged<RecurringFrequency>? onRecurringFrequencyChanged;
+  final ValueChanged<int>? onRecurringCountChanged;
 
   // Gene - Dec, 01, 2026: Extended constructor with genderFilter and onGenderFilterChanged
+  // Gene - Dec, 25, 2026: extended constructor with blockouts, waitlist, and recurring callbacks
   const SlotTimePickerStep({
     super.key,
     required this.business,
@@ -66,6 +66,13 @@ class SlotTimePickerStep extends StatefulWidget {
     this.serviceDurationMinutes,
     this.genderFilter,
     this.onGenderFilterChanged,
+    this.blockouts = const [],
+    this.primaryServiceName,
+    this.onJoinWaitlist,
+    this.recurringFrequency = RecurringFrequency.none,
+    this.recurringCount = 4,
+    this.onRecurringFrequencyChanged,
+    this.onRecurringCountChanged,
   });
 
   @override
@@ -77,6 +84,8 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
   bool _loadingLiveSlots = false;
   // Gene - December, 2, 2026: Monotonic request counter to discard stale out-of-order RPC responses on rapid date clicks (#16)
   int _fetchSeq = 0;
+  // Gene - Dec, 25, 2026: allow expanding waitlist opt-in even when some slots remain open
+  bool _showWaitlistForm = false;
 
   @override
   void initState() {
@@ -170,11 +179,40 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
           customDurationMinutes: widget.serviceDurationMinutes,
           filterStaffId: selectedStaff?.id,
           staffMember: selectedStaff,
+          // Gene - Dec, 25, 2026: enforce staff PTO and clinic-wide blockouts in local slot calculation
+          blockouts: widget.blockouts,
+          activeStaffCount: staffList.isNotEmpty ? staffList.length : 1,
         );
 
     final availableSlots = rawSlots
         .where((s) => !s.startTime.isBefore(minNoticeCutoff))
         .toList();
+    final openSlotsCount = availableSlots.where((s) => s.isAvailable).length;
+    final dayBlockouts = widget.blockouts
+        .where(
+          (b) =>
+              b.businessId == business.id &&
+              b.overlapsDate(selectedDate) &&
+              b.appliesTo(staffId: selectedStaff?.id),
+        )
+        .toList();
+    final recurringPreviews =
+        (selectedSlot != null &&
+            widget.recurringFrequency != RecurringFrequency.none)
+        ? RecurringScheduleHelper.previewOccurrences(
+            business: business,
+            firstStart: selectedSlot.startTime,
+            durationMinutes:
+                widget.serviceDurationMinutes ?? business.slotIntervalMinutes,
+            frequency: widget.recurringFrequency,
+            occurrenceCount: widget.recurringCount,
+            existingBookings: widget.existingBookings,
+            filterStaffId: selectedStaff?.id,
+            staffMember: selectedStaff,
+            blockouts: widget.blockouts,
+            activeStaffCount: staffList.isNotEmpty ? staffList.length : 1,
+          )
+        : const <RecurringOccurrencePreview>[];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -519,7 +557,7 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   ),
                 ),
                 Text(
-                  '${availableSlots.where((s) => s.isAvailable).length} slots open',
+                  '$openSlotsCount slots open',
                   style: TextStyle(
                     fontSize: 12,
                     color: accent,
@@ -529,6 +567,49 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
               ],
             ),
           ),
+          // Gene - Dec, 25, 2026: show staff PTO or clinic holiday blockout notice when active on selected date
+          if (dayBlockouts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: NeumorphicColors.warningFor(isDark)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: NeumorphicColors.warningFor(isDark)
+                      .withValues(alpha: 0.4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${dayBlockouts.first.typeLabel}: ${dayBlockouts.first.title} (${dayBlockouts.first.formattedWindow})',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: NeumorphicColors.warningFor(isDark),
+                    ),
+                  ),
+                  if (selectedStaff != null &&
+                      !dayBlockouts.first.isClinicWide) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(48, 36),
+                        foregroundColor: accent,
+                      ),
+                      onPressed: () => widget.onStaffSelected(null),
+                      child: const Text('Switch to Any Available Staff'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
           if (_loadingLiveSlots) ...[
@@ -642,6 +723,40 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
                   ),
                 );
               }).toList(),
+            ),
+          ],
+          // Gene - Dec, 25, 2026: smart waitlist opt-in when full (or toggleable) and recurring series picker
+          if (widget.onJoinWaitlist != null && !_loadingLiveSlots) ...[
+            const SizedBox(height: 16),
+            if (openSlotsCount == 0 || _showWaitlistForm)
+              WaitlistOptInCard(
+                preferredDate: selectedDate,
+                serviceName: widget.primaryServiceName ?? 'this service',
+                onJoin: widget.onJoinWaitlist!,
+              )
+            else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: accent,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  icon: const Icon(Icons.hourglass_top_rounded, size: 17),
+                  label: const Text('Preferred time full? Join Waitlist'),
+                  onPressed: () => setState(() => _showWaitlistForm = true),
+                ),
+              ),
+          ],
+          if (widget.onRecurringFrequencyChanged != null &&
+              widget.onRecurringCountChanged != null) ...[
+            const SizedBox(height: 16),
+            RecurringSeriesPicker(
+              frequency: widget.recurringFrequency,
+              occurrenceCount: widget.recurringCount,
+              previews: recurringPreviews,
+              onFrequencyChanged: widget.onRecurringFrequencyChanged!,
+              onCountChanged: widget.onRecurringCountChanged!,
             ),
           ],
         ],

@@ -29,6 +29,10 @@ import '../../../services/auth_service.dart';
 // Gene - Nov, 22, 2026: Added PlatformConfig and SupabaseConfig for multi-currency display and unauthenticated empty states
 import '../../../core/constants/supabase_config.dart';
 import '../../../models/platform_config.dart';
+// Gene - Dec, 25, 2026: import waitlist offer banner, recurring cancel dialog, and waitlist provider
+import '../../../services/waitlist_service.dart';
+import 'widgets/recurring_cancel_dialog.dart';
+import 'widgets/waitlist_offer_banner.dart';
 
 class ClientBookingsScreen extends ConsumerStatefulWidget {
   // Gene - Dec, 23, 2026: accept checkout return, highlight, and reschedule query params
@@ -322,7 +326,56 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
     );
   }
 
+  /*
   void _showCancelDialog(BuildContext context, Booking booking) {
+    showDialog(
+      context: context,
+      builder: (_) => _CancelBookingDialog(booking: booking),
+    );
+  }
+  */
+  // Gene - Dec, 25, 2026: offer single-visit vs remaining-series cancellation when booking belongs to a recurring series
+  void _showCancelDialog(BuildContext context, Booking booking) {
+    if (booking.isRecurring && booking.seriesId != null) {
+      final all = ref.read(clientBookingsProvider);
+      final currentIdx = booking.seriesIndex ?? 1;
+      final remaining = all
+          .where(
+            (b) =>
+                b.seriesId == booking.seriesId &&
+                (b.seriesIndex ?? 1) >= currentIdx &&
+                b.status != 'cancelled' &&
+                b.status != 'completed' &&
+                b.status != 'rejected' &&
+                b.status != 'no_show',
+          )
+          .length;
+      if (remaining > 1) {
+        showDialog(
+          context: context,
+          builder: (_) => RecurringCancelDialog(
+            booking: booking,
+            remainingCount: remaining,
+            onConfirm: (cancelSeries, reason) async {
+              if (cancelSeries) {
+                await ref
+                    .read(bookingsProvider.notifier)
+                    .cancelRecurringSeries(
+                      seriesId: booking.seriesId!,
+                      fromIndex: currentIdx,
+                      reason: reason,
+                    );
+              } else {
+                await ref
+                    .read(bookingsProvider.notifier)
+                    .cancelBooking(booking.id, reason);
+              }
+            },
+          ),
+        );
+        return;
+      }
+    }
     showDialog(
       context: context,
       builder: (_) => _CancelBookingDialog(booking: booking),
@@ -332,6 +385,11 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final bookings = ref.watch(clientBookingsProvider);
+    // Gene - Dec, 25, 2026: watch client waitlist entries and active 30-min priority offers
+    final clientWaitlist = ref.watch(clientWaitlistProvider);
+    final activeOffer = clientWaitlist
+        .where((e) => e.isOfferActive)
+        .firstOrNull;
     // Gene - Dec, 23, 2026: open reschedule dialog once cold-start bookings finish loading
     ref.listen<List<Booking>>(clientBookingsProvider, (_, next) {
       if (!_handledRescheduleParam &&
@@ -559,10 +617,34 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                       ),
                     )
                   : displayedList.isEmpty
-                  ? Center(
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          if (activeOffer != null)
+                            WaitlistOfferBanner(
+                              offer: activeOffer,
+                              onClaim: () => context.push(
+                                '/book/${activeOffer.businessId}?waitlist_id=${Uri.encodeQueryComponent(activeOffer.id)}',
+                              ),
+                              onDecline: () async {
+                                final messenger = ScaffoldMessenger.maybeOf(
+                                  context,
+                                );
+                                await ref
+                                    .read(waitlistProvider.notifier)
+                                    .declineOffer(activeOffer.id);
+                                messenger?.showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Waitlist offer declined and passed to the next waiting client.',
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          const SizedBox(height: 24),
                           Icon(
                             Icons.event_busy,
                             size: 48,
@@ -593,9 +675,37 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                       child: ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                        itemCount: displayedList.length,
+                        itemCount:
+                            displayedList.length +
+                            (activeOffer != null ? 1 : 0),
                         itemBuilder: (context, index) {
-                          final booking = displayedList[index];
+                          if (activeOffer != null && index == 0) {
+                            return WaitlistOfferBanner(
+                              offer: activeOffer,
+                              onClaim: () => context.push(
+                                '/book/${activeOffer.businessId}?waitlist_id=${Uri.encodeQueryComponent(activeOffer.id)}',
+                              ),
+                              onDecline: () async {
+                                final messenger = ScaffoldMessenger.maybeOf(
+                                  context,
+                                );
+                                await ref
+                                    .read(waitlistProvider.notifier)
+                                    .declineOffer(activeOffer.id);
+                                messenger?.showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Waitlist offer declined and passed to the next waiting client.',
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          }
+                          final booking =
+                              displayedList[activeOffer != null
+                                  ? index - 1
+                                  : index];
                           final isHighlighted =
                               widget.highlightedBookingId != null &&
                               booking.id == widget.highlightedBookingId;
@@ -722,6 +832,91 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                       ),
                                     ],
                                   ),
+                                  // Gene - Dec, 25, 2026: show bundled add-ons, promo savings, and recurring series pills
+                                  if (booking.hasAddOnServices ||
+                                      booking.hasPromoDiscount ||
+                                      booking.isRecurring) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        if (booking.hasAddOnServices)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: accent.withValues(
+                                                alpha: 0.12,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              '${booking.items.length} services · ${booking.totalDurationMinutes} min',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: accent,
+                                              ),
+                                            ),
+                                          ),
+                                        if (booking.hasPromoDiscount)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  NeumorphicColors.successFor(
+                                                    isDark,
+                                                  ).withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              '${booking.promoCodeSnapshot} -${PlatformConfig.formatCurrency(booking.discountAmount, currencyCode: booking.currency)}',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    NeumorphicColors.successFor(
+                                                      isDark,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        if (booking.formattedSeriesLabel !=
+                                            null)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 9,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: NeumorphicColors.infoFor(
+                                                isDark,
+                                              ).withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              booking.formattedSeriesLabel!,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: NeumorphicColors.infoFor(
+                                                  isDark,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
                                   // Gene - Dec, 01, 2026: Display Home Service address, Arrival PIN, and payment verification badge
                                   if (booking.isHomeService) ...[
                                     if (booking

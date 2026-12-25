@@ -28,6 +28,8 @@ import '../../../../services/booking_service.dart';
 import '../../../../services/payment_service.dart';
 import '../widgets/kpi_metric_card.dart';
 import '../widgets/refund_dialog.dart';
+// Gene - Dec, 25, 2026: import owner/admin promo code manager panel
+import '../widgets/admin_promo_codes_panel.dart';
 
 class PaymentsInvoicesTab extends ConsumerWidget {
   final Business business;
@@ -70,6 +72,10 @@ class PaymentsInvoicesTab extends ConsumerWidget {
           bookings: bookings,
           currencyCode: business.currency,
           venueLabel: business.venueLabel,
+          footerWidget: AdminPromoCodesPanel(
+            businessId: business.id,
+            currencyCode: business.currency,
+          ),
         );
       },
     );
@@ -85,6 +91,8 @@ class PaymentsInvoicesView extends StatefulWidget {
   final List<Booking>? bookings;
   final String currencyCode;
   final String venueLabel;
+  // Gene - Dec, 25, 2026: optional Riverpod-backed footer widget (e.g. AdminPromoCodesPanel) so PaymentsInvoicesView remains ProviderScope-independent
+  final Widget? footerWidget;
 
   const PaymentsInvoicesView({
     super.key,
@@ -96,6 +104,7 @@ class PaymentsInvoicesView extends StatefulWidget {
     this.bookings,
     this.currencyCode = 'USD',
     this.venueLabel = 'Venue',
+    this.footerWidget,
   });
 
   @override
@@ -668,6 +677,11 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
           const SizedBox(height: 14),
 
           _buildLedgerTable(isDark, accent),
+          // Gene - Dec, 25, 2026: render owner/admin promo code manager when supplied by PaymentsInvoicesTab
+          if (widget.footerWidget != null) ...[
+            const SizedBox(height: 24),
+            widget.footerWidget!,
+          ],
         ],
       ),
     );

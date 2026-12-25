@@ -5,6 +5,8 @@ import '../../../models/business.dart';
 import '../../../models/booking.dart';
 // Gene - Nov 06, 2026: Added business_staff import for shift matrix & break schedule enforcement
 import '../../../models/business_staff.dart';
+// Gene - Dec, 25, 2026: import StaffBlockout for PTO, break, maintenance, and clinic holiday suppression
+import '../../../models/staff_blockout.dart';
 
 class TimeSlot {
   final DateTime startTime;
@@ -109,6 +111,75 @@ class SlotCalculator {
       }
     }
     return false;
+  }
+
+  // Gene - Dec, 25, 2026: count overlapping active bookings and check staff/clinic blockouts
+  static int countOverlappingBookings({
+    required DateTime slotStart,
+    required DateTime slotEnd,
+    required List<Booking> bookings,
+    String? staffId,
+    int bufferMinutes = 0,
+    String? excludeBookingId,
+  }) {
+    final now = DateTime.now();
+    final effectiveSlotEnd = slotEnd.add(Duration(minutes: bufferMinutes));
+    int count = 0;
+    for (final b in bookings) {
+      if (excludeBookingId != null && b.id == excludeBookingId) continue;
+      if (staffId != null && b.staffId != null && b.staffId != staffId) {
+        continue;
+      }
+      if (b.status == 'cancelled' ||
+          b.status == 'rejected' ||
+          b.status == 'no_show') {
+        continue;
+      }
+      if (b.status == 'awaiting_payment') {
+        if (b.holdExpiresAt == null || b.holdExpiresAt!.isBefore(now)) {
+          continue;
+        }
+      }
+      if (b.startTime != null && b.endTime != null) {
+        final effectiveBookingEnd = b.endTime!.add(
+          Duration(minutes: bufferMinutes),
+        );
+        if (slotStart.isBefore(effectiveBookingEnd) &&
+            effectiveSlotEnd.isAfter(b.startTime!)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  static bool isSlotBlocked({
+    required DateTime slotStart,
+    required DateTime slotEnd,
+    required List<StaffBlockout> blockouts,
+    String? staffId,
+  }) {
+    for (final block in blockouts) {
+      if (!block.overlapsRange(slotStart, slotEnd)) continue;
+      if (block.isClinicWide) return true;
+      if (staffId != null && block.staffId == staffId) return true;
+    }
+    return false;
+  }
+
+  static int countBlockedStaff({
+    required DateTime slotStart,
+    required DateTime slotEnd,
+    required List<StaffBlockout> blockouts,
+  }) {
+    final blockedIds = <String>{};
+    for (final block in blockouts) {
+      if (block.isClinicWide) continue;
+      if (block.overlapsRange(slotStart, slotEnd) && block.staffId != null) {
+        blockedIds.add(block.staffId!);
+      }
+    }
+    return blockedIds.length;
   }
 
   // Gene - Nov 06, 2026: Helper to check if slot falls within staff shift hours and outside lunch break
@@ -312,6 +383,7 @@ class SlotCalculator {
 
   // Gene - Nov 07, 2026: Step start times by slotIntervalMinutes while sizing candidate slots by customDurationMinutes and enforcing business.bufferMinutes
   // Gene - Dec, 3, 2026: forward excludeBookingId so local reschedule checks ignore the current booking
+  // Gene - Dec, 25, 2026: enforce staff_blockouts and Any-Staff capacity alongside bookings
   static List<TimeSlot> calculateAvailableSlots({
     required Business business,
     required DateTime date,
@@ -320,6 +392,8 @@ class SlotCalculator {
     String? filterStaffId,
     BusinessStaff? staffMember,
     String? excludeBookingId,
+    List<StaffBlockout> blockouts = const [],
+    int activeStaffCount = 1,
   }) {
     final weekdayName = DateFormat('EEEE').format(date).toLowerCase();
     final workingHoursMap = business.workingHours;
@@ -337,6 +411,9 @@ class SlotCalculator {
       staffId: filterStaffId,
       excludeBookingId: excludeBookingId,
     );
+    final dayBlockouts = blockouts
+        .where((b) => b.businessId == business.id && b.overlapsDate(date))
+        .toList();
 
     // Gene - Dec, 01, 2026: Add home-service travel buffer padding on top of base turnaround buffer
     final effectiveBufferMinutes =
@@ -354,6 +431,8 @@ class SlotCalculator {
         // bufferMinutes: business.bufferMinutes,
         bufferMinutes: effectiveBufferMinutes,
         excludeBookingId: excludeBookingId,
+        blockouts: dayBlockouts,
+        activeStaffCount: activeStaffCount,
       );
     }
 
@@ -390,6 +469,7 @@ class SlotCalculator {
         current.add(Duration(minutes: slotDuration)).isAtSameMomentAs(dayEnd)) {
       final slotEnd = current.add(Duration(minutes: slotDuration));
 
+      /*
       final hasConflict = isSlotOccupied(
         slotStart: current,
         slotEnd: slotEnd,
@@ -399,6 +479,46 @@ class SlotCalculator {
         bufferMinutes: effectiveBufferMinutes,
         excludeBookingId: excludeBookingId,
       );
+      */
+      bool blocked = isSlotBlocked(
+        slotStart: current,
+        slotEnd: slotEnd,
+        blockouts: dayBlockouts,
+        staffId: filterStaffId,
+      );
+
+      bool hasConflict;
+      if (blocked) {
+        hasConflict = true;
+      } else if (filterStaffId == null && activeStaffCount > 1) {
+        final blockedStaff = countBlockedStaff(
+          slotStart: current,
+          slotEnd: slotEnd,
+          blockouts: dayBlockouts,
+        );
+        final effectiveCapacity = activeStaffCount - blockedStaff;
+        if (effectiveCapacity <= 0) {
+          hasConflict = true;
+        } else {
+          final overlaps = countOverlappingBookings(
+            slotStart: current,
+            slotEnd: slotEnd,
+            bookings: dayBookings,
+            bufferMinutes: effectiveBufferMinutes,
+            excludeBookingId: excludeBookingId,
+          );
+          hasConflict = overlaps >= effectiveCapacity;
+        }
+      } else {
+        hasConflict = isSlotOccupied(
+          slotStart: current,
+          slotEnd: slotEnd,
+          bookings: dayBookings,
+          staffId: filterStaffId,
+          bufferMinutes: effectiveBufferMinutes,
+          excludeBookingId: excludeBookingId,
+        );
+      }
 
       final isStaffAvailable = staffMember != null
           ? isWithinStaffShift(
@@ -507,6 +627,7 @@ class SlotCalculator {
   */
 
   // Gene - Nov 07, 2026: Enhanced _generateDefaultSlots to support custom service duration and post-appointment bufferMinutes
+  // Gene - Dec, 25, 2026: also apply staff/clinic blockouts and multi-staff capacity in default slot generation
   static List<TimeSlot> _generateDefaultSlots(
     DateTime date,
     int stepInterval,
@@ -516,6 +637,8 @@ class SlotCalculator {
     int? slotDurationMinutes,
     int bufferMinutes = 0,
     String? excludeBookingId,
+    List<StaffBlockout> blockouts = const [],
+    int activeStaffCount = 1,
   }) {
     final dayStart = DateTime(date.year, date.month, date.day, 9, 0);
     final dayEnd = DateTime(date.year, date.month, date.day, 17, 0);
@@ -528,14 +651,45 @@ class SlotCalculator {
         current.add(Duration(minutes: duration)).isAtSameMomentAs(dayEnd)) {
       final slotEnd = current.add(Duration(minutes: duration));
 
-      final hasConflict = isSlotOccupied(
+      final blocked = isSlotBlocked(
         slotStart: current,
         slotEnd: slotEnd,
-        bookings: existingBookings,
+        blockouts: blockouts,
         staffId: filterStaffId,
-        bufferMinutes: bufferMinutes,
-        excludeBookingId: excludeBookingId,
       );
+
+      bool hasConflict;
+      if (blocked) {
+        hasConflict = true;
+      } else if (filterStaffId == null && activeStaffCount > 1) {
+        final blockedStaff = countBlockedStaff(
+          slotStart: current,
+          slotEnd: slotEnd,
+          blockouts: blockouts,
+        );
+        final effectiveCapacity = activeStaffCount - blockedStaff;
+        if (effectiveCapacity <= 0) {
+          hasConflict = true;
+        } else {
+          final overlaps = countOverlappingBookings(
+            slotStart: current,
+            slotEnd: slotEnd,
+            bookings: existingBookings,
+            bufferMinutes: bufferMinutes,
+            excludeBookingId: excludeBookingId,
+          );
+          hasConflict = overlaps >= effectiveCapacity;
+        }
+      } else {
+        hasConflict = isSlotOccupied(
+          slotStart: current,
+          slotEnd: slotEnd,
+          bookings: existingBookings,
+          staffId: filterStaffId,
+          bufferMinutes: bufferMinutes,
+          excludeBookingId: excludeBookingId,
+        );
+      }
 
       final isStaffAvailable = staffMember != null
           ? isWithinStaffShift(
