@@ -22,6 +22,10 @@ import '../models/review.dart';
 import '../models/promo_code.dart';
 import '../models/staff_blockout.dart';
 import '../models/waitlist_entry.dart';
+// Gene - Dec, 25, 2026: import Milestone B models for chat, GPS, and audit demo stores
+import '../models/audit_log_entry.dart';
+import '../models/booking_message.dart';
+import '../models/dispatch_location.dart';
 
 class SupabaseService {
   static SupabaseClient? get client {
@@ -82,6 +86,16 @@ class SupabaseService {
   static final List<WaitlistEntry> mockWaitlistEntries = List.from(
     DemoData.freshWaitlistEntries,
   );
+  // Gene - Dec, 25, 2026: in-memory demo stores for chat, live dispatch GPS, and audit logs
+  static final List<BookingMessage> mockBookingMessages = List.from(
+    DemoData.freshBookingMessages,
+  );
+  static final Map<String, DispatchLocation> mockDispatchLocations = Map.from(
+    DemoData.freshDispatchLocations,
+  );
+  static final List<AuditLogEntry> mockAuditLogs = List.from(
+    DemoData.freshAuditLogs,
+  );
 
   // Gene - Nov, 05, 2026: Reset all in-memory mock datasets to clean fresh seed state
   static void resetToDefaultData() {
@@ -117,6 +131,16 @@ class SupabaseService {
 
     mockWaitlistEntries.clear();
     mockWaitlistEntries.addAll(DemoData.freshWaitlistEntries);
+
+    // Gene - Dec, 25, 2026: reset Milestone B demo fixtures cleanly
+    mockBookingMessages.clear();
+    mockBookingMessages.addAll(DemoData.freshBookingMessages);
+
+    mockDispatchLocations.clear();
+    mockDispatchLocations.addAll(DemoData.freshDispatchLocations);
+
+    mockAuditLogs.clear();
+    mockAuditLogs.addAll(DemoData.freshAuditLogs);
 
     mockCurrentUser = DemoData.demoAdmin;
   }

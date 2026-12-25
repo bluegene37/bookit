@@ -80,6 +80,8 @@ class Booking {
   final int? seriesIndex;
   final int? seriesTotalCount;
   final String? seriesFrequency;
+  // Gene - Dec, 25, 2026: practitioner tip amount for My Day earnings tracking
+  final double tipAmount;
 
   static final math.Random _secureRandom = math.Random.secure();
   static String generateArrivalPin() =>
@@ -296,6 +298,7 @@ class Booking {
     this.seriesIndex,
     this.seriesTotalCount,
     this.seriesFrequency,
+    this.tipAmount = 0.0,
   });
 
   /*
@@ -568,6 +571,7 @@ class Booking {
     int? seriesIndex,
     int? seriesTotalCount,
     String? seriesFrequency,
+    double? tipAmount,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -626,6 +630,7 @@ class Booking {
       seriesIndex: seriesIndex ?? this.seriesIndex,
       seriesTotalCount: seriesTotalCount ?? this.seriesTotalCount,
       seriesFrequency: seriesFrequency ?? this.seriesFrequency,
+      tipAmount: tipAmount ?? this.tipAmount,
     );
   }
 
@@ -1062,6 +1067,7 @@ class Booking {
       seriesFrequency:
           serMap?['frequency'] as String? ??
           json['series_frequency'] as String?,
+      tipAmount: (json['tip_amount'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -1230,6 +1236,7 @@ class Booking {
       'promo_code_snapshot': promoCodeSnapshot,
       'series_id': seriesId,
       'series_index': seriesIndex,
+      'tip_amount': tipAmount,
     };
   }
 

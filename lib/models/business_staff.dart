@@ -18,6 +18,8 @@ class BusinessStaff {
   final String? vehicleType;
   final String? vehiclePlate;
   final List<String> languages;
+  // Gene - Dec, 25, 2026: practitioner commission percentage for My Day earnings ledger
+  final double commissionRate;
 
   /*
   const BusinessStaff({
@@ -52,6 +54,7 @@ class BusinessStaff {
     this.vehicleType,
     this.vehiclePlate,
     this.languages = const [],
+    this.commissionRate = 30.0,
   });
 
   // Gene - Dec, 01, 2026: Helper getters for home-service verification badges, condo-safe equipment, and gender labels
@@ -200,6 +203,7 @@ class BusinessStaff {
       vehicleType: json['vehicle_type'] as String?,
       vehiclePlate: json['vehicle_plate'] as String?,
       languages: _parseStringList(json['languages']),
+      commissionRate: (json['commission_rate'] as num?)?.toDouble() ?? 30.0,
     );
   }
 
@@ -222,6 +226,7 @@ class BusinessStaff {
       'vehicle_type': vehicleType,
       'vehicle_plate': vehiclePlate,
       'languages': languages,
+      'commission_rate': commissionRate,
     };
   }
 
@@ -243,6 +248,7 @@ class BusinessStaff {
     String? vehicleType,
     String? vehiclePlate,
     List<String>? languages,
+    double? commissionRate,
   }) {
     return BusinessStaff(
       id: id ?? this.id,
@@ -263,6 +269,7 @@ class BusinessStaff {
       vehicleType: vehicleType ?? this.vehicleType,
       vehiclePlate: vehiclePlate ?? this.vehiclePlate,
       languages: languages ?? this.languages,
+      commissionRate: commissionRate ?? this.commissionRate,
     );
   }
 

@@ -33,6 +33,11 @@ import '../../../models/platform_config.dart';
 import '../../../services/waitlist_service.dart';
 import 'widgets/recurring_cancel_dialog.dart';
 import 'widgets/waitlist_offer_banner.dart';
+// Gene - Dec, 25, 2026: import booking chat sheet and en-route live GPS ETA card
+import '../../../services/chat_service.dart';
+import '../../../services/dispatch_tracking_service.dart';
+import '../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
+import 'widgets/live_dispatch_tracker_card.dart';
 
 class ClientBookingsScreen extends ConsumerStatefulWidget {
   // Gene - Dec, 23, 2026: accept checkout return, highlight, and reschedule query params
@@ -1006,6 +1011,21 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                         status: 'pending_verification',
                                       ),
                                     ],
+                                    // Gene - Dec, 25, 2026: render privacy-first live GPS ETA tracker only while provider is en_route
+                                    if (booking.status == 'en_route')
+                                      Consumer(
+                                        builder: (context, innerRef, _) {
+                                          final liveLoc = innerRef.watch(
+                                            bookingDispatchLocationProvider(
+                                              booking.id,
+                                            ),
+                                          );
+                                          return LiveDispatchTrackerCard(
+                                            booking: booking,
+                                            location: liveLoc,
+                                          );
+                                        },
+                                      ),
                                   ],
                                   const SizedBox(height: 14),
 
@@ -1163,6 +1183,69 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                                   context,
                                                   booking,
                                                 ),
+                                          ),
+                                        // Gene - Dec, 25, 2026: allow client to open two-way booking chat with unread counter
+                                        if (booking.status != 'cancelled' &&
+                                            booking.status != 'rejected')
+                                          Consumer(
+                                            builder: (context, innerRef, _) {
+                                              innerRef.watch(chatProvider);
+                                              final viewerId =
+                                                  innerRef
+                                                      .watch(authProvider)
+                                                      .user
+                                                      ?.id ??
+                                                  booking.clientId;
+                                              final unread = innerRef
+                                                  .read(chatProvider.notifier)
+                                                  .unreadCountForBooking(
+                                                    booking.id,
+                                                    viewerId: viewerId,
+                                                  );
+                                              return OutlinedButton.icon(
+                                                icon: const Icon(
+                                                  Icons
+                                                      .chat_bubble_outline_rounded,
+                                                  size: 14,
+                                                ),
+                                                label: Text(
+                                                  unread > 0
+                                                      ? 'Message ($unread)'
+                                                      : 'Message',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: accent,
+                                                  side: BorderSide(
+                                                    color: accent,
+                                                    width: 1.2,
+                                                  ),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 8,
+                                                      ),
+                                                  minimumSize: const Size(
+                                                    48,
+                                                    48,
+                                                  ),
+                                                ),
+                                                onPressed: () =>
+                                                    BookingChatSheet.show(
+                                                      context,
+                                                      booking,
+                                                    ),
+                                              );
+                                            },
                                           ),
                                         if (booking.status == 'confirmed' ||
                                             booking.status == 'pending' ||

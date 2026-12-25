@@ -2,6 +2,8 @@
 // Gene - Nov, 14, 2026: Commented out unused foundation import after routing demo checks through AuthNotifier.isDemoModeEnabled
 // import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+// Gene - Dec, 25, 2026: import keyboard shortcut keys for Cmd+K / Ctrl+K command palette
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,6 +39,12 @@ import 'widgets/reception_qr_scanner_modal.dart';
 import 'tabs/clients_crm_tab.dart';
 // Gene - Nov, 08, 2026: Added BookItLogo import for minimalist Geometric 'B' + Checkmark brand mark
 import '../../../core/widgets/bookit_logo.dart';
+// Gene - Dec, 25, 2026: import Cmd+K command palette and quick action modals
+import '../../../services/booking_service.dart';
+import '../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
+import 'widgets/admin_command_palette.dart';
+import 'widgets/admin_walk_in_booking_dialog.dart';
+import 'widgets/staff_blockout_dialog.dart';
 
 class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
@@ -240,6 +248,58 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   String? _selectedBusinessId;
   // Gene - Nov, 7, 2026: Track active owner/persona ID so switching demo personas auto-selects that owner's clinic
   String? _lastOwnerId;
+
+  // Gene - Dec, 25, 2026: launch Cmd+K / Ctrl+K command palette with RBAC-aware navigation and actions
+  void _openCommandPalette(
+    BuildContext context,
+    Business selectedBusiness,
+    bool isStaffRole,
+  ) {
+    final bizBookings = ref.read(adminBookingsProvider(selectedBusiness.id));
+    AdminCommandPalette.show(
+      context,
+      business: selectedBusiness,
+      isStaffRole: isStaffRole,
+      bookings: bizBookings,
+      onSelectTab: (idx) {
+        if (!mounted) return;
+        setState(() => _selectedTabIndex = idx);
+      },
+      onNewWalkIn: () => AdminWalkInBookingDialog.show(
+        context,
+        business: selectedBusiness,
+        initialWalkInMode: true,
+      ),
+      onScanQr: () => ReceptionQrScannerModal.show(
+        context,
+        businessId: selectedBusiness.id,
+      ),
+      onAddBlockout: isStaffRole
+          ? null
+          : () => StaffBlockoutDialog.show(
+              context,
+              businessId: selectedBusiness.id,
+            ),
+      onSelectBooking: (booking) => BookingChatSheet.show(context, booking),
+    );
+  }
+
+  Widget _wrapWithCommandShortcut({
+    required BuildContext context,
+    required Business selectedBusiness,
+    required bool isStaffRole,
+    required Widget child,
+  }) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+            _openCommandPalette(context, selectedBusiness, isStaffRole),
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            _openCommandPalette(context, selectedBusiness, isStaffRole),
+      },
+      child: Focus(autofocus: false, child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -543,21 +603,25 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
               ? mobileTabIndices.indexOf(effectiveTabIndex)
               : 0;
           final isUltraNarrowAppBar = MediaQuery.sizeOf(context).width < 430;
-          return Scaffold(
-            appBar: AppBar(
-              backgroundColor: isDark
-                  ? NeumorphicColors.darkSurface
-                  : NeumorphicColors.lightSurface,
-              elevation: 0,
-              titleSpacing: 4,
-              leading: Builder(
-                builder: (ctx) => IconButton(
-                  tooltip: 'Open navigation menu',
-                  icon: const Icon(Icons.menu_rounded),
-                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+          return _wrapWithCommandShortcut(
+            context: context,
+            selectedBusiness: selectedBusiness,
+            isStaffRole: isStaffRole,
+            child: Scaffold(
+              appBar: AppBar(
+                backgroundColor: isDark
+                    ? NeumorphicColors.darkSurface
+                    : NeumorphicColors.lightSurface,
+                elevation: 0,
+                titleSpacing: 4,
+                leading: Builder(
+                  builder: (ctx) => IconButton(
+                    tooltip: 'Open navigation menu',
+                    icon: const Icon(Icons.menu_rounded),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
                 ),
-              ),
-              /*
+                /*
               // Gene - Nov, 04, 2026: Unconstrained DropdownButton causing RenderFlex overflow on narrow AppBar titles
               title: DropdownButton<String>(
                 value: _selectedBusinessId,
@@ -580,49 +644,49 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 },
               ),
               */
-              // Gene - Nov, 04, 2026: Constrained DropdownButton with isExpanded: true to prevent mobile AppBar overflow
-              // Gene - Nov, 14, 2026: Enforce >= 48dp touch target height and scope selector to accessibleBusinesses
-              title: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: 48,
-                  maxWidth: 200,
-                  minHeight: 48,
-                ),
-                child: Center(
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    value: _selectedBusinessId,
-                    underline: const SizedBox(),
-                    // isDense: true,
-                    dropdownColor: isDark
-                        ? NeumorphicColors.darkSurface
-                        : NeumorphicColors.lightSurface,
-                    icon: const Icon(Icons.arrow_drop_down, size: 20),
-                    items: accessibleBusinesses.map((b) {
-                      return DropdownMenuItem(
-                        value: b.id,
-                        child: Text(
-                          b.name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                // Gene - Nov, 04, 2026: Constrained DropdownButton with isExpanded: true to prevent mobile AppBar overflow
+                // Gene - Nov, 14, 2026: Enforce >= 48dp touch target height and scope selector to accessibleBusinesses
+                title: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    maxWidth: 200,
+                    minHeight: 48,
+                  ),
+                  child: Center(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _selectedBusinessId,
+                      underline: const SizedBox(),
+                      // isDense: true,
+                      dropdownColor: isDark
+                          ? NeumorphicColors.darkSurface
+                          : NeumorphicColors.lightSurface,
+                      icon: const Icon(Icons.arrow_drop_down, size: 20),
+                      items: accessibleBusinesses.map((b) {
+                        return DropdownMenuItem(
+                          value: b.id,
+                          child: Text(
+                            b.name,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      // if (val != null)
-                      //   setState(() => _selectedBusinessId = val);
-                      // Gene - Dec, 3, 2026: add braces around multi-line if statement
-                      if (val != null) {
-                        setState(() => _selectedBusinessId = val);
-                      }
-                    },
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        // if (val != null)
+                        //   setState(() => _selectedBusinessId = val);
+                        // Gene - Dec, 3, 2026: add braces around multi-line if statement
+                        if (val != null) {
+                          setState(() => _selectedBusinessId = val);
+                        }
+                      },
+                    ),
                   ),
                 ),
-              ),
-              /*
+                /*
               // Gene - Nov, 05, 2026: Previous actions without QR check-in scanner button
               actions: [
                 IconButton(
@@ -657,232 +721,266 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 ),
               ],
               */
-              // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
-              // Gene - Nov, 14, 2026: Gate Add Business by !isStaffRole and Switch Demo Persona by AuthNotifier.isDemoModeEnabled; add Notifications tooltip & ExcludeSemantics badge; filter mobile drawer/nav for staff
-              actions: [
-                IconButton(
-                  tooltip: 'Scan Check-In',
-                  icon: Icon(Icons.qr_code_scanner_rounded, color: accent),
-                  // onPressed: () => ReceptionQrScannerModal.show(context),
-                  // Gene - December, 2, 2026: Scope reception QR scanner check-in lookup to selectedBusiness.id (#29)
-                  onPressed: () => ReceptionQrScannerModal.show(
-                    context,
-                    businessId: selectedBusiness.id,
+                // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
+                // Gene - Nov, 14, 2026: Gate Add Business by !isStaffRole and Switch Demo Persona by AuthNotifier.isDemoModeEnabled; add Notifications tooltip & ExcludeSemantics badge; filter mobile drawer/nav for staff
+                actions: [
+                  IconButton(
+                    tooltip: 'Scan Check-In',
+                    icon: Icon(Icons.qr_code_scanner_rounded, color: accent),
+                    // onPressed: () => ReceptionQrScannerModal.show(context),
+                    // Gene - December, 2, 2026: Scope reception QR scanner check-in lookup to selectedBusiness.id (#29)
+                    onPressed: () => ReceptionQrScannerModal.show(
+                      context,
+                      businessId: selectedBusiness.id,
+                    ),
                   ),
-                ),
-                if (!isUltraNarrowAppBar) ...[
-                  if (!isStaffRole)
+                  if (!isUltraNarrowAppBar) ...[
                     IconButton(
-                      tooltip: 'Add Business',
+                      tooltip: 'Command Palette (Cmd+K)',
+                      icon: Icon(Icons.search_rounded, color: accent),
+                      onPressed: () => _openCommandPalette(
+                        context,
+                        selectedBusiness,
+                        isStaffRole,
+                      ),
+                    ),
+                    if (!isStaffRole)
+                      IconButton(
+                        tooltip: 'Add Business',
+                        icon: Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: accent,
+                        ),
+                        onPressed: () {
+                          showDialog<String>(
+                            context: context,
+                            builder: (_) => const AdminOnboardingWizard(),
+                          ).then((newId) {
+                            if (newId != null && mounted) {
+                              setState(() => _selectedBusinessId = newId);
+                            }
+                          });
+                        },
+                      ),
+                    // Gene - Nov, 05, 2026: Mobile AppBar Demo Persona Switcher action
+                    if (AuthNotifier.isDemoModeEnabled)
+                      IconButton(
+                        tooltip: 'Switch Demo Persona',
+                        icon: Icon(
+                          Icons.switch_account_outlined,
+                          color: accent,
+                        ),
+                        onPressed: () =>
+                            DemoPersonaSwitcherDialog.show(context),
+                      ),
+                    IconButton(
+                      tooltip: isDark
+                          ? 'Switch to Light Mode'
+                          : 'Switch to Dark Mode',
                       icon: Icon(
-                        Icons.add_circle_outline_rounded,
-                        color: accent,
+                        isDark
+                            ? Icons.light_mode_outlined
+                            : Icons.dark_mode_outlined,
+                        color: isDark
+                            ? Colors.amber
+                            : NeumorphicColors.lightTextSecondary,
                       ),
                       onPressed: () {
-                        showDialog<String>(
-                          context: context,
-                          builder: (_) => const AdminOnboardingWizard(),
-                        ).then((newId) {
-                          if (newId != null && mounted) {
-                            setState(() => _selectedBusinessId = newId);
-                          }
-                        });
+                        ref.read(themeModeProvider.notifier).toggleTheme();
                       },
                     ),
-                  // Gene - Nov, 05, 2026: Mobile AppBar Demo Persona Switcher action
-                  if (AuthNotifier.isDemoModeEnabled)
-                    IconButton(
-                      tooltip: 'Switch Demo Persona',
-                      icon: Icon(Icons.switch_account_outlined, color: accent),
-                      onPressed: () => DemoPersonaSwitcherDialog.show(context),
-                    ),
-                  IconButton(
-                    tooltip: isDark
-                        ? 'Switch to Light Mode'
-                        : 'Switch to Dark Mode',
-                    icon: Icon(
-                      isDark
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                      color: isDark
-                          ? Colors.amber
-                          : NeumorphicColors.lightTextSecondary,
-                    ),
-                    onPressed: () {
-                      ref.read(themeModeProvider.notifier).toggleTheme();
-                    },
-                  ),
-                ],
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    IconButton(
-                      tooltip: 'Notifications',
-                      icon: const Icon(Icons.notifications_outlined),
-                      onPressed: () => context.push('/notifications'),
-                    ),
-                    if (ref.watch(unreadNotificationCountProvider) > 0)
-                      Positioned(
-                        right: 8,
-                        top: 8,
-                        child: ExcludeSemantics(
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: NeumorphicColors.error,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '${ref.watch(unreadNotificationCountProvider)}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                  ],
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconButton(
+                        tooltip: 'Notifications',
+                        icon: const Icon(Icons.notifications_outlined),
+                        onPressed: () => context.push('/notifications'),
+                      ),
+                      if (ref.watch(unreadNotificationCountProvider) > 0)
+                        Positioned(
+                          right: 8,
+                          top: 8,
+                          child: ExcludeSemantics(
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(
+                                color: NeumorphicColors.error,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${ref.watch(unreadNotificationCountProvider)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                if (isUltraNarrowAppBar)
-                  PopupMenuButton<String>(
-                    tooltip: 'More actions',
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onSelected: (value) {
-                      if (value == 'add_business') {
-                        showDialog<String>(
-                          context: context,
-                          builder: (_) => const AdminOnboardingWizard(),
-                        ).then((newId) {
-                          if (newId != null && mounted) {
-                            setState(() => _selectedBusinessId = newId);
-                          }
-                        });
-                      } else if (value == 'demo_persona') {
-                        DemoPersonaSwitcherDialog.show(context);
-                      } else if (value == 'theme') {
-                        ref.read(themeModeProvider.notifier).toggleTheme();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (!isStaffRole)
-                        const PopupMenuItem(
-                          value: 'add_business',
-                          child: ListTile(
-                            dense: true,
-                            leading: Icon(Icons.add_circle_outline_rounded),
-                            title: Text('Add Business'),
-                          ),
-                        ),
-                      if (AuthNotifier.isDemoModeEnabled)
-                        const PopupMenuItem(
-                          value: 'demo_persona',
-                          child: ListTile(
-                            dense: true,
-                            leading: Icon(Icons.switch_account_outlined),
-                            title: Text('Switch Demo Persona'),
-                          ),
-                        ),
-                      PopupMenuItem(
-                        value: 'theme',
-                        child: ListTile(
-                          dense: true,
-                          leading: Icon(
-                            isDark
-                                ? Icons.light_mode_outlined
-                                : Icons.dark_mode_outlined,
-                          ),
-                          title: Text(
-                            isDark
-                                ? 'Switch to Light Mode'
-                                : 'Switch to Dark Mode',
-                          ),
-                        ),
-                      ),
                     ],
                   ),
-              ],
-            ),
-            drawer: Drawer(
-              backgroundColor: isDark
-                  ? NeumorphicColors.darkSurface
-                  : NeumorphicColors.lightSurface,
-              child: SafeArea(
-                child: _buildWebSidebar(
-                  context,
-                  isDark,
-                  accent,
-                  selectedBusiness,
-                  isDrawer: true,
-                  isStaffRole: isStaffRole,
-                  selectedTabIndex: effectiveTabIndex,
-                ),
+                  if (isUltraNarrowAppBar)
+                    PopupMenuButton<String>(
+                      tooltip: 'More actions',
+                      icon: const Icon(Icons.more_vert_rounded),
+                      onSelected: (value) {
+                        if (value == 'cmd_palette') {
+                          _openCommandPalette(
+                            context,
+                            selectedBusiness,
+                            isStaffRole,
+                          );
+                        } else if (value == 'add_business') {
+                          showDialog<String>(
+                            context: context,
+                            builder: (_) => const AdminOnboardingWizard(),
+                          ).then((newId) {
+                            if (newId != null && mounted) {
+                              setState(() => _selectedBusinessId = newId);
+                            }
+                          });
+                        } else if (value == 'demo_persona') {
+                          DemoPersonaSwitcherDialog.show(context);
+                        } else if (value == 'theme') {
+                          ref.read(themeModeProvider.notifier).toggleTheme();
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'cmd_palette',
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(Icons.search_rounded),
+                            title: Text('Command Palette'),
+                          ),
+                        ),
+                        if (!isStaffRole)
+                          const PopupMenuItem(
+                            value: 'add_business',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.add_circle_outline_rounded),
+                              title: Text('Add Business'),
+                            ),
+                          ),
+                        if (AuthNotifier.isDemoModeEnabled)
+                          const PopupMenuItem(
+                            value: 'demo_persona',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.switch_account_outlined),
+                              title: Text('Switch Demo Persona'),
+                            ),
+                          ),
+                        PopupMenuItem(
+                          value: 'theme',
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(
+                              isDark
+                                  ? Icons.light_mode_outlined
+                                  : Icons.dark_mode_outlined,
+                            ),
+                            title: Text(
+                              isDark
+                                  ? 'Switch to Light Mode'
+                                  : 'Switch to Dark Mode',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-            ),
-            body: tabContent,
-            bottomNavigationBar: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.1,
-              child: BottomNavigationBar(
-                // currentIndex: effectiveTabIndex,
-                // onTap: (index) => setState(() => _selectedTabIndex = index),
-                // Gene - Nov, 14, 2026: Map 5-item compact bottom nav selection cleanly onto full tab index space
-                currentIndex: currentBottomIndex,
-                onTap: (index) =>
-                    setState(() => _selectedTabIndex = mobileTabIndices[index]),
-                type: BottomNavigationBarType.fixed,
-                selectedFontSize: 11,
-                unselectedFontSize: 10,
-                selectedItemColor: accent,
-                unselectedItemColor: isDark
-                    ? NeumorphicColors.darkTextSecondary
-                    : NeumorphicColors.lightTextSecondary,
+              drawer: Drawer(
                 backgroundColor: isDark
                     ? NeumorphicColors.darkSurface
                     : NeumorphicColors.lightSurface,
-                items: visibleBottomNavItems,
+                child: SafeArea(
+                  child: _buildWebSidebar(
+                    context,
+                    isDark,
+                    accent,
+                    selectedBusiness,
+                    isDrawer: true,
+                    isStaffRole: isStaffRole,
+                    selectedTabIndex: effectiveTabIndex,
+                  ),
+                ),
+              ),
+              body: tabContent,
+              bottomNavigationBar: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: BottomNavigationBar(
+                  // currentIndex: effectiveTabIndex,
+                  // onTap: (index) => setState(() => _selectedTabIndex = index),
+                  // Gene - Nov, 14, 2026: Map 5-item compact bottom nav selection cleanly onto full tab index space
+                  currentIndex: currentBottomIndex,
+                  onTap: (index) => setState(
+                    () => _selectedTabIndex = mobileTabIndices[index],
+                  ),
+                  type: BottomNavigationBarType.fixed,
+                  selectedFontSize: 11,
+                  unselectedFontSize: 10,
+                  selectedItemColor: accent,
+                  unselectedItemColor: isDark
+                      ? NeumorphicColors.darkTextSecondary
+                      : NeumorphicColors.lightTextSecondary,
+                  backgroundColor: isDark
+                      ? NeumorphicColors.darkSurface
+                      : NeumorphicColors.lightSurface,
+                  items: visibleBottomNavItems,
+                ),
               ),
             ),
           );
         }
 
-        return Scaffold(
-          body: Column(
-            children: [
-              // 1. Web Top Navigation Bar
-              // Gene - Nov, 14, 2026: Pass accessibleBusinesses and isStaffRole for multi-tenant clinic selector and RBAC actions
-              // _buildWebTopBar(context, ref, businesses, selectedBusiness, isDark, accent),
-              _buildWebTopBar(
-                context,
-                ref,
-                accessibleBusinesses,
-                selectedBusiness,
-                isDark,
-                accent,
-                isStaffRole: isStaffRole,
-              ),
-
-              // 2. Web Body: Left Sidebar + Main Dashboard Area
-              Expanded(
-                child: Row(
-                  children: [
-                    // Left Navigation Sidebar
-                    // _buildWebSidebar(context, isDark, accent, selectedBusiness),
-                    _buildWebSidebar(
-                      context,
-                      isDark,
-                      accent,
-                      selectedBusiness,
-                      isStaffRole: isStaffRole,
-                      selectedTabIndex: effectiveTabIndex,
-                    ),
-
-                    // Main Website Dashboard Area
-                    Expanded(child: tabContent),
-                  ],
+        return _wrapWithCommandShortcut(
+          context: context,
+          selectedBusiness: selectedBusiness,
+          isStaffRole: isStaffRole,
+          child: Scaffold(
+            body: Column(
+              children: [
+                // 1. Web Top Navigation Bar
+                // Gene - Nov, 14, 2026: Pass accessibleBusinesses and isStaffRole for multi-tenant clinic selector and RBAC actions
+                // _buildWebTopBar(context, ref, businesses, selectedBusiness, isDark, accent),
+                _buildWebTopBar(
+                  context,
+                  ref,
+                  accessibleBusinesses,
+                  selectedBusiness,
+                  isDark,
+                  accent,
+                  isStaffRole: isStaffRole,
                 ),
-              ),
-            ],
+
+                // 2. Web Body: Left Sidebar + Main Dashboard Area
+                Expanded(
+                  child: Row(
+                    children: [
+                      // Left Navigation Sidebar
+                      // _buildWebSidebar(context, isDark, accent, selectedBusiness),
+                      _buildWebSidebar(
+                        context,
+                        isDark,
+                        accent,
+                        selectedBusiness,
+                        isStaffRole: isStaffRole,
+                        selectedTabIndex: effectiveTabIndex,
+                      ),
+
+                      // Main Website Dashboard Area
+                      Expanded(child: tabContent),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1460,6 +1558,36 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         ),
                       ],
                       */
+                      // Gene - Dec, 25, 2026: quick Cmd+K Command Palette trigger in desktop top bar
+                      const SizedBox(width: 12),
+                      NeumorphicButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        onPressed: () => _openCommandPalette(
+                          context,
+                          currentBusiness,
+                          isStaffRole,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.search_rounded, size: 16, color: accent),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Search · Cmd+K',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? NeumorphicColors.darkTextPrimary
+                                    : NeumorphicColors.lightTextPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
                       const SizedBox(width: 12),
                       NeumorphicButton(

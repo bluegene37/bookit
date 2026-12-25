@@ -17,6 +17,10 @@ import '../../models/user_profile.dart';
 import '../../services/blockout_service.dart';
 import '../../services/promo_service.dart';
 import '../../services/waitlist_service.dart';
+// Gene - Dec, 25, 2026: import Milestone B services so demo reset refreshes chat, GPS, and audit logs
+import '../../services/audit_log_service.dart';
+import '../../services/chat_service.dart';
+import '../../services/dispatch_tracking_service.dart';
 
 class DemoPersonaSwitcherDialog extends ConsumerWidget {
   const DemoPersonaSwitcherDialog({super.key});
@@ -396,6 +400,10 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
               ref.read(blockoutsProvider.notifier).syncFromDemoStore();
               ref.read(promoCodesProvider.notifier).syncFromDemoStore();
               ref.read(waitlistProvider.notifier).syncFromDemoStore();
+              // Gene - Dec, 25, 2026: refresh Milestone B providers after demo store reset
+              ref.read(chatProvider.notifier).syncFromDemoStore();
+              ref.read(dispatchTrackingProvider.notifier).syncFromDemoStore();
+              ref.read(auditLogsProvider.notifier).syncFromDemoStore();
               ref.read(authProvider.notifier).resetDemoData();
 
               ScaffoldMessenger.of(context).showSnackBar(

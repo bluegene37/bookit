@@ -447,6 +447,16 @@ class StaffManagerTab extends ConsumerWidget {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
+                                      const SizedBox(width: 8),
+                                      // Gene - Dec, 25, 2026: display practitioner commission percentage badge on roster card
+                                      Text(
+                                        '${st.commissionRate.toStringAsFixed(0)}% comm.',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: accent,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -666,6 +676,8 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _specialtyCtrl;
+  // Gene - Dec, 25, 2026: controller for practitioner commission rate percentage
+  late final TextEditingController _commissionRateCtrl;
   late final TextEditingController _bioCtrl;
   late final TextEditingController _vehicleTypeCtrl;
   late final TextEditingController _vehiclePlateCtrl;
@@ -686,6 +698,9 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     final st = widget.existingStaff;
     _nameCtrl = TextEditingController(text: st?.name ?? '');
     _specialtyCtrl = TextEditingController(text: st?.specialty ?? '');
+    _commissionRateCtrl = TextEditingController(
+      text: (st?.commissionRate ?? 30.0).toStringAsFixed(0),
+    );
     _bioCtrl = TextEditingController(text: st?.bio ?? '');
     _vehicleTypeCtrl = TextEditingController(text: st?.vehicleType ?? '');
     _vehiclePlateCtrl = TextEditingController(text: st?.vehiclePlate ?? '');
@@ -722,6 +737,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
   void dispose() {
     _nameCtrl.dispose();
     _specialtyCtrl.dispose();
+    _commissionRateCtrl.dispose();
     _bioCtrl.dispose();
     _vehicleTypeCtrl.dispose();
     _vehiclePlateCtrl.dispose();
@@ -753,6 +769,11 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     final parsedVehiclePlate = _vehiclePlateCtrl.text.trim().isEmpty
         ? null
         : _vehiclePlateCtrl.text.trim();
+    final parsedCommissionRate =
+        (double.tryParse(_commissionRateCtrl.text.trim()) ??
+                widget.existingStaff?.commissionRate ??
+                30.0)
+            .clamp(0.0, 100.0);
 
     // Enforce client-side mirror of DB trigger trg_protect_staff_kyc_fields (#31)
     final safeVerificationStatus = widget.isPlatformAdmin
@@ -778,6 +799,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
           equipmentTags: parsedEquipment,
           vehicleType: parsedVehicleType,
           vehiclePlate: parsedVehiclePlate,
+          commissionRate: parsedCommissionRate,
         );
         await ref.read(businessServiceProvider).updateStaff(updated);
       } else {
@@ -796,6 +818,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
           equipmentTags: parsedEquipment,
           vehicleType: parsedVehicleType,
           vehiclePlate: parsedVehiclePlate,
+          commissionRate: parsedCommissionRate,
         );
         await ref.read(businessServiceProvider).addStaff(newStaff);
       }
@@ -872,6 +895,17 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
               controller: _specialtyCtrl,
               decoration: const InputDecoration(
                 labelText: 'Specialty / Role (e.g. Senior Specialist)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _commissionRateCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Commission Rate (%)',
+                hintText: '30',
               ),
             ),
             const SizedBox(height: 10),

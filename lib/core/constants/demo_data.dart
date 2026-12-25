@@ -11,6 +11,10 @@ import '../../models/user_profile.dart';
 import '../../models/promo_code.dart';
 import '../../models/staff_blockout.dart';
 import '../../models/waitlist_entry.dart';
+// Gene - Dec, 25, 2026: import Milestone B models for seeded chat, en-route GPS, and audit log fixtures
+import '../../models/audit_log_entry.dart';
+import '../../models/booking_message.dart';
+import '../../models/dispatch_location.dart';
 
 class DemoData {
   // --- Demo Personas ---
@@ -1889,6 +1893,98 @@ class DemoData {
         businessName: 'Apex Dental & Orthodontic Care',
         serviceName: 'Comprehensive Dental Exam & Cleaning',
         clientName: 'David Sterling',
+      ),
+    ];
+  }
+
+  // Gene - Dec, 25, 2026: Milestone B demo fixtures (two-way booking chat, live en-route GPS ping, and operational audit trail)
+  static List<BookingMessage> get freshBookingMessages {
+    final now = DateTime.now();
+    return [
+      BookingMessage(
+        id: 'msg-demo-1',
+        bookingId: 'bk-demo-1',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        senderId: adminOwnerId,
+        senderRole: 'business_owner',
+        senderName: 'Dr. Alexander Vance',
+        body: 'Hi Michael! Looking forward to seeing you for your dental exam. Let us know if you need parking validation.',
+        messageType: 'text',
+        readAt: now.subtract(const Duration(hours: 1)),
+        createdAt: now.subtract(const Duration(hours: 2)),
+      ),
+      BookingMessage(
+        id: 'msg-demo-2',
+        bookingId: 'bk-demo-1',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        senderId: clientUserId,
+        senderRole: 'client',
+        senderName: 'Michael Chen',
+        body: 'Thanks Doc! I will arrive 10 minutes early for the X-ray scan.',
+        messageType: 'text',
+        createdAt: now.subtract(const Duration(minutes: 35)),
+      ),
+    ];
+  }
+
+  static Map<String, DispatchLocation> get freshDispatchLocations {
+    final now = DateTime.now();
+    // Seed active en-route GPS near Makati/BGC for PH home-service demo booking when present
+    return {
+      'bk-home-enroute-demo': DispatchLocation(
+        bookingId: 'bk-home-enroute-demo',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        staffId: '44444444-4444-4444-4444-444444444441',
+        latitude: 14.5445,
+        longitude: 121.0195,
+        heading: 42.0,
+        speedMps: 6.2,
+        etaMinutes: 11,
+        distanceKm: 2.8,
+        isActive: true,
+        updatedAt: now,
+      ),
+    };
+  }
+
+  static List<AuditLogEntry> get freshAuditLogs {
+    final now = DateTime.now();
+    return [
+      AuditLogEntry(
+        id: 'aud-demo-1',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        actorId: adminOwnerId,
+        actorName: 'Dr. Alexander Vance',
+        actorRole: 'business_owner',
+        action: 'promo_created',
+        entityType: 'promo_code',
+        entityId: 'promo-demo-welcome',
+        summary: 'Activated promo code WELCOME15 (15% off up to \$40)',
+        createdAt: now.subtract(const Duration(hours: 5)),
+      ),
+      AuditLogEntry(
+        id: 'aud-demo-2',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        actorId: adminOwnerId,
+        actorName: 'Dr. Alexander Vance',
+        actorRole: 'business_owner',
+        action: 'blockout_created',
+        entityType: 'staff_blockout',
+        entityId: 'blk-demo-1',
+        summary: 'Scheduled Afternoon Conference PTO for Dr. Sophia Martinez',
+        createdAt: now.subtract(const Duration(hours: 3)),
+      ),
+      AuditLogEntry(
+        id: 'aud-demo-3',
+        businessId: '11111111-1111-1111-1111-111111111111',
+        actorId: adminOwnerId,
+        actorName: 'Dr. Alexander Vance',
+        actorRole: 'business_owner',
+        action: 'waitlist_offered',
+        entityType: 'waitlist_entry',
+        entityId: 'wl-demo-1',
+        summary: 'Sent 30-minute priority waitlist offer to Michael Chen for Laser Teeth Whitening',
+        createdAt: now.subtract(const Duration(minutes: 25)),
       ),
     ];
   }

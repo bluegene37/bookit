@@ -24,6 +24,12 @@ import 'widgets/charts/revenue_trend_chart.dart';
 import 'widgets/charts/service_donut_chart.dart';
 import 'widgets/charts/peak_hours_bar_chart.dart';
 import 'widgets/charts/staff_utilization_chart.dart';
+// Gene - Dec, 25, 2026: import practitioner My Day panel, blockouts, auth, and booking chat
+import '../../../core/widgets/neumorphic_chip.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/blockout_service.dart';
+import '../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
+import 'widgets/staff_my_day_panel.dart';
 
 /*
 // Gene - Nov, 03, 2026: Previous DashboardOverviewTab without interactive charts
@@ -290,6 +296,8 @@ class DashboardOverviewTab extends ConsumerStatefulWidget {
 
 class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
   String _timeRange = '7D'; // '7D', '30D', '90D'
+  // Gene - Dec, 25, 2026: optional practitioner My Day view toggle for owner-practitioners
+  bool _showMyDay = false;
 
   @override
   Widget build(BuildContext context) {
@@ -534,6 +542,63 @@ class _DashboardOverviewTabState extends ConsumerState<DashboardOverviewTab> {
                   Expanded(child: headerContent),
                   const SizedBox(width: 12),
                   timeSelector,
+                ],
+              );
+            },
+          ),
+          // Gene - Dec, 25, 2026: auto-surface My Day workspace for staff and provide a toggle chip for owner-practitioners
+          Builder(
+            builder: (context) {
+              final currentUser = ref.watch(authProvider).user;
+              final isStaffRole = currentUser?.isStaff ?? false;
+              final matchedStaff =
+                  staffList
+                      .where(
+                        (s) =>
+                            (currentUser != null &&
+                                s.userId == currentUser.id) ||
+                            (currentUser != null &&
+                                s.name.toLowerCase() ==
+                                    currentUser.fullName.toLowerCase()),
+                      )
+                      .firstOrNull ??
+                  staffList.firstOrNull;
+              if (matchedStaff == null) return const SizedBox.shrink();
+              final blockouts = ref.watch(
+                businessBlockoutsProvider(widget.business.id),
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isStaffRole) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        NeumorphicChip(
+                          label: 'Executive View',
+                          isSelected: !_showMyDay,
+                          onTap: () => setState(() => _showMyDay = false),
+                        ),
+                        NeumorphicChip(
+                          label: 'My Day',
+                          isSelected: _showMyDay,
+                          onTap: () => setState(() => _showMyDay = true),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (isStaffRole || _showMyDay) ...[
+                    const SizedBox(height: 16),
+                    StaffMyDayPanel(
+                      business: widget.business,
+                      staff: matchedStaff,
+                      bookings: bookings,
+                      blockouts: blockouts,
+                      onOpenChat: (b) => BookingChatSheet.show(context, b),
+                    ),
+                  ],
                 ],
               );
             },

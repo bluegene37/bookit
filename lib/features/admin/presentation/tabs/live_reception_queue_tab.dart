@@ -16,6 +16,12 @@ import '../widgets/admin_walk_in_booking_dialog.dart';
 // Gene - Dec, 25, 2026: import smart waitlist service and admin queue panel
 import '../../../../services/waitlist_service.dart';
 import '../widgets/admin_waitlist_panel.dart';
+// Gene - Dec, 25, 2026: import booking chat and live en-route GPS broadcast controls
+import '../../../../core/constants/supabase_config.dart';
+import '../../../../services/auth_service.dart';
+import '../../../../services/chat_service.dart';
+import '../../../../services/dispatch_tracking_service.dart';
+import '../../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
 
 class LiveReceptionQueueTab extends ConsumerStatefulWidget {
   final String businessId;
@@ -802,6 +808,9 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                 ),
               ),
               const SizedBox(width: 6),
+              // Gene - Dec, 25, 2026: compact inline chat launcher with unread dot in card header
+              _buildInlineChatIcon(booking, isDark, accent),
+              const SizedBox(width: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
@@ -996,8 +1005,141 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
           // 1-Tap Workflow Action Button
           const SizedBox(height: 10),
           _buildCardAction(booking, isDark, accent),
+          /*
+          // Gene - Dec, 25, 2026: add two-way booking chat and en-route GPS controls on reception cards
+          const SizedBox(height: 6),
+          _buildCommsAndGpsRow(booking, isDark, accent),
+          */
+          // Gene - Dec, 25, 2026: show GPS broadcast controls only on active en-route home-service cards
+          if (booking.isHomeService && booking.status == 'en_route') ...[
+            const SizedBox(height: 6),
+            _buildEnRouteGpsRow(booking, isDark, accent),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildInlineChatIcon(Booking booking, bool isDark, Color accent) {
+    final viewerId = ref.watch(authProvider).user?.id ?? 'admin-viewer';
+    ref.watch(chatProvider);
+    final unread = ref
+        .read(chatProvider.notifier)
+        .unreadCountForBooking(booking.id, viewerId: viewerId);
+
+    return Tooltip(
+      message: unread > 0
+          ? 'Open booking chat ($unread unread)'
+          : 'Open booking chat',
+      child: InkWell(
+        onTap: () => BookingChatSheet.show(context, booking),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.chat_bubble_outline_rounded, size: 14, color: accent),
+              if (unread > 0) ...[
+                const SizedBox(width: 2),
+                Text(
+                  '$unread',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEnRouteGpsRow(Booking booking, bool isDark, Color accent) {
+    final dispatchNotifier = ref.read(dispatchTrackingProvider.notifier);
+    final isBroadcasting =
+        dispatchNotifier.activeBroadcastingBookingId == booking.id;
+    final liveLoc = ref.watch(bookingDispatchLocationProvider(booking.id));
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: isBroadcasting
+                ? NeumorphicColors.errorFor(isDark)
+                : accent,
+            side: BorderSide(
+              color:
+                  (isBroadcasting ? NeumorphicColors.errorFor(isDark) : accent)
+                      .withValues(alpha: 0.45),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            minimumSize: const Size(44, 36),
+          ),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            if (isBroadcasting) {
+              await dispatchNotifier.stopTraceletBroadcast();
+              if (mounted) setState(() {});
+              messenger?.showSnackBar(
+                const SnackBar(content: Text('Stopped live GPS broadcast.')),
+              );
+            } else {
+              final ok = await dispatchNotifier.startTraceletBroadcast(booking);
+              if (mounted) setState(() {});
+              messenger?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? 'Live GPS broadcast active for this en-route visit.'
+                        : 'Could not start GPS sensor on this device.',
+                  ),
+                ),
+              );
+            }
+          },
+          icon: Icon(
+            isBroadcasting ? Icons.gps_off_rounded : Icons.gps_fixed_rounded,
+            size: 13,
+          ),
+          label: Text(
+            isBroadcasting ? 'Stop GPS' : 'Broadcast GPS',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+        ),
+        if (SupabaseConfig.isDemoModeEnabled)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: accent,
+              side: BorderSide(color: accent.withValues(alpha: 0.35)),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              minimumSize: const Size(44, 36),
+            ),
+            onPressed: () async {
+              final loc = await dispatchNotifier.stepDemoLocation(booking);
+              if (!mounted || loc == null) return;
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Updated Demo ETA: ${loc.formattedEta} (${loc.formattedDistance})',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.my_location_rounded, size: 13),
+            label: Text(
+              liveLoc != null
+                  ? 'Step ETA (${liveLoc.etaMinutes}m)'
+                  : 'Demo ETA',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
     );
   }
 

@@ -27,6 +27,9 @@ import '../models/recurring_series.dart';
 import '../models/staff_blockout.dart';
 import 'blockout_service.dart';
 import 'waitlist_service.dart';
+// Gene - Dec, 25, 2026: import audit log and dispatch tracking for reassignment logging and en-route privacy auto-stop
+import 'audit_log_service.dart';
+import 'dispatch_tracking_service.dart';
 
 class BookingNotifier extends StateNotifier<List<Booking>> {
   final Ref? _ref;
@@ -549,6 +552,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
   }
   */
 
@@ -594,6 +598,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
   }
   */
 
@@ -689,6 +694,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
   }
 
   Future<void> cancelBooking(String bookingId, String reason) async {
@@ -729,6 +735,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
   }
   */
 
@@ -790,6 +797,7 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
   }
   */
 
@@ -909,6 +917,124 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
       }
       return b;
     }).toList();
+
+    // Gene - Dec, 25, 2026: stop live GPS broadcast and clear coordinates the moment a booking leaves en_route
+    if (newStatus != 'en_route' && _ref != null) {
+      await _ref
+          .read(dispatchTrackingProvider.notifier)
+          .clearLocationForBooking(bookingId);
+    }
+    if (_ref != null) {
+      final changed = state.where((b) => b.id == bookingId).firstOrNull;
+      if (changed != null) {
+        await _ref
+            .read(auditLogsProvider.notifier)
+            .record(
+              businessId: changed.businessId,
+              action: 'status_changed',
+              entityType: 'booking',
+              entityId: bookingId,
+              summary:
+                  'Updated booking #${changed.formattedId} status to $newStatus',
+            );
+      }
+    }
+  }
+
+  // Gene - Dec, 25, 2026: conflict-checked practitioner and time reassignment for multi-staff resource timeline
+  Future<Booking> reassignBookingSlot({
+    required String bookingId,
+    required String? newStaffId,
+    String? newStaffName,
+    required DateTime newStartTime,
+    required DateTime newEndTime,
+  }) async {
+    if (!newEndTime.isAfter(newStartTime)) {
+      throw StateError('End time must be after start time.');
+    }
+
+    final target = state.where((b) => b.id == bookingId).firstOrNull;
+    if (target == null) {
+      throw StateError('Booking not found.');
+    }
+
+    final client = SupabaseService.client;
+    if (client != null) {
+      await client.rpc(
+        'reassign_booking_slot',
+        params: {
+          'p_booking_id': bookingId,
+          'p_staff_id': newStaffId,
+          'p_start_time': newStartTime.toUtc().toIso8601String(),
+          'p_end_time': newEndTime.toUtc().toIso8601String(),
+        },
+      );
+      await loadBookings();
+      return state.firstWhere(
+        (b) => b.id == bookingId,
+        orElse: () => target.copyWith(
+          staffId: newStaffId,
+          staffName: newStaffName,
+          startTime: newStartTime,
+          endTime: newEndTime,
+        ),
+      );
+    }
+
+    // Demo / local validation against PTO/holiday blockouts and overlapping bookings
+    final List<StaffBlockout> blockouts = _ref != null
+        ? _ref.read(businessBlockoutsProvider(target.businessId))
+        : SupabaseService.mockBlockouts
+              .where((b) => b.businessId == target.businessId)
+              .toList();
+    if (SlotCalculator.isSlotBlocked(
+      slotStart: newStartTime,
+      slotEnd: newEndTime,
+      blockouts: blockouts,
+      staffId: newStaffId,
+    )) {
+      throw StateError(
+        'Target slot overlaps a scheduled staff PTO or clinic blockout.',
+      );
+    }
+
+    if (newStaffId != null &&
+        SlotCalculator.isSlotOccupied(
+          slotStart: newStartTime,
+          slotEnd: newEndTime,
+          bookings: state
+              .where((b) => b.businessId == target.businessId)
+              .toList(),
+          staffId: newStaffId,
+          excludeBookingId: bookingId,
+        )) {
+      throw StateError(
+        'Target staff member already has a booking during that slot.',
+      );
+    }
+
+    final updated = target.copyWith(
+      staffId: newStaffId,
+      staffName: newStaffName ?? target.staffName,
+      startTime: newStartTime,
+      endTime: newEndTime,
+    );
+    state = state.map((b) => b.id == bookingId ? updated : b).toList();
+
+    if (_ref != null) {
+      await _ref
+          .read(auditLogsProvider.notifier)
+          .record(
+            businessId: target.businessId,
+            action: 'booking_reassigned',
+            entityType: 'booking',
+            entityId: bookingId,
+            summary:
+                'Reassigned booking #${target.formattedId} to ${updated.staffName ?? 'Unassigned'}',
+          );
+    }
+
+    return updated;
   }
 
   // Gene - December, 2, 2026: Propagate live DB errors on cancelBooking and do NOT fabricate paymentStatus='refunded' without an actual refund
