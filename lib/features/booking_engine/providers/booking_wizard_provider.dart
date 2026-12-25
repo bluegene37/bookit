@@ -19,6 +19,8 @@ import '../../../models/booking_item.dart';
 import '../../../models/promo_code.dart';
 import '../../../models/recurring_series.dart';
 import '../../../models/waitlist_entry.dart';
+// Gene - Dec, 25, 2026: import BookAgainResolution helper for 1-tap repeat booking prefill
+import '../domain/book_again_helper.dart';
 import '../../../services/blockout_service.dart';
 import '../../../services/promo_service.dart';
 import '../../../services/waitlist_service.dart';
@@ -758,6 +760,28 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
       waitlistEntryId: offer.id,
       currentStep: slot != null ? 2 : 1,
       clearError: true,
+    );
+  }
+
+  // Gene - Dec, 25, 2026: preload services, practitioner, and fulfillment mode from a past booking and jump to Schedule step
+  void prefillFromPastBooking(BookAgainResolution resolution) {
+    final services = resolution.matchedServices;
+    final primaryService = services.isNotEmpty ? services.first : null;
+    final useHome =
+        resolution.fulfillmentType == 'home_service' &&
+        business.supportsHomeService;
+
+    state = state.copyWith(
+      selectedService: primaryService,
+      selectedServices: services,
+      selectedStaff: resolution.matchedStaff,
+      clearStaff: resolution.matchedStaff == null,
+      fulfillmentType: useHome ? 'home_service' : 'in_venue',
+      serviceAddress: useHome ? resolution.serviceAddress : null,
+      clearSlot: true,
+      currentStep: resolution.targetStep,
+      errorMessage: resolution.notice,
+      clearError: resolution.notice == null,
     );
   }
 

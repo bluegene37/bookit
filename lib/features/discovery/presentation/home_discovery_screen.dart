@@ -25,6 +25,18 @@ import '../../../core/widgets/safe_network_image.dart';
 import 'widgets/discovery_map_view.dart';
 // Gene - Nov, 08, 2026: Added BookItLogo import for minimalist Geometric 'B' + Checkmark brand mark
 import '../../../core/widgets/bookit_logo.dart';
+// Gene - Dec, 25, 2026: import Milestone C discovery filters, next-slot badges, favorites, Book Again strip, and shimmers
+import '../../../core/widgets/shimmer_skeleton.dart';
+import '../../../services/blockout_service.dart';
+import '../../../services/booking_service.dart';
+import '../../../services/favorites_service.dart';
+import '../../../services/supabase_service.dart';
+import '../domain/discovery_filter_helper.dart';
+import '../domain/next_slot_availability_helper.dart';
+import 'widgets/book_again_strip.dart';
+import 'widgets/discovery_filter_bar.dart';
+import 'widgets/favorite_heart_button.dart';
+import 'widgets/next_slot_badge.dart';
 
 /*
 class HomeDiscoveryScreen extends ConsumerWidget {
@@ -474,6 +486,9 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
               ),
             ),
 
+            // Gene - Dec, 25, 2026: multi-facet quick filter chips and smart sort menu
+            const SliverToBoxAdapter(child: DiscoveryFilterBar()),
+
             // Section Header
             SliverToBoxAdapter(
               child: Padding(
@@ -726,9 +741,14 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
 
             // Business Cards List or Interactive Map View
             businessesAsync.when(
+              /*
               loading: () => const SliverFillRemaining(
                 child: Center(child: CircularProgressIndicator()),
               ),
+              */
+              // Gene - Dec, 25, 2026: replace raw loading spinner with shimmer skeleton cards
+              loading: () =>
+                  const SliverFillRemaining(child: DiscoveryCardSkeletonList()),
               /*
               // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in HomeDiscoveryScreen
               error: (err, _) => SliverFillRemaining(child: Center(child: Text('Error: $err'))),
@@ -748,7 +768,50 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                   ),
                 ),
               ),
-              data: (businesses) {
+              data: (rawBusinesses) {
+                // Gene - Dec, 25, 2026: compute next-available slots and apply multi-facet filters & sort
+                final filterState = ref.watch(discoveryFilterProvider);
+                final favoriteIds = ref.watch(favoritesProvider);
+                final allBookings = ref.watch(bookingsProvider);
+                final allBlockouts = ref.watch(blockoutsProvider);
+                final clientBookings = ref.watch(clientBookingsProvider);
+
+                final nextSlotsByBusiness = <String, NextAvailableSlotInfo>{};
+                final minPriceByBusiness = <String, double>{};
+                for (final b in rawBusinesses) {
+                  final staffCount = SupabaseService.mockStaff
+                      .where((s) => s.businessId == b.id && s.isActive)
+                      .length;
+                  nextSlotsByBusiness[b.id] =
+                      NextSlotAvailabilityHelper.computeNextAvailable(
+                        business: b,
+                        existingBookings: allBookings,
+                        blockouts: allBlockouts,
+                        activeStaffCount: staffCount > 0 ? staffCount : 1,
+                      );
+                  final svcPrices = SupabaseService.mockServices
+                      .where((s) => s.businessId == b.id && s.isActive)
+                      .map((s) => s.price)
+                      .toList();
+                  if (svcPrices.isNotEmpty) {
+                    svcPrices.sort();
+                    minPriceByBusiness[b.id] = svcPrices.first;
+                  }
+                }
+
+                final businesses = DiscoveryFilterHelper.apply(
+                  businesses: rawBusinesses,
+                  filter: filterState,
+                  favoriteIds: favoriteIds,
+                  nextSlotsByBusiness: nextSlotsByBusiness,
+                  minPriceByBusiness: minPriceByBusiness,
+                );
+
+                final completedForRebook = clientBookings
+                    .where((b) => b.status == 'completed')
+                    .toList();
+                final businessesById = {for (final b in rawBusinesses) b.id: b};
+
                 if (businesses.isEmpty) {
                   /*
                   return const SliverFillRemaining(
@@ -779,7 +842,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                               ),
                             ),
                             if (searchQuery.isNotEmpty ||
-                                selectedCategory != 'All') ...[
+                                selectedCategory != 'All' ||
+                                filterState.hasActiveFilters) ...[
                               const SizedBox(height: 14),
                               OutlinedButton.icon(
                                 icon: const Icon(
@@ -806,6 +870,12 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                           )
                                           .state =
                                       'All';
+                                  ref
+                                          .read(
+                                            discoveryFilterProvider.notifier,
+                                          )
+                                          .state =
+                                      const DiscoveryFilterState();
                                 },
                               ),
                             ],
@@ -824,11 +894,30 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                   );
                 }
 
+                final showBookAgainStrip =
+                    completedForRebook.isNotEmpty &&
+                    searchQuery.isEmpty &&
+                    !filterState.hasActiveFilters;
+
                 return SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 80),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate((context, index) {
-                      final business = businesses[index];
+                      if (showBookAgainStrip && index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: BookAgainStrip(
+                            completedBookings: completedForRebook,
+                            businessesById: businessesById,
+                            onBookAgain: (b) => context.push(
+                              '/book/${b.businessId}?rebook=${Uri.encodeQueryComponent(b.id)}',
+                            ),
+                          ),
+                        );
+                      }
+                      final bizIdx = showBookAgainStrip ? index - 1 : index;
+                      final business = businesses[bizIdx];
+                      final nextSlotInfo = nextSlotsByBusiness[business.id];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 18),
                         /*
@@ -867,12 +956,16 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                         ),
                                         */
                                     // Gene - Nov, 22, 2026: Universal storefront fallback icon
-                                    SafeNetworkImage(
-                                      imageUrl: business.bannerUrl,
-                                      height: 150,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                      fallbackIcon: Icons.storefront_rounded,
+                                    // Gene - Dec, 25, 2026: Hero banner transition into BusinessDetailScreen
+                                    Hero(
+                                      tag: 'business-banner-${business.id}',
+                                      child: SafeNetworkImage(
+                                        imageUrl: business.bannerUrl,
+                                        height: 150,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        fallbackIcon: Icons.storefront_rounded,
+                                      ),
                                     ),
                                     Positioned(
                                       top: 12,
@@ -935,6 +1028,15 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                             ),
                                           ],
                                         ),
+                                      ),
+                                    ),
+                                    // Gene - Dec, 25, 2026: synced favorite heart button over bottom-right banner corner
+                                    Positioned(
+                                      bottom: 8,
+                                      right: 8,
+                                      child: FavoriteHeartButton(
+                                        businessId: business.id,
+                                        overlayOnPhoto: true,
                                       ),
                                     ),
                                   ],
@@ -1032,6 +1134,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
+                                        if (nextSlotInfo != null)
+                                          NextSlotBadge(slotInfo: nextSlotInfo),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 10,
@@ -1130,7 +1234,7 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                           ),
                         ),
                       );
-                    }, childCount: businesses.length),
+                    }, childCount: businesses.length + (showBookAgainStrip ? 1 : 0)),
                   ),
                 );
               },

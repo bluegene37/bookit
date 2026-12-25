@@ -1988,4 +1988,9 @@ class DemoData {
       ),
     ];
   }
+
+  // Gene - Dec, 25, 2026: Milestone C seeded favorite business IDs for Demo Sandbox parity
+  static Set<String> get freshFavoriteBusinessIds => {
+    '11111111-1111-1111-1111-111111111111',
+  };
 }

@@ -21,6 +21,8 @@ import '../../services/waitlist_service.dart';
 import '../../services/audit_log_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/dispatch_tracking_service.dart';
+// Gene - Dec, 25, 2026: import favorites service so demo reset refreshes saved businesses
+import '../../services/favorites_service.dart';
 
 class DemoPersonaSwitcherDialog extends ConsumerWidget {
   const DemoPersonaSwitcherDialog({super.key});
@@ -404,6 +406,7 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
               ref.read(chatProvider.notifier).syncFromDemoStore();
               ref.read(dispatchTrackingProvider.notifier).syncFromDemoStore();
               ref.read(auditLogsProvider.notifier).syncFromDemoStore();
+              ref.read(favoritesProvider.notifier).syncFromDemoStore();
               ref.read(authProvider.notifier).resetDemoData();
 
               ScaffoldMessenger.of(context).showSnackBar(

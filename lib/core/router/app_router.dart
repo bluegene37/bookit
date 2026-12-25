@@ -131,6 +131,7 @@ final appRouter = GoRouter(
       },
     ),
     */
+    /*
     // Gene - Dec, 25, 2026: forward optional waitlist_id query param for 1-tap waitlist claim prefill
     GoRoute(
       path: '/book/:id',
@@ -139,6 +140,19 @@ final appRouter = GoRouter(
         return UniversalBookingScreen(
           businessId: id,
           waitlistEntryId: state.uri.queryParameters['waitlist_id'],
+        );
+      },
+    ),
+    */
+    // Gene - Dec, 25, 2026: forward waitlist_id and rebook query params for prefill flows
+    GoRoute(
+      path: '/book/:id',
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        return UniversalBookingScreen(
+          businessId: id,
+          waitlistEntryId: state.uri.queryParameters['waitlist_id'],
+          rebookBookingId: state.uri.queryParameters['rebook'],
         );
       },
     ),

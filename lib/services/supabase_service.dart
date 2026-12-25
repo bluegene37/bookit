@@ -96,6 +96,10 @@ class SupabaseService {
   static final List<AuditLogEntry> mockAuditLogs = List.from(
     DemoData.freshAuditLogs,
   );
+  // Gene - Dec, 25, 2026: Milestone C in-memory demo saved favorites store
+  static final Set<String> mockFavoriteBusinessIds = Set<String>.from(
+    DemoData.freshFavoriteBusinessIds,
+  );
 
   // Gene - Nov, 05, 2026: Reset all in-memory mock datasets to clean fresh seed state
   static void resetToDefaultData() {
@@ -141,6 +145,10 @@ class SupabaseService {
 
     mockAuditLogs.clear();
     mockAuditLogs.addAll(DemoData.freshAuditLogs);
+
+    // Gene - Dec, 25, 2026: reset Milestone C demo saved favorites cleanly
+    mockFavoriteBusinessIds.clear();
+    mockFavoriteBusinessIds.addAll(DemoData.freshFavoriteBusinessIds);
 
     mockCurrentUser = DemoData.demoAdmin;
   }

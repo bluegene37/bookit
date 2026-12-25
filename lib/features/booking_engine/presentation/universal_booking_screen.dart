@@ -32,6 +32,7 @@ import 'steps/client_intake_step.dart';
 import 'steps/booking_confirmation_step.dart';
 import 'steps/payment_checkout_step.dart';
 import '../../../../services/payment_service.dart';
+import '../domain/book_again_helper.dart';
 
 /*
 class UniversalBookingScreen extends ConsumerWidget {
@@ -39,15 +40,17 @@ class UniversalBookingScreen extends ConsumerWidget {
 
   const UniversalBookingScreen({super.key, required this.businessId});
 */
-// Gene - Dec, 25, 2026: accept optional waitlistEntryId query param to prefill priority waitlist claims
+// Gene - Dec, 25, 2026: accept optional waitlistEntryId and rebookBookingId query params for prefill
 class UniversalBookingScreen extends ConsumerStatefulWidget {
   final String businessId;
   final String? waitlistEntryId;
+  final String? rebookBookingId;
 
   const UniversalBookingScreen({
     super.key,
     required this.businessId,
     this.waitlistEntryId,
+    this.rebookBookingId,
   });
 
   @override
@@ -58,6 +61,7 @@ class UniversalBookingScreen extends ConsumerStatefulWidget {
 class _UniversalBookingScreenState
     extends ConsumerState<UniversalBookingScreen> {
   String? _appliedWaitlistId;
+  String? _appliedRebookId;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +167,28 @@ class _UniversalBookingScreenState
                 service: matchedService,
                 staff: matchedStaff,
               );
+            });
+          }
+        }
+
+        // Gene - Dec, 25, 2026: apply one-time Book Again prefill from past booking ID
+        if (widget.rebookBookingId != null &&
+            widget.rebookBookingId!.isNotEmpty &&
+            _appliedRebookId != widget.rebookBookingId &&
+            servicesAsync.hasValue) {
+          final pastBooking = allBookings
+              .where((b) => b.id == widget.rebookBookingId)
+              .firstOrNull;
+          if (pastBooking != null) {
+            final resolution = BookAgainHelper.resolve(
+              pastBooking: pastBooking,
+              activeServices: services,
+              activeStaff: staff,
+            );
+            _appliedRebookId = widget.rebookBookingId;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              wizardNotifier.prefillFromPastBooking(resolution);
             });
           }
         }

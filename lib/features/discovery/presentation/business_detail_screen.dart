@@ -17,6 +17,9 @@ import '../../../core/widgets/safe_network_image.dart';
 import 'widgets/storefront_directions_card.dart';
 // Gene - Nov 07, 2026: Added booking_wizard_provider import to pre-select tapped service and advance to Schedule step
 import '../../booking_engine/providers/booking_wizard_provider.dart';
+// Gene - Dec, 25, 2026: import StorefrontDetailSkeleton and FavoriteHeartButton
+import '../../../core/widgets/shimmer_skeleton.dart';
+import 'widgets/favorite_heart_button.dart';
 
 class BusinessDetailScreen extends ConsumerWidget {
   final String businessId;
@@ -37,8 +40,12 @@ class BusinessDetailScreen extends ConsumerWidget {
         : NeumorphicColors.tealPrimary;
 
     return businessAsync.when(
+      /*
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
+      */
+      // Gene - Dec, 25, 2026: replace raw loading spinner with shimmer skeleton
+      loading: () => const StorefrontDetailSkeleton(),
       /*
       // Gene - Nov, 03, 2026: Raw error string leaked DB/network exception details in BusinessDetailScreen
       error: (e, _) => Scaffold(body: Center(child: Text('Error loading business: $e'))),
@@ -142,6 +149,16 @@ class BusinessDetailScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    // Gene - Dec, 25, 2026: favorite heart toggle in Storefront app bar
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FavoriteHeartButton(
+                          businessId: business.id,
+                          overlayOnPhoto: true,
+                        ),
+                      ),
+                    ],
                     flexibleSpace: FlexibleSpaceBar(
                       /*
                       // Gene - Nov, 03, 2026: Raw Image.network
@@ -152,10 +169,14 @@ class BusinessDetailScreen extends ConsumerWidget {
                       ),
                       */
                       // Gene - Nov, 05, 2026: SafeNetworkImage rendering with fallback icon
-                      background: SafeNetworkImage(
-                        imageUrl: business.bannerUrl,
-                        fit: BoxFit.cover,
-                        fallbackIcon: Icons.local_hospital_rounded,
+                      // Gene - Dec, 25, 2026: Hero banner target matching Discovery card
+                      background: Hero(
+                        tag: 'business-banner-${business.id}',
+                        child: SafeNetworkImage(
+                          imageUrl: business.bannerUrl,
+                          fit: BoxFit.cover,
+                          fallbackIcon: Icons.local_hospital_rounded,
+                        ),
                       ),
                     ),
                   ),

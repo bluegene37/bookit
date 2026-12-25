@@ -1424,6 +1424,40 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                             ),
                                           ),
                                         ],
+                                        // Gene - Dec, 25, 2026: 1-tap Book Again button on completed or cancelled past bookings
+                                        if (booking.status == 'completed' ||
+                                            booking.status == 'cancelled')
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  NeumorphicColors.tealPrimary,
+                                              foregroundColor: Colors.white,
+                                              minimumSize: const Size(48, 48),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.replay_rounded,
+                                              size: 15,
+                                            ),
+                                            label: const Text(
+                                              'Book Again',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            onPressed: () => context.push(
+                                              '/book/${booking.businessId}?rebook=${Uri.encodeQueryComponent(booking.id)}',
+                                            ),
+                                          ),
                                         // Gene - Nov 07, 2026: Duplicate-review guard showing a 'Reviewed ★' badge once a review is submitted
                                         if (booking.status == 'completed') ...[
                                           Builder(
