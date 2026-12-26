@@ -30,6 +30,8 @@ import 'waitlist_service.dart';
 // Gene - Dec, 25, 2026: import audit log and dispatch tracking for reassignment logging and en-route privacy auto-stop
 import 'audit_log_service.dart';
 import 'dispatch_tracking_service.dart';
+// Gene - Dec, 25, 2026: import OfflineMutation for reception offline queue replay
+import 'offline_sync_queue_service.dart';
 
 class BookingNotifier extends StateNotifier<List<Booking>> {
   final Ref? _ref;
@@ -1786,6 +1788,33 @@ class BookingNotifier extends StateNotifier<List<Booking>> {
           b,
     ];
   }
+
+  // Gene - Dec, 25, 2026: execute a queued offline reception mutation during Sync Now replay
+  Future<void> executeOfflineMutation(OfflineMutation mutation) async {
+    switch (mutation.operation) {
+      case 'check_in':
+        await checkInBooking(mutation.bookingId);
+        return;
+      case 'start_service':
+        await startServiceBooking(mutation.bookingId);
+        return;
+      case 'en_route':
+        await markEnRoute(mutation.bookingId);
+        return;
+      case 'arrived':
+        await markArrived(mutation.bookingId);
+        return;
+      case 'complete':
+        await updateBookingStatus(mutation.bookingId, 'completed');
+        return;
+      case 'status_update':
+        final status = mutation.payload['status']?.toString();
+        if (status != null && status.isNotEmpty) {
+          await updateBookingStatus(mutation.bookingId, status);
+        }
+        return;
+    }
+  }
 }
 
 /*
@@ -1933,3 +1962,31 @@ final dateWindowedBookingsProvider =
             !effectiveEnd.isBefore(filter.from);
       }).toList();
     });
+
+// Gene - Dec, 25, 2026: fine-grained .select() providers to avoid full-list rebuilds on scalar UI badges
+final bookingStatusByIdProvider = Provider.family<String?, String>((
+  ref,
+  bookingId,
+) {
+  return ref.watch(
+    bookingsProvider.select((list) {
+      for (final b in list) {
+        if (b.id == bookingId) return b.status;
+      }
+      return null;
+    }),
+  );
+});
+
+final businessPendingBookingCountProvider = Provider.family<int, String>((
+  ref,
+  businessId,
+) {
+  return ref.watch(
+    bookingsProvider.select(
+      (list) => list
+          .where((b) => b.businessId == businessId && b.status == 'pending')
+          .length,
+    ),
+  );
+});

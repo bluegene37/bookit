@@ -334,7 +334,17 @@ final userNotificationsProvider = Provider<List<NotificationItem>>((ref) {
   return filtered.isNotEmpty ? filtered : items;
 });
 
+/*
 final unreadNotificationCountProvider = Provider<int>((ref) {
   final items = ref.watch(userNotificationsProvider);
   return items.where((n) => !n.isRead).length;
+});
+*/
+// Gene - Dec, 25, 2026: narrow rebuilds with .select() so badge widgets only rebuild when unread count changes
+final unreadNotificationCountProvider = Provider<int>((ref) {
+  return ref.watch(
+    userNotificationsProvider.select(
+      (items) => items.where((n) => !n.isRead).length,
+    ),
+  );
 });

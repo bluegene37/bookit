@@ -1,0 +1,61 @@
+{
+  "@@locale": "en",
+  "appTitle": "BookIt - Universal Booking Platform",
+  "@appTitle": {
+    "description": "Application window title"
+  },
+  "exploreTitle": "Available Businesses & Services",
+  "@exploreTitle": {
+    "description": "Discovery directory section title"
+  },
+  "bookAgain": "Book Again",
+  "@bookAgain": {
+    "description": "Quick repeat booking label"
+  },
+  "availableToday": "Available Today",
+  "@availableToday": {
+    "description": "Filter chip for businesses with open slots today"
+  },
+  "homeService": "Home Service",
+  "@homeService": {
+    "description": "Filter chip for home-service providers"
+  },
+  "savedLabel": "Saved",
+  "@savedLabel": {
+    "description": "Filter chip for saved favorites"
+  },
+  "myAppointments": "My Appointments",
+  "@myAppointments": {
+    "description": "Client bookings screen title"
+  },
+  "offlineSyncQueued": "{count, plural, =1{1 offline update queued} other{{count} offline updates queued}}",
+  "@offlineSyncQueued": {
+    "description": "Banner text showing queued offline reception actions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNow": "Sync Now",
+  "@syncNow": {
+    "description": "Button to replay queued offline mutations"
+  },
+  "syncing": "Syncing...",
+  "@syncing": {
+    "description": "Progress label while replaying offline queue"
+  },
+  "clinicTimezoneNote": "All times shown in {timezone}",
+  "@clinicTimezoneNote": {
+    "description": "Explicit clinic timezone banner above booking time slots",
+    "placeholders": {
+      "timezone": {
+        "type": "String"
+      }
+    }
+  },
+  "languageLabel": "Language",
+  "@languageLabel": {
+    "description": "Language selector tooltip"
+  }
+}

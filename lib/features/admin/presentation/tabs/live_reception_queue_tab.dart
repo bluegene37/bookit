@@ -22,6 +22,8 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/chat_service.dart';
 import '../../../../services/dispatch_tracking_service.dart';
 import '../../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
+// Gene - Dec, 25, 2026: import OfflineSyncBanner for queued offline reception updates
+import '../widgets/offline_sync_banner.dart';
 
 class LiveReceptionQueueTab extends ConsumerStatefulWidget {
   final String businessId;
@@ -117,6 +119,13 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
           ),
 
           const SizedBox(height: 18),
+
+          // Gene - Dec, 25, 2026: surface queued offline reception mutations with 1-tap Sync Now replay
+          OfflineSyncBanner(
+            businessId: widget.businessId,
+            onExecuteMutation: (m) =>
+                ref.read(bookingsProvider.notifier).executeOfflineMutation(m),
+          ),
 
           // 2. 4-Column Reactive Swimlane Board
           Expanded(

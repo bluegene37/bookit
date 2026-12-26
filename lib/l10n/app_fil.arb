@@ -1,0 +1,15 @@
+{
+  "@@locale": "fil",
+  "appTitle": "BookIt - Pandaigdigang Platform ng Booking",
+  "exploreTitle": "Mga Available na Negosyo at Serbisyo",
+  "bookAgain": "Mag-book Muli",
+  "availableToday": "Available Ngayon",
+  "homeService": "Home Service",
+  "savedLabel": "Naka-save",
+  "myAppointments": "Mga Appointment Ko",
+  "offlineSyncQueued": "{count, plural, one{{count} offline na update ang nakapila} other{{count} offline na update ang nakapila}}",
+  "syncNow": "I-sync Ngayon",
+  "syncing": "Nagsi-sync...",
+  "clinicTimezoneNote": "Lahat ng oras ay nasa {timezone}",
+  "languageLabel": "Wika"
+}

@@ -27,6 +27,8 @@ import 'widgets/discovery_map_view.dart';
 import '../../../core/widgets/bookit_logo.dart';
 // Gene - Dec, 25, 2026: import Milestone C discovery filters, next-slot badges, favorites, Book Again strip, and shimmers
 import '../../../core/widgets/shimmer_skeleton.dart';
+// Gene - Dec, 25, 2026: import persisted EN/FIL locale switcher
+import '../../../core/l10n/locale_provider.dart';
 import '../../../services/blockout_service.dart';
 import '../../../services/booking_service.dart';
 import '../../../services/favorites_service.dart';
@@ -230,6 +232,22 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                           ref.read(themeModeProvider.notifier).toggleTheme();
                         },
                       ),
+
+                      // Gene - Dec, 25, 2026: compact EN/FIL language toggle in desktop/tablet header
+                      IconButton(
+                        tooltip: 'Switch Language (EN / FIL)',
+                        icon: Text(
+                          ref.watch(localeProvider).languageCode.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                        onPressed: () {
+                          ref.read(localeProvider.notifier).toggleLocale();
+                        },
+                      ),
                     ],
 
                     // Notifications Button with Unread Badge
@@ -306,6 +324,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             DemoPersonaSwitcherDialog.show(context);
                           } else if (value == 'theme') {
                             ref.read(themeModeProvider.notifier).toggleTheme();
+                          } else if (value == 'language') {
+                            ref.read(localeProvider.notifier).toggleLocale();
                           }
                         },
                         itemBuilder: (_) => [
@@ -345,6 +365,18 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                 isDark
                                     ? 'Switch to Light Mode'
                                     : 'Switch to Dark Mode',
+                              ),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'language',
+                            child: ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.translate_rounded),
+                              title: Text(
+                                ref.watch(localeProvider).languageCode == 'en'
+                                    ? 'Switch to Filipino (FIL)'
+                                    : 'Switch to English (EN)',
                               ),
                             ),
                           ),

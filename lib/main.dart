@@ -15,6 +15,9 @@ import 'core/theme/theme_mode_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/utils/app_error_logger.dart';
 import 'services/supabase_service.dart';
+// Gene - Dec, 25, 2026: import generated EN/FIL localizations and persisted localeProvider
+import 'core/l10n/locale_provider.dart';
+import 'l10n/app_localizations.dart';
 
 /*
 // Gene - Nov, 03, 2026: Original main() without path URL strategy
@@ -89,10 +92,25 @@ class BookItApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final locale = ref.watch(localeProvider);
 
+    /*
     return MaterialApp.router(
       title: 'BookIt - Universal Booking Platform',
       debugShowCheckedModeBanner: false,
+      theme: NeumorphicTheme.lightTheme,
+      darkTheme: NeumorphicTheme.darkTheme,
+      themeMode: themeMode,
+      routerConfig: appRouter,
+    );
+    */
+    // Gene - Dec, 25, 2026: enable flutter_localizations (EN + FIL) on root MaterialApp
+    return MaterialApp.router(
+      title: 'BookIt - Universal Booking Platform',
+      debugShowCheckedModeBanner: false,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: NeumorphicTheme.lightTheme,
       darkTheme: NeumorphicTheme.darkTheme,
       themeMode: themeMode,

@@ -18,6 +18,9 @@ import '../../../../models/staff_blockout.dart';
 import '../../domain/recurring_schedule_helper.dart';
 import '../widgets/recurring_series_picker.dart';
 import '../widgets/waitlist_optin_card.dart';
+// Gene - Dec, 25, 2026: import explicit clinic-vs-viewer timezone helper and l10n fallback
+import '../../../../core/l10n/locale_provider.dart';
+import '../../../../core/utils/timezone_display_helper.dart';
 
 /*
 class SlotTimePickerStep extends StatelessWidget {
@@ -611,6 +614,49 @@ class _SlotTimePickerStepState extends State<SlotTimePickerStep> {
             ),
           ],
           const SizedBox(height: 12),
+
+          // Gene - Dec, 25, 2026: show explicit clinic timezone and viewer conversion when offsets differ
+          Builder(
+            builder: (context) {
+              final clinicTz = TimezoneDisplayHelper.resolveForBusiness(
+                business,
+              );
+              final tzNote =
+                  context.l10nOrNull?.clinicTimezoneNote(
+                    clinicTz.displayWithOffset,
+                  ) ??
+                  'All times shown in ${clinicTz.displayWithOffset}';
+              final selectedConverted = selectedSlot != null
+                  ? TimezoneDisplayHelper.formatSlotWithTimezone(
+                      selectedSlot.startTime,
+                      business: business,
+                    )
+                  : null;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    Icon(Icons.public_rounded, size: 14, color: accent),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        selectedConverted != null
+                            ? '$tzNote · Selected: $selectedConverted'
+                            : tzNote,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? NeumorphicColors.darkTextSecondary
+                              : NeumorphicColors.lightTextSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
 
           if (_loadingLiveSlots) ...[
             const Padding(

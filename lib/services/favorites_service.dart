@@ -137,9 +137,18 @@ final favoritesProvider = StateNotifierProvider<FavoritesNotifier, Set<String>>(
   },
 );
 
+/*
 final isBusinessFavoriteProvider = Provider.family<bool, String>((
   ref,
   businessId,
 ) {
   return ref.watch(favoritesProvider).contains(businessId);
+});
+*/
+// Gene - Dec, 25, 2026: use .select() so toggling one business does not rebuild every other card heart
+final isBusinessFavoriteProvider = Provider.family<bool, String>((
+  ref,
+  businessId,
+) {
+  return ref.watch(favoritesProvider.select((ids) => ids.contains(businessId)));
 });

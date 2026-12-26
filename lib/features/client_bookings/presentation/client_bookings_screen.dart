@@ -1,7 +1,8 @@
 // Gene - Nov, 03, 2026: Appointments Hub for Clients (Upcoming & Past Bookings with status management)
 import 'package:flutter/material.dart';
 // Gene - Dec, 01, 2026: Added Clipboard import for 1-tap Condo Guard Gate Pass copying & BusinessStaff lookup
-import 'package:flutter/services.dart';
+// import 'package:flutter/services.dart';
+// Gene - Dec, 25, 2026: Clipboard usage moved to extracted home_service_safety_dialogs.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -38,6 +39,8 @@ import '../../../services/chat_service.dart';
 import '../../../services/dispatch_tracking_service.dart';
 import '../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
 import 'widgets/live_dispatch_tracker_card.dart';
+// Gene - Dec, 25, 2026: delegate Gate Pass modal to extracted HomeServiceSafetyDialogs
+import 'widgets/home_service_safety_dialogs.dart';
 
 class ClientBookingsScreen extends ConsumerStatefulWidget {
   // Gene - Dec, 23, 2026: accept checkout return, highlight, and reschedule query params
@@ -169,160 +172,161 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   }
 
   // Gene - Dec, 01, 2026: Gate Pass / Verified Provider ID modal with 1-tap copy for condo admin/guards & Safety SOS dialog
-  void _showGatePassDialog(
-    BuildContext context,
-    Booking booking,
-    BusinessStaff? staff,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark
-        ? NeumorphicColors.tealLight
-        : NeumorphicColors.tealPrimary;
-    final providerName =
-        staff?.name ?? booking.staffName ?? 'Assigned Verified Provider';
-    final badges = staff?.verifiedBadges ?? const ['ID Verified'];
-    final plate = staff?.vehiclePlate;
-    final vehicle = staff?.vehicleType;
-    final addr = booking.parsedServiceAddress;
-    final guardText = StringBuffer()
-      ..writeln('BOOKIT VERIFIED PROVIDER GATE PASS')
-      ..writeln(
-        'Service: ${booking.serviceName ?? 'Home Service'} (${booking.businessName ?? ''})',
-      )
-      ..writeln('Provider: $providerName')
-      ..writeln('Verification: ${badges.join(', ')}')
-      ..writeln(
-        plate != null && plate.isNotEmpty
-            ? 'Vehicle / Plate: ${vehicle ?? 'Vehicle'} ($plate)'
-            : 'Arrival Mode: ${vehicle ?? 'Foot / Commute'}',
-      )
-      ..writeln('Destination: ${addr.singleLineSummary}')
-      ..writeln('Schedule: ${booking.formattedSchedule}');
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.badge_outlined, color: accent),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'Verified Provider Gate Pass',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                providerName,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (staff?.specialty != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  staff!.specialty!,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: accent,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: badges
-                    .map(
-                      (b) => Chip(
-                        avatar: Icon(
-                          Icons.verified_rounded,
-                          size: 14,
-                          color: NeumorphicColors.successFor(isDark),
-                        ),
-                        label: Text(
-                          b,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    )
-                    .toList(),
-              ),
-              const SizedBox(height: 10),
-              if (plate != null && plate.isNotEmpty)
-                Text(
-                  'Vehicle / Plate #: ${vehicle ?? ''} • $plate',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                )
-              else if (vehicle != null && vehicle.isNotEmpty)
-                Text(
-                  'Transport: $vehicle',
-                  style: const TextStyle(fontSize: 13),
-                ),
-              if (addr.singleLineSummary.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Address: ${addr.singleLineSummary}',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              ],
-              if (booking.arrivalPin != null &&
-                  booking.arrivalPin!.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Your Doorstep Arrival PIN: ${booking.arrivalPin} (Do not include in guard pass — share only in person).',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Close'),
-          ),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Copy for Condo Guard'),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: guardText.toString()));
-              Navigator.pop(dialogCtx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text(
-                    'Gate Pass details copied for condo admin / guard!',
-                  ),
-                  backgroundColor: accent,
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
+  // Gene - Dec, 25, 2026: extracted Gate Pass modal into widgets/home_service_safety_dialogs.dart
+  //   void _showGatePassDialog(
+  //     BuildContext context,
+  //     Booking booking,
+  //     BusinessStaff? staff,
+  //   ) {
+  //     final isDark = Theme.of(context).brightness == Brightness.dark;
+  //     final accent = isDark
+  //         ? NeumorphicColors.tealLight
+  //         : NeumorphicColors.tealPrimary;
+  //     final providerName =
+  //         staff?.name ?? booking.staffName ?? 'Assigned Verified Provider';
+  //     final badges = staff?.verifiedBadges ?? const ['ID Verified'];
+  //     final plate = staff?.vehiclePlate;
+  //     final vehicle = staff?.vehicleType;
+  //     final addr = booking.parsedServiceAddress;
+  //     final guardText = StringBuffer()
+  //       ..writeln('BOOKIT VERIFIED PROVIDER GATE PASS')
+  //       ..writeln(
+  //         'Service: ${booking.serviceName ?? 'Home Service'} (${booking.businessName ?? ''})',
+  //       )
+  //       ..writeln('Provider: $providerName')
+  //       ..writeln('Verification: ${badges.join(', ')}')
+  //       ..writeln(
+  //         plate != null && plate.isNotEmpty
+  //             ? 'Vehicle / Plate: ${vehicle ?? 'Vehicle'} ($plate)'
+  //             : 'Arrival Mode: ${vehicle ?? 'Foot / Commute'}',
+  //       )
+  //       ..writeln('Destination: ${addr.singleLineSummary}')
+  //       ..writeln('Schedule: ${booking.formattedSchedule}');
+  //
+  //     showDialog(
+  //       context: context,
+  //       builder: (dialogCtx) => AlertDialog(
+  //         title: Row(
+  //           children: [
+  //             Icon(Icons.badge_outlined, color: accent),
+  //             const SizedBox(width: 8),
+  //             const Expanded(
+  //               child: Text(
+  //                 'Verified Provider Gate Pass',
+  //                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+  //               ),
+  //             ),
+  //           ],
+  //         ),
+  //         content: SingleChildScrollView(
+  //           child: Column(
+  //             mainAxisSize: MainAxisSize.min,
+  //             crossAxisAlignment: CrossAxisAlignment.start,
+  //             children: [
+  //               Text(
+  //                 providerName,
+  //                 style: const TextStyle(
+  //                   fontSize: 16,
+  //                   fontWeight: FontWeight.w800,
+  //                 ),
+  //               ),
+  //               if (staff?.specialty != null) ...[
+  //                 const SizedBox(height: 2),
+  //                 Text(
+  //                   staff!.specialty!,
+  //                   style: TextStyle(
+  //                     fontSize: 12.5,
+  //                     color: accent,
+  //                     fontWeight: FontWeight.w600,
+  //                   ),
+  //                 ),
+  //               ],
+  //               const SizedBox(height: 10),
+  //               Wrap(
+  //                 spacing: 6,
+  //                 runSpacing: 6,
+  //                 children: badges
+  //                     .map(
+  //                       (b) => Chip(
+  //                         avatar: Icon(
+  //                           Icons.verified_rounded,
+  //                           size: 14,
+  //                           color: NeumorphicColors.successFor(isDark),
+  //                         ),
+  //                         label: Text(
+  //                           b,
+  //                           style: const TextStyle(
+  //                             fontSize: 11,
+  //                             fontWeight: FontWeight.w600,
+  //                           ),
+  //                         ),
+  //                         visualDensity: VisualDensity.compact,
+  //                       ),
+  //                     )
+  //                     .toList(),
+  //               ),
+  //               const SizedBox(height: 10),
+  //               if (plate != null && plate.isNotEmpty)
+  //                 Text(
+  //                   'Vehicle / Plate #: ${vehicle ?? ''} • $plate',
+  //                   style: const TextStyle(
+  //                     fontSize: 13,
+  //                     fontWeight: FontWeight.w600,
+  //                   ),
+  //                 )
+  //               else if (vehicle != null && vehicle.isNotEmpty)
+  //                 Text(
+  //                   'Transport: $vehicle',
+  //                   style: const TextStyle(fontSize: 13),
+  //                 ),
+  //               if (addr.singleLineSummary.isNotEmpty) ...[
+  //                 const SizedBox(height: 6),
+  //                 Text(
+  //                   'Address: ${addr.singleLineSummary}',
+  //                   style: const TextStyle(fontSize: 12.5),
+  //                 ),
+  //               ],
+  //               if (booking.arrivalPin != null &&
+  //                   booking.arrivalPin!.isNotEmpty) ...[
+  //                 const SizedBox(height: 10),
+  //                 Text(
+  //                   'Your Doorstep Arrival PIN: ${booking.arrivalPin} (Do not include in guard pass — share only in person).',
+  //                   style: TextStyle(
+  //                     fontSize: 12,
+  //                     fontWeight: FontWeight.w700,
+  //                     color: accent,
+  //                   ),
+  //                 ),
+  //               ],
+  //             ],
+  //           ),
+  //         ),
+  //         actions: [
+  //           TextButton(
+  //             onPressed: () => Navigator.pop(dialogCtx),
+  //             child: const Text('Close'),
+  //           ),
+  //           ElevatedButton.icon(
+  //             icon: const Icon(Icons.copy_rounded, size: 16),
+  //             label: const Text('Copy for Condo Guard'),
+  //             onPressed: () {
+  //               Clipboard.setData(ClipboardData(text: guardText.toString()));
+  //               Navigator.pop(dialogCtx);
+  //               ScaffoldMessenger.of(context).showSnackBar(
+  //                 SnackBar(
+  //                   content: const Text(
+  //                     'Gate Pass details copied for condo admin / guard!',
+  //                   ),
+  //                   backgroundColor: accent,
+  //                 ),
+  //               );
+  //             },
+  //           ),
+  //         ],
+  //       ),
+  //     );
+  //   }
+  //
   // Gene - December, 2, 2026: Delegate SOS & Cancel dialogs to dedicated StatefulWidgets ensuring controller disposal & error handling (#36)
   void _showSafetySosDialog(BuildContext context, Booking booking) {
     showDialog(
@@ -1120,11 +1124,20 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                                     48,
                                                   ),
                                                 ),
+                                                /*
                                                 onPressed: () =>
                                                     _showGatePassDialog(
                                                       context,
                                                       booking,
                                                       matchedStaff,
+                                                    ),
+                                                */
+                                                // Gene - Dec, 25, 2026: delegate Gate Pass modal to extracted HomeServiceSafetyDialogs
+                                                onPressed: () =>
+                                                    HomeServiceSafetyDialogs.showGatePassDialog(
+                                                      context,
+                                                      booking: booking,
+                                                      staff: matchedStaff,
                                                     ),
                                               );
                                             },

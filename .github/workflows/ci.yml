@@ -50,3 +50,7 @@ jobs:
 
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/**/*.ts
+
+      # Gene - Dec, 25, 2026: run automated Deno unit tests for shared Edge Function helpers
+      - name: Run Supabase Edge Function unit tests
+        run: deno test --allow-env supabase/functions/

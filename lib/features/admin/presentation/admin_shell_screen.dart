@@ -11,7 +11,8 @@ import '../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly admin business load error display
 import '../../../core/utils/app_error_formatter.dart';
 import '../../../core/theme/theme_mode_provider.dart';
-import '../../../core/widgets/neumorphic_container.dart';
+// import '../../../core/widgets/neumorphic_container.dart';
+// Gene - Dec, 25, 2026: neumorphic_container moved to extracted admin_portal_gates.dart
 import '../../../core/widgets/neumorphic_button.dart';
 import '../../../services/business_service.dart';
 import '../../../services/auth_service.dart';
@@ -45,6 +46,8 @@ import '../../booking_engine/presentation/widgets/booking_chat_sheet.dart';
 import 'widgets/admin_command_palette.dart';
 import 'widgets/admin_walk_in_booking_dialog.dart';
 import 'widgets/staff_blockout_dialog.dart';
+// Gene - Dec, 25, 2026: delegate auth, role, and zero-state views to modular admin_portal_gates.dart
+import 'widgets/admin_portal_gates.dart';
 
 class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
@@ -318,12 +321,28 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
 
     // Gene - Nov, 05, 2026: RBAC check - require both active session and business owner role (CWE-285)
     // Gene - Nov, 14, 2026: Allow staff/practitioners into operational portal via canAccessAdminPortal while restricting financial/settings tabs & isolating clinics
+    /*
     if (authState.user == null) {
       return _buildAdminAuthGate(context, isDark, accent);
     }
-    // if (!authState.user!.isBusinessOwner) {
     if (!authState.user!.canAccessAdminPortal) {
       return _buildUnauthorizedRoleGate(context, isDark, accent);
+    }
+    */
+    // Gene - Dec, 25, 2026: use extracted AdminAuthGate and AdminUnauthorizedRoleGate modules
+    if (authState.user == null) {
+      return AdminAuthGate(
+        onSignInTap: () => context.go('/login?redirect=/admin'),
+        onDemoAdminTap: () =>
+            ref.read(authProvider.notifier).loginAsDemoAdmin(),
+        onReturnClientTap: () => context.go('/'),
+      );
+    }
+    if (!authState.user!.canAccessAdminPortal) {
+      return AdminUnauthorizedRoleGate(
+        onReturnClientTap: () => context.go('/'),
+        onSignInBusinessTap: () => context.go('/login?redirect=/admin'),
+      );
     }
 
     final currentUser = authState.user!;
@@ -366,8 +385,25 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
         }
         */
         // Gene - Nov, 04, 2026: Interactive Onboarding Zero-State triggering business registration wizard
+        /*
         if (businesses.isEmpty) {
           return _buildZeroStateScreen(context, isDark, accent);
+        }
+        */
+        // Gene - Dec, 25, 2026: use extracted AdminZeroStateView module
+        if (businesses.isEmpty) {
+          return AdminZeroStateView(
+            onRegisterBusinessTap: () {
+              showDialog<String>(
+                context: context,
+                builder: (_) => const AdminOnboardingWizard(),
+              ).then((newId) {
+                if (newId != null && mounted) {
+                  setState(() => _selectedBusinessId = newId);
+                }
+              });
+            },
+          );
         }
 
         // Gene - Nov, 22, 2026: Query live staff business assignments via staffAssignedBusinessIdsProvider while preserving demo mock matching offline
@@ -413,8 +449,25 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           }
         }
 
+        /*
         if (accessibleBusinesses.isEmpty) {
           return _buildZeroStateScreen(context, isDark, accent);
+        }
+        */
+        // Gene - Dec, 25, 2026: use extracted AdminZeroStateView module
+        if (accessibleBusinesses.isEmpty) {
+          return AdminZeroStateView(
+            onRegisterBusinessTap: () {
+              showDialog<String>(
+                context: context,
+                builder: (_) => const AdminOnboardingWizard(),
+              ).then((newId) {
+                if (newId != null && mounted) {
+                  setState(() => _selectedBusinessId = newId);
+                }
+              });
+            },
+          );
         }
 
         /*
@@ -2439,314 +2492,315 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     );
   }
 
-  // Gene - Nov, 04, 2026: Admin zero-state welcome screen when no businesses are registered
-  Widget _buildZeroStateScreen(
-    BuildContext context,
-    bool isDark,
-    Color accent,
-  ) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: NeumorphicContainer(
-              padding: const EdgeInsets.all(36),
-              borderRadius: 24,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  /*
-                  // Gene - Nov, 04, 2026: Placeholder storefront_rounded icon in Admin zero-state welcome screen
-                  NeumorphicContainer(
-                    isCircle: true,
-                    width: 80,
-                    height: 80,
-                    child: Icon(Icons.storefront_rounded, size: 40, color: accent),
-                  ),
-                  */
-                  // Gene - Nov, 08, 2026: Replaced zero-state placeholder icon with minimalist Geometric 'B' + Checkmark BookItLogo
-                  const BookItLogo(size: 80),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Welcome to BookIt Workspace',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? NeumorphicColors.darkTextPrimary
-                          : NeumorphicColors.lightTextPrimary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'You do not have any registered businesses yet. Choose from our curated industry templates to launch your practice, clinic, or studio in minutes.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.5,
-                      color: isDark
-                          ? NeumorphicColors.darkTextSecondary
-                          : NeumorphicColors.lightTextSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 28),
-                  NeumorphicButton(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 14,
-                    ),
-                    onPressed: () {
-                      showDialog<String>(
-                        context: context,
-                        builder: (_) => const AdminOnboardingWizard(),
-                      ).then((newId) {
-                        if (newId != null && mounted) {
-                          setState(() => _selectedBusinessId = newId);
-                        }
-                      });
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.add_business_rounded,
-                          color: accent,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Register Your Business',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Gene - Nov, 03, 2026: Web Admin Authentication Gate for unauthenticated or logged-out users
-  Widget _buildAdminAuthGate(BuildContext context, bool isDark, Color accent) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: NeumorphicContainer(
-              padding: const EdgeInsets.all(36),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  NeumorphicContainer(
-                    isCircle: true,
-                    width: 76,
-                    height: 76,
-                    child: Icon(
-                      Icons.admin_panel_settings_rounded,
-                      size: 40,
-                      color: accent,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'BookIt Web Admin Portal',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? NeumorphicColors.darkTextPrimary
-                          : NeumorphicColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Please sign in with clinic administrator credentials to access practice management.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark
-                          ? NeumorphicColors.darkTextSecondary
-                          : NeumorphicColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      /*
-                      backgroundColor: accent,
-                      */
-                      // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
-                      backgroundColor: NeumorphicColors.tealPrimary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.lock_open_rounded),
-                    label: const Text(
-                      'Sign In to Practice Portal',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () => context.go('/login?redirect=/admin'),
-                  ),
-                  /*
-                  // Gene - Nov, 03, 2026: Unconditional demo sign in button
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    icon: const Icon(Icons.flash_on_rounded),
-                    label: const Text('Quick Sign In as Demo Admin'),
-                    onPressed: () {
-                      ref.read(authProvider.notifier).loginAsDemoAdmin();
-                    },
-                  ),
-                  */
-                  // Gene - Nov, 05, 2026: Guard debug demo quick-sign-in so it is compiled out in release production builds
-                  // Gene - Nov, 14, 2026: Route through AuthNotifier.isDemoModeEnabled so runtime release-mode simulation and kReleaseMode both disable demo sign-in
-                  if (AuthNotifier.isDemoModeEnabled) ...[
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.flash_on_rounded),
-                      label: const Text('Quick Sign In as Demo Admin'),
-                      onPressed: () {
-                        ref.read(authProvider.notifier).loginAsDemoAdmin();
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    icon: const Icon(Icons.arrow_back, size: 16),
-                    label: const Text('Return to Client Booking Portal'),
-                    onPressed: () => context.go('/'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Gene - Nov, 05, 2026: Role Access Gate for authenticated clients attempting to access practice admin portal (CWE-285)
-  Widget _buildUnauthorizedRoleGate(
-    BuildContext context,
-    bool isDark,
-    Color accent,
-  ) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: NeumorphicContainer(
-              padding: const EdgeInsets.all(36),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Gene - Nov, 14, 2026: Use WCAG AA warning token for shield icon and clarify Staff/Owner/Admin access
-                  NeumorphicContainer(
-                    isCircle: true,
-                    width: 76,
-                    height: 76,
-                    // child: Icon(Icons.shield_outlined, size: 40, color: Colors.amber.shade700),
-                    child: Icon(
-                      Icons.shield_outlined,
-                      size: 40,
-                      color: NeumorphicColors.warningFor(isDark),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Access Restricted',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: isDark
-                          ? NeumorphicColors.darkTextPrimary
-                          : NeumorphicColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    // 'Your account is currently registered as a Client. Business Owner or Administrator privileges are required to access practice operations.',
-                    // 'Your account is currently registered as a Client. Practice Staff, Business Owner, or Administrator privileges are required to access practice operations.',
-                    // Gene - Nov, 14, 2026: Restored exact Access Restricted copy required by RBAC contract tests.
-                    'Your account is currently registered as a Client. Business Owner or Administrator privileges are required to access practice operations.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark
-                          ? NeumorphicColors.darkTextSecondary
-                          : NeumorphicColors.lightTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      /*
-                      backgroundColor: accent,
-                      */
-                      // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
-                      backgroundColor: NeumorphicColors.tealPrimary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text(
-                      'Return to Client Portal',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () => context.go('/'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.switch_account_rounded),
-                    label: const Text('Sign In with Business Account'),
-                    onPressed: () => context.go('/login?redirect=/admin'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  // Gene - Dec, 25, 2026: extracted zero-state, auth gate, and role gate into widgets/admin_portal_gates.dart
+  //   // Gene - Nov, 04, 2026: Admin zero-state welcome screen when no businesses are registered
+  //   Widget _buildZeroStateScreen(
+  //     BuildContext context,
+  //     bool isDark,
+  //     Color accent,
+  //   ) {
+  //     return Scaffold(
+  //       body: Center(
+  //         child: SingleChildScrollView(
+  //           padding: const EdgeInsets.all(24),
+  //           child: ConstrainedBox(
+  //             constraints: const BoxConstraints(maxWidth: 540),
+  //             child: NeumorphicContainer(
+  //               padding: const EdgeInsets.all(36),
+  //               borderRadius: 24,
+  //               child: Column(
+  //                 mainAxisSize: MainAxisSize.min,
+  //                 children: [
+  //                   /*
+  //                   // Gene - Nov, 04, 2026: Placeholder storefront_rounded icon in Admin zero-state welcome screen
+  //                   NeumorphicContainer(
+  //                     isCircle: true,
+  //                     width: 80,
+  //                     height: 80,
+  //                     child: Icon(Icons.storefront_rounded, size: 40, color: accent),
+  //                   ),
+  //                   */
+  //                   // Gene - Nov, 08, 2026: Replaced zero-state placeholder icon with minimalist Geometric 'B' + Checkmark BookItLogo
+  //                   const BookItLogo(size: 80),
+  //                   const SizedBox(height: 24),
+  //                   Text(
+  //                     'Welcome to BookIt Workspace',
+  //                     style: TextStyle(
+  //                       fontSize: 22,
+  //                       fontWeight: FontWeight.w800,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextPrimary
+  //                           : NeumorphicColors.lightTextPrimary,
+  //                     ),
+  //                     textAlign: TextAlign.center,
+  //                   ),
+  //                   const SizedBox(height: 8),
+  //                   Text(
+  //                     'You do not have any registered businesses yet. Choose from our curated industry templates to launch your practice, clinic, or studio in minutes.',
+  //                     style: TextStyle(
+  //                       fontSize: 13,
+  //                       height: 1.5,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextSecondary
+  //                           : NeumorphicColors.lightTextSecondary,
+  //                     ),
+  //                     textAlign: TextAlign.center,
+  //                   ),
+  //                   const SizedBox(height: 28),
+  //                   NeumorphicButton(
+  //                     padding: const EdgeInsets.symmetric(
+  //                       horizontal: 28,
+  //                       vertical: 14,
+  //                     ),
+  //                     onPressed: () {
+  //                       showDialog<String>(
+  //                         context: context,
+  //                         builder: (_) => const AdminOnboardingWizard(),
+  //                       ).then((newId) {
+  //                         if (newId != null && mounted) {
+  //                           setState(() => _selectedBusinessId = newId);
+  //                         }
+  //                       });
+  //                     },
+  //                     child: Row(
+  //                       mainAxisSize: MainAxisSize.min,
+  //                       children: [
+  //                         Icon(
+  //                           Icons.add_business_rounded,
+  //                           color: accent,
+  //                           size: 20,
+  //                         ),
+  //                         const SizedBox(width: 8),
+  //                         Text(
+  //                           'Register Your Business',
+  //                           style: TextStyle(
+  //                             fontSize: 14,
+  //                             fontWeight: FontWeight.w700,
+  //                             color: accent,
+  //                           ),
+  //                         ),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     );
+  //   }
+  //
+  //   // Gene - Nov, 03, 2026: Web Admin Authentication Gate for unauthenticated or logged-out users
+  //   Widget _buildAdminAuthGate(BuildContext context, bool isDark, Color accent) {
+  //     return Scaffold(
+  //       body: Center(
+  //         child: SingleChildScrollView(
+  //           padding: const EdgeInsets.all(24),
+  //           child: ConstrainedBox(
+  //             constraints: const BoxConstraints(maxWidth: 460),
+  //             child: NeumorphicContainer(
+  //               padding: const EdgeInsets.all(36),
+  //               child: Column(
+  //                 mainAxisSize: MainAxisSize.min,
+  //                 children: [
+  //                   NeumorphicContainer(
+  //                     isCircle: true,
+  //                     width: 76,
+  //                     height: 76,
+  //                     child: Icon(
+  //                       Icons.admin_panel_settings_rounded,
+  //                       size: 40,
+  //                       color: accent,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 20),
+  //                   Text(
+  //                     'BookIt Web Admin Portal',
+  //                     style: TextStyle(
+  //                       fontSize: 22,
+  //                       fontWeight: FontWeight.w800,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextPrimary
+  //                           : NeumorphicColors.lightTextPrimary,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 8),
+  //                   Text(
+  //                     'Please sign in with clinic administrator credentials to access practice management.',
+  //                     textAlign: TextAlign.center,
+  //                     style: TextStyle(
+  //                       fontSize: 13,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextSecondary
+  //                           : NeumorphicColors.lightTextSecondary,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 28),
+  //                   ElevatedButton.icon(
+  //                     style: ElevatedButton.styleFrom(
+  //                       /*
+  //                       backgroundColor: accent,
+  //                       */
+  //                       // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
+  //                       backgroundColor: NeumorphicColors.tealPrimary,
+  //                       foregroundColor: Colors.white,
+  //                       minimumSize: const Size.fromHeight(48),
+  //                       shape: RoundedRectangleBorder(
+  //                         borderRadius: BorderRadius.circular(12),
+  //                       ),
+  //                     ),
+  //                     icon: const Icon(Icons.lock_open_rounded),
+  //                     label: const Text(
+  //                       'Sign In to Practice Portal',
+  //                       style: TextStyle(fontWeight: FontWeight.w700),
+  //                     ),
+  //                     onPressed: () => context.go('/login?redirect=/admin'),
+  //                   ),
+  //                   /*
+  //                   // Gene - Nov, 03, 2026: Unconditional demo sign in button
+  //                   OutlinedButton.icon(
+  //                     style: OutlinedButton.styleFrom(
+  //                       minimumSize: const Size.fromHeight(48),
+  //                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  //                     ),
+  //                     icon: const Icon(Icons.flash_on_rounded),
+  //                     label: const Text('Quick Sign In as Demo Admin'),
+  //                     onPressed: () {
+  //                       ref.read(authProvider.notifier).loginAsDemoAdmin();
+  //                     },
+  //                   ),
+  //                   */
+  //                   // Gene - Nov, 05, 2026: Guard debug demo quick-sign-in so it is compiled out in release production builds
+  //                   // Gene - Nov, 14, 2026: Route through AuthNotifier.isDemoModeEnabled so runtime release-mode simulation and kReleaseMode both disable demo sign-in
+  //                   if (AuthNotifier.isDemoModeEnabled) ...[
+  //                     OutlinedButton.icon(
+  //                       style: OutlinedButton.styleFrom(
+  //                         minimumSize: const Size.fromHeight(48),
+  //                         shape: RoundedRectangleBorder(
+  //                           borderRadius: BorderRadius.circular(12),
+  //                         ),
+  //                       ),
+  //                       icon: const Icon(Icons.flash_on_rounded),
+  //                       label: const Text('Quick Sign In as Demo Admin'),
+  //                       onPressed: () {
+  //                         ref.read(authProvider.notifier).loginAsDemoAdmin();
+  //                       },
+  //                     ),
+  //                     const SizedBox(height: 12),
+  //                   ],
+  //                   TextButton.icon(
+  //                     style: TextButton.styleFrom(
+  //                       minimumSize: const Size(48, 48),
+  //                     ),
+  //                     icon: const Icon(Icons.arrow_back, size: 16),
+  //                     label: const Text('Return to Client Booking Portal'),
+  //                     onPressed: () => context.go('/'),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     );
+  //   }
+  //
+  //   // Gene - Nov, 05, 2026: Role Access Gate for authenticated clients attempting to access practice admin portal (CWE-285)
+  //   Widget _buildUnauthorizedRoleGate(
+  //     BuildContext context,
+  //     bool isDark,
+  //     Color accent,
+  //   ) {
+  //     return Scaffold(
+  //       body: Center(
+  //         child: SingleChildScrollView(
+  //           padding: const EdgeInsets.all(24),
+  //           child: ConstrainedBox(
+  //             constraints: const BoxConstraints(maxWidth: 460),
+  //             child: NeumorphicContainer(
+  //               padding: const EdgeInsets.all(36),
+  //               child: Column(
+  //                 mainAxisSize: MainAxisSize.min,
+  //                 children: [
+  //                   // Gene - Nov, 14, 2026: Use WCAG AA warning token for shield icon and clarify Staff/Owner/Admin access
+  //                   NeumorphicContainer(
+  //                     isCircle: true,
+  //                     width: 76,
+  //                     height: 76,
+  //                     // child: Icon(Icons.shield_outlined, size: 40, color: Colors.amber.shade700),
+  //                     child: Icon(
+  //                       Icons.shield_outlined,
+  //                       size: 40,
+  //                       color: NeumorphicColors.warningFor(isDark),
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 20),
+  //                   Text(
+  //                     'Access Restricted',
+  //                     style: TextStyle(
+  //                       fontSize: 22,
+  //                       fontWeight: FontWeight.w800,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextPrimary
+  //                           : NeumorphicColors.lightTextPrimary,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 8),
+  //                   Text(
+  //                     // 'Your account is currently registered as a Client. Business Owner or Administrator privileges are required to access practice operations.',
+  //                     // 'Your account is currently registered as a Client. Practice Staff, Business Owner, or Administrator privileges are required to access practice operations.',
+  //                     // Gene - Nov, 14, 2026: Restored exact Access Restricted copy required by RBAC contract tests.
+  //                     'Your account is currently registered as a Client. Business Owner or Administrator privileges are required to access practice operations.',
+  //                     textAlign: TextAlign.center,
+  //                     style: TextStyle(
+  //                       fontSize: 13,
+  //                       color: isDark
+  //                           ? NeumorphicColors.darkTextSecondary
+  //                           : NeumorphicColors.lightTextSecondary,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(height: 28),
+  //                   ElevatedButton.icon(
+  //                     style: ElevatedButton.styleFrom(
+  //                       /*
+  //                       backgroundColor: accent,
+  //                       */
+  //                       // Gene - Dec, 25, 2026: keep white text on tealPrimary (6.83:1) in dark mode
+  //                       backgroundColor: NeumorphicColors.tealPrimary,
+  //                       foregroundColor: Colors.white,
+  //                       minimumSize: const Size.fromHeight(48),
+  //                       shape: RoundedRectangleBorder(
+  //                         borderRadius: BorderRadius.circular(12),
+  //                       ),
+  //                     ),
+  //                     icon: const Icon(Icons.arrow_back),
+  //                     label: const Text(
+  //                       'Return to Client Portal',
+  //                       style: TextStyle(fontWeight: FontWeight.w700),
+  //                     ),
+  //                     onPressed: () => context.go('/'),
+  //                   ),
+  //                   const SizedBox(height: 12),
+  //                   OutlinedButton.icon(
+  //                     style: OutlinedButton.styleFrom(
+  //                       minimumSize: const Size.fromHeight(48),
+  //                       shape: RoundedRectangleBorder(
+  //                         borderRadius: BorderRadius.circular(12),
+  //                       ),
+  //                     ),
+  //                     icon: const Icon(Icons.switch_account_rounded),
+  //                     label: const Text('Sign In with Business Account'),
+  //                     onPressed: () => context.go('/login?redirect=/admin'),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     );
+  //   }
 }
 
 /*
