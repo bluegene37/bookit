@@ -1947,7 +1947,9 @@ ALTER TABLE public.business_staff
 -- 3. PRIVATE KYC DOCUMENTS VAULT (RA 10173 SENSITIVE PERSONAL INFO)
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS public.staff_kyc_documents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    -- id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    -- Gene - Dec, 26, 2026: use core Postgres gen_random_uuid() instead of schema-scoped uuid-ossp
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     staff_id UUID NOT NULL REFERENCES public.business_staff(id) ON DELETE CASCADE,
     business_id UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
     doc_type TEXT NOT NULL CHECK (
@@ -2001,7 +2003,9 @@ WITH CHECK (
 -- 4. SAFETY INCIDENTS LOG (SOS & DISPATCH CHECK-IN MONITORING)
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS public.safety_incidents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    -- id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    -- Gene - Dec, 26, 2026: use core Postgres gen_random_uuid() instead of schema-scoped uuid-ossp
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     booking_id UUID NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
     business_id UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
     reporter_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
