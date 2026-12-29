@@ -23,9 +23,12 @@ import 'package:bookit/features/client_bookings/presentation/client_bookings_scr
 import 'package:bookit/features/discovery/presentation/business_detail_screen.dart';
 import 'package:bookit/features/discovery/presentation/home_discovery_screen.dart';
 import 'package:bookit/features/notifications/presentation/notifications_screen.dart';
+import 'package:bookit/models/notification_item.dart';
 import 'package:bookit/models/payment.dart';
 import 'package:bookit/models/user_profile.dart';
 import 'package:bookit/services/auth_service.dart';
+import 'package:bookit/services/notification_service.dart';
+import 'package:bookit/services/supabase_service.dart';
 
 class _ViewportProfile {
   final String label;
@@ -757,6 +760,41 @@ void main() {
         await _assertScreenMatrixCell(
           tester: tester,
           screenName: 'NotificationsScreen',
+          builder: (_) => const NotificationsScreen(),
+        );
+      },
+    );
+
+    // Gene - Dec, 29, 2026: keep non-today timestamps tested on narrow 1.5x screens regardless of clock hour
+    testWidgets(
+      'Matrix: NotificationsScreen non-today date timestamps across all 5 profiles',
+      (tester) async {
+        addTearDown(
+          () => SupabaseService.mockNotifications.removeWhere(
+            (n) => n.id == 'notif-qa-past-1',
+          ),
+        );
+        final pastDate = DateTime.now().subtract(const Duration(days: 2));
+        await _assertScreenMatrixCell(
+          tester: tester,
+          screenName: 'NotificationsScreen (non-today)',
+          configureAuth: (c) {
+            c
+                .read(notificationsProvider.notifier)
+                .addNotification(
+                  NotificationItem(
+                    id: 'notif-qa-past-1',
+                    userId: DemoData.clientUserId,
+                    businessId: '11111111-1111-1111-1111-111111111111',
+                    bookingId: 'bk-demo-1',
+                    title: 'Appointment Confirmed',
+                    body: 'Your dental cleaning is confirmed.',
+                    type: 'booking_confirmed',
+                    isRead: false,
+                    createdAt: pastDate,
+                  ),
+                );
+          },
           builder: (_) => const NotificationsScreen(),
         );
       },

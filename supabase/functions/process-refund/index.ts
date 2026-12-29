@@ -6,7 +6,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 // Gene - Dec, 3, 2026: import toStripeMinorUnits for zero-decimal currency refunds
 // Gene - Dec, 23, 2026: import parseJsonBody helper
 // Gene - Dec, 24, 2026: import getSupabaseAdminEnv to fail closed when env vars are missing
-import { getCorsHeaders, getStripeClient, toStripeMinorUnits, parseJsonBody, getSupabaseAdminEnv } from '../_shared/stripe.ts';
+// Gene - Dec, 29, 2026: import unwrapRelation to handle joined business relation types in Deno check
+// import { getCorsHeaders, getStripeClient, toStripeMinorUnits, parseJsonBody, getSupabaseAdminEnv } from '../_shared/stripe.ts';
+import { getCorsHeaders, getStripeClient, toStripeMinorUnits, parseJsonBody, getSupabaseAdminEnv, unwrapRelation } from '../_shared/stripe.ts';
 
 serve(async (req: Request) => {
   const responseCors = getCorsHeaders(req);
@@ -110,7 +112,10 @@ serve(async (req: Request) => {
       .maybeSingle();
 
     const isPlatformAdmin = callerProfile?.role === 'admin';
-    const isBusinessOwner = booking.businesses?.owner_id === user.id;
+    // Gene - Dec, 29, 2026: unwrap booking.businesses so Deno sees a single object or null
+    const business = unwrapRelation(booking.businesses);
+    // const isBusinessOwner = booking.businesses?.owner_id === user.id;
+    const isBusinessOwner = business?.owner_id === user.id;
 
     if (!isBusinessOwner && !isPlatformAdmin) {
       return new Response(
@@ -381,7 +386,9 @@ serve(async (req: Request) => {
           business_id: booking.business_id,
           booking_id: booking.id,
           title: resData.is_full_refund ? 'Full Refund Processed' : 'Partial Refund Processed',
-          body: `A refund of ${currencyCode} ${refundedAmt.toFixed(2)} was processed for your booking at ${booking.businesses?.name ?? 'your provider'}.`,
+          // Gene - Dec, 29, 2026: use unwrapped business relation for provider name
+          // body: `A refund of ${currencyCode} ${refundedAmt.toFixed(2)} was processed for your booking at ${booking.businesses?.name ?? 'your provider'}.`,
+          body: `A refund of ${currencyCode} ${refundedAmt.toFixed(2)} was processed for your booking at ${business?.name ?? 'your provider'}.`,
           type: 'refund_processed',
         });
       }
@@ -438,9 +445,15 @@ serve(async (req: Request) => {
 
     // Only reverse Connect transfer when this charge actually carried a Connect platform fee
     const recordedFee = Number(payment.platform_fee ?? payment.application_fee_amount ?? 0);
+    // Gene - Dec, 29, 2026: use unwrapped business relation for Connect flags
+    // const isConnectCharge = Boolean(
+    //   booking.businesses?.stripe_account_id &&
+    //     booking.businesses?.stripe_charges_enabled &&
+    //     recordedFee > 0,
+    // );
     const isConnectCharge = Boolean(
-      booking.businesses?.stripe_account_id &&
-        booking.businesses?.stripe_charges_enabled &&
+      business?.stripe_account_id &&
+        business?.stripe_charges_enabled &&
         recordedFee > 0,
     );
     const refundParams: Record<string, unknown> = {
@@ -504,7 +517,9 @@ serve(async (req: Request) => {
         business_id: booking.business_id,
         booking_id: booking.id,
         title: finData.is_full_refund ? 'Full Refund Processed' : 'Partial Refund Processed',
-        body: `A refund of ${payCurrency} ${finalAmount.toFixed(2)} was processed for your booking at ${booking.businesses?.name ?? 'your provider'}.`,
+        // Gene - Dec, 29, 2026: use unwrapped business relation for provider name
+        // body: `A refund of ${payCurrency} ${finalAmount.toFixed(2)} was processed for your booking at ${booking.businesses?.name ?? 'your provider'}.`,
+        body: `A refund of ${payCurrency} ${finalAmount.toFixed(2)} was processed for your booking at ${business?.name ?? 'your provider'}.`,
         type: 'refund_processed',
       });
     }

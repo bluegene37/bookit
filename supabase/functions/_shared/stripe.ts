@@ -156,3 +156,15 @@ export function getSupabaseAdminEnv(): { url: string; serviceRoleKey: string } {
 export function sanitizeIdempotencySuffix(raw: string): string {
   return raw.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
 }
+
+// Gene - Dec, 29, 2026: normalize PostgREST joined relations that TypeScript infers as arrays
+export type UnwrappedRelation<T> = T extends readonly (infer U)[] ? U : T;
+
+export function unwrapRelation<T>(
+  value: T | null | undefined,
+): UnwrappedRelation<T> | null {
+  if (Array.isArray(value)) {
+    return (value.length > 0 ? value[0] : null) as UnwrappedRelation<T> | null;
+  }
+  return (value ?? null) as UnwrappedRelation<T> | null;
+}

@@ -5,7 +5,9 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.0';
 // Gene - Dec, 23, 2026: import timingSafeEqual for constant-time secret checks
 // Gene - Dec, 24, 2026: import getSupabaseAdminEnv to fail closed when env vars are missing
-import { getCorsHeaders, getPublicAppUrl, timingSafeEqual, getSupabaseAdminEnv } from '../_shared/stripe.ts';
+// Gene - Dec, 29, 2026: import unwrapRelation to handle joined relation types in Deno check
+// import { getCorsHeaders, getPublicAppUrl, timingSafeEqual, getSupabaseAdminEnv } from '../_shared/stripe.ts';
+import { getCorsHeaders, getPublicAppUrl, timingSafeEqual, getSupabaseAdminEnv, unwrapRelation } from '../_shared/stripe.ts';
 
 /*
 async function sendResendEmail(to: string, subject: string, html: string): Promise<boolean> {
@@ -310,10 +312,18 @@ serve(async (req: Request) => {
 
       if (!claimed || claimed.length === 0) continue;
 
-      const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      // Gene - Dec, 29, 2026: unwrap joined relations so Deno type-checking matches runtime objects
+      const business = unwrapRelation(booking.businesses);
+      const service = unwrapRelation(booking.services);
+      const profile = unwrapRelation(booking.profiles);
+
+      // const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      const tz = business?.settings?.timezone || 'Asia/Manila';
       const formattedTime = formatInTimezone(booking.start_time, tz);
-      const bizName = booking.businesses?.name ?? 'Your Provider';
-      const srvName = booking.services?.name ?? 'Appointment';
+      // const bizName = booking.businesses?.name ?? 'Your Provider';
+      // const srvName = booking.services?.name ?? 'Appointment';
+      const bizName = business?.name ?? 'Your Provider';
+      const srvName = service?.name ?? 'Appointment';
       const rescheduleUrl = `${appBaseUrl}/my-bookings?reschedule=${booking.id}`;
 
       if (booking.client_id) {
@@ -338,8 +348,11 @@ serve(async (req: Request) => {
       }
       */
       // Gene - Dec, 3, 2026: escape dynamic fields in HTML body to block HTML injection
-      if (booking.profiles?.email) {
-        const safeClient = escapeHtml(booking.profiles.full_name ?? 'there');
+      // Gene - Dec, 29, 2026: read email and full_name from unwrapped profile relation
+      // if (booking.profiles?.email) {
+      //   const safeClient = escapeHtml(booking.profiles.full_name ?? 'there');
+      if (profile?.email) {
+        const safeClient = escapeHtml(profile.full_name ?? 'there');
         const safeSrv = escapeHtml(srvName);
         const safeBiz = escapeHtml(bizName);
         const safeTime = escapeHtml(formattedTime);
@@ -354,8 +367,10 @@ serve(async (req: Request) => {
         // Gene - Dec, 24, 2026: strip CR/LF from email subject header values
         const cleanSubjectSrv = srvName.replace(/[\r\n]+/g, ' ').trim();
         const cleanSubjectBiz = bizName.replace(/[\r\n]+/g, ' ').trim();
+        // const sent = await sendResendEmail(
+        //   booking.profiles.email,
         const sent = await sendResendEmail(
-          booking.profiles.email,
+          profile.email,
           `Reminder: ${cleanSubjectSrv} at ${cleanSubjectBiz}`,
           `<p>Hi ${safeClient},</p><p>Your booking for <strong>${safeSrv}</strong> with <strong>${safeBiz}</strong> is scheduled for <strong>${safeTime}</strong>.</p><p><a href="${safeUrl}">Manage or reschedule your booking</a></p>`,
         );
@@ -375,10 +390,18 @@ serve(async (req: Request) => {
 
       if (!claimed || claimed.length === 0) continue;
 
-      const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      // Gene - Dec, 29, 2026: unwrap joined relations so Deno type-checking matches runtime objects
+      const business = unwrapRelation(booking.businesses);
+      const service = unwrapRelation(booking.services);
+      const profile = unwrapRelation(booking.profiles);
+
+      // const tz = booking.businesses?.settings?.timezone || 'Asia/Manila';
+      const tz = business?.settings?.timezone || 'Asia/Manila';
       const formattedTime = formatInTimezone(booking.start_time, tz);
-      const bizName = booking.businesses?.name ?? 'Your Provider';
-      const srvName = booking.services?.name ?? 'Appointment';
+      // const bizName = booking.businesses?.name ?? 'Your Provider';
+      // const srvName = booking.services?.name ?? 'Appointment';
+      const bizName = business?.name ?? 'Your Provider';
+      const srvName = service?.name ?? 'Appointment';
 
       if (booking.client_id) {
         await supabaseAdmin.from('notifications').insert({
@@ -401,7 +424,9 @@ serve(async (req: Request) => {
       }
       */
       // Gene - Dec, 24, 2026: skip malformed phone numbers before calling Twilio
-      const phoneRaw = typeof booking.profiles?.phone === 'string' ? booking.profiles.phone.trim() : '';
+      // Gene - Dec, 29, 2026: read phone from unwrapped profile relation
+      // const phoneRaw = typeof booking.profiles?.phone === 'string' ? booking.profiles.phone.trim() : '';
+      const phoneRaw = typeof profile?.phone === 'string' ? profile.phone.trim() : '';
       if (phoneRaw && /^\+?[0-9()\-\s]{7,20}$/.test(phoneRaw)) {
         const sent = await sendTwilioSms(
           phoneRaw,

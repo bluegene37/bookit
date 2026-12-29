@@ -157,6 +157,7 @@ class NotificationsScreen extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    /*
                                     Row(
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
@@ -196,6 +197,53 @@ class NotificationsScreen extends ConsumerWidget {
                                           ),
                                         ),
                                       ],
+                                    ),
+                                    */
+                                    // Gene - Dec, 29, 2026: let the timestamp wrap below the title on narrow 1.5x screens so date+time never overflows
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: Wrap(
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 8,
+                                        runSpacing: 2,
+                                        children: [
+                                          Text(
+                                            notif.title,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: notif.isRead
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w700,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : Colors.black87,
+                                            ),
+                                          ),
+                                          Text(
+                                            // DateFormat('h:mm a').format(notif.createdAt),
+                                            // Gene - December, 2, 2026: Show calendar date alongside time for non-today notifications (#40)
+                                            DateUtils.isSameDay(
+                                                  notif.createdAt,
+                                                  DateTime.now(),
+                                                )
+                                                ? DateFormat('h:mm a')
+                                                      .format(notif.createdAt)
+                                                : DateFormat('MMM d, h:mm a')
+                                                      .format(notif.createdAt),
+                                            // Gene - Nov, 14, 2026: Upgraded timestamp contrast from white38/black38 to WCAG AA muted tokens
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextMuted
+                                                  : NeumorphicColors
+                                                        .lightTextMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(

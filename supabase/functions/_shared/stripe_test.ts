@@ -11,6 +11,7 @@ import {
   sanitizeIdempotencySuffix,
   timingSafeEqual,
   toStripeMinorUnits,
+  unwrapRelation,
 } from './stripe.ts';
 
 Deno.test('isZeroDecimalCurrency and Stripe minor unit conversions handle USD and JPY', () => {
@@ -70,4 +71,13 @@ Deno.test('getSupabaseAdminEnv fails closed when env vars are missing', () => {
     if (prevUrl !== undefined) Deno.env.set('SUPABASE_URL', prevUrl);
     if (prevKey !== undefined) Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', prevKey);
   }
+});
+
+// Gene - Dec, 29, 2026: verify unwrapRelation handles both single objects and PostgREST array inferences
+Deno.test('unwrapRelation normalizes single objects, arrays, and empty values', () => {
+  assertEquals(unwrapRelation({ name: 'Apex' }), { name: 'Apex' });
+  assertEquals(unwrapRelation([{ name: 'Apex' }, { name: 'Other' }]), { name: 'Apex' });
+  assertEquals(unwrapRelation([] as { name: string }[]), null);
+  assertEquals(unwrapRelation(null), null);
+  assertEquals(unwrapRelation(undefined), null);
 });
