@@ -179,6 +179,12 @@ class OfflineSyncQueueNotifier extends StateNotifier<List<OfflineMutation>> {
     await _persist();
   }
 
+  // Gene - Dec, 30, 2026: clear all queued offline mutations when resetting demo state
+  Future<void> clearAll() async {
+    state = const [];
+    await _persist();
+  }
+
   Future<OfflineReplayResult> replayPending({
     required Future<void> Function(OfflineMutation mutation) executor,
     String? businessId,

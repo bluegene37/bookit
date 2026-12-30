@@ -185,7 +185,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
           _escapeCsv(p.referenceNumber ?? ''),
           p.grossAmount.toStringAsFixed(2),
           p.netAmount.toStringAsFixed(2),
-          _escapeCsv(p.currency.toUpperCase()),
+          // _escapeCsv(p.currency.toUpperCase()),
+          // Gene - Dec, 30, 2026: export active PHP/USD display currency in CSV ledger
+          _escapeCsv(PlatformConfig.resolveCurrencyCode(p.currency)),
           _escapeCsv(p.paymentStatus),
         ].join(','),
       );
@@ -451,6 +453,7 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
               ),
               if (widget.stripeConnected) ...[
                 const SizedBox(width: 12),
+                /*
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -476,6 +479,42 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         'Stripe Express Active',
                         style: TextStyle(
                           color: NeumorphicColors.success,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                */
+                // Gene - Dec, 30, 2026: use theme-aware successFor shade so badge passes light-mode contrast
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: NeumorphicColors.successFor(isDark)
+                        .withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: NeumorphicColors.successFor(isDark)
+                          .withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: NeumorphicColors.successFor(isDark),
+                        size: 16,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Stripe Express Active',
+                        style: TextStyle(
+                          color: NeumorphicColors.successFor(isDark),
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -1010,7 +1049,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: constraints.maxWidth),
               child: DataTable(
-                columnSpacing: 24,
+                // columnSpacing: 24,
+                // Gene - Dec, 30, 2026: tighten ledger spacing so Peso totals and status badges fit on 1440px screens
+                columnSpacing: 16,
                 horizontalMargin: 12,
                 headingRowHeight: 48,
                 dataRowMinHeight: 52,
@@ -1113,6 +1154,9 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                       DataCell(
                         Text(
                           dateFormat.format(p.createdAt),
+                          // Gene - Dec, 30, 2026: keep ledger dates and amounts on a single line
+                          maxLines: 1,
+                          softWrap: false,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -1120,44 +1164,59 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                         ),
                       ),
                       DataCell(
-                        Text(
-                          clientDisplay,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 150),
+                          child: Text(
+                            clientDisplay,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                       DataCell(
-                        Text(
-                          bookingDisplay,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark ? Colors.white70 : Colors.black87,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 185),
+                          child: Text(
+                            bookingDisplay,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ),
                           ),
                         ),
                       ),
                       DataCell(
-                        Text(
-                          methodDisplay,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            // color: p.paymentMethod == 'gcash'
-                            //     ? const Color(0xFF007DFE)
-                            //     : (p.paymentMethod == 'maya'
-                            //           ? const Color(0xFF00B14F)
-                            //           : accent),
-                            // Gene - Dec, 3, 2026: use WCAG AA accessible GCash/Maya brand shades across light and dark modes
-                            color: p.paymentMethod == 'gcash'
-                                ? (isDark
-                                      ? const Color(0xFF60A5FA)
-                                      : const Color(0xFF0052CC))
-                                : (p.paymentMethod == 'maya'
-                                      ? (isDark
-                                            ? const Color(0xFF34D399)
-                                            : const Color(0xFF066A34))
-                                      : accent),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 185),
+                          child: Text(
+                            methodDisplay,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              // color: p.paymentMethod == 'gcash'
+                              //     ? const Color(0xFF007DFE)
+                              //     : (p.paymentMethod == 'maya'
+                              //           ? const Color(0xFF00B14F)
+                              //           : accent),
+                              // Gene - Dec, 3, 2026: use WCAG AA accessible GCash/Maya brand shades across light and dark modes
+                              color: p.paymentMethod == 'gcash'
+                                  ? (isDark
+                                        ? const Color(0xFF60A5FA)
+                                        : const Color(0xFF0052CC))
+                                  : (p.paymentMethod == 'maya'
+                                        ? (isDark
+                                              ? const Color(0xFF34D399)
+                                              : const Color(0xFF066A34))
+                                        : accent),
+                            ),
                           ),
                         ),
                       ),
@@ -1167,6 +1226,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             p.grossAmount,
                             currencyCode: p.currency.toUpperCase(),
                           ),
+                          maxLines: 1,
+                          softWrap: false,
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1184,6 +1245,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                                   p.grossAmount,
                                   currencyCode: p.currency.toUpperCase(),
                                 ),
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1204,6 +1267,8 @@ class _PaymentsInvoicesViewState extends State<PaymentsInvoicesView> {
                             dueForRow,
                             currencyCode: p.currency.toUpperCase(),
                           ),
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: dueForRow > 0

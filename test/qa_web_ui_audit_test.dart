@@ -709,7 +709,9 @@ void main() {
 
         expect(find.text('Booking Successful!'), findsOneWidget);
         expect(find.text('BOOKING PASS'), findsOneWidget);
-        expect(find.text('#BK-BK-ALPHA'), findsOneWidget);
+        // expect(find.text('#BK-BK-ALPHA'), findsOneWidget);
+        // Gene - Dec, 30, 2026: boarding pass and receipt header both show #BK-ALPHA without a duplicate BK- prefix
+        expect(find.text('#BK-ALPHA'), findsAtLeastNWidgets(1));
         expect(find.text('Apex Dental Care'), findsOneWidget);
         expect(find.text('\$120.00'), findsOneWidget);
 

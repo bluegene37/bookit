@@ -15,6 +15,8 @@ import 'widgets/home_service_location_section.dart';
 import '../../../../models/business.dart';
 // Gene - Nov, 22, 2026: Added PlatformConfig and PlatformConfigService imports for DB-driven payment channels and multi-currency formatting
 import '../../../../models/platform_config.dart';
+// Gene - Dec, 30, 2026: watch PHP/USD display currency inside booking wizard
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../services/platform_config_service.dart';
 import '../../../../services/business_service.dart';
 import '../../../../services/booking_service.dart';
@@ -65,6 +67,8 @@ class _UniversalBookingScreenState
 
   @override
   Widget build(BuildContext context) {
+    // Gene - Dec, 30, 2026: rebuild wizard prices when PHP/USD currency switches
+    ref.watch(displayCurrencyProvider);
     final businessId = widget.businessId;
     final businessAsync = ref.watch(businessDetailProvider(businessId));
     final servicesAsync = ref.watch(businessServicesProvider(businessId));

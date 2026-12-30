@@ -19,8 +19,11 @@ class LocationPinPicker extends ConsumerStatefulWidget {
 
   const LocationPinPicker({
     super.key,
-    this.initialLatitude = 37.7749,
-    this.initialLongitude = -122.4194,
+    // this.initialLatitude = 37.7749,
+    // this.initialLongitude = -122.4194,
+    // Gene - Dec, 30, 2026: default location picker center to Metro Manila (Makati / BGC)
+    this.initialLatitude = 14.5547,
+    this.initialLongitude = 121.0244,
     this.onLocationChanged,
     this.height = 240,
     this.isInteractive = true,

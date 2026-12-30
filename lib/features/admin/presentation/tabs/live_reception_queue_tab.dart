@@ -265,6 +265,7 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          /*
           Row(
             children: [
               Container(
@@ -280,24 +281,6 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    /*
-                    Text(
-                      'Live Reception Queue',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? NeumorphicColors.darkTextPrimary : NeumorphicColors.lightTextPrimary,
-                      ),
-                    ),
-                    Text(
-                      'Real-time patient waiting room & SLA tracking',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                      ),
-                    ),
-                    */
-                    // Gene - Nov 07, 2026: Prevent header title/subtitle wrapping when action buttons are present
                     Text(
                       'Live Reception Queue',
                       maxLines: 1,
@@ -310,18 +293,6 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                             : NeumorphicColors.lightTextPrimary,
                       ),
                     ),
-                    /*
-                    Text(
-                      'Real-time patient waiting room & SLA tracking',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? NeumorphicColors.darkTextSecondary : NeumorphicColors.lightTextSecondary,
-                      ),
-                    ),
-                    */
-                    // Gene - Nov, 22, 2026: Derive client terminology dynamically from Business ui_config
                     Text(
                       'Real-time ${(widget.business?.clientLabel ?? 'client').toLowerCase()} check-in queue & SLA tracking',
                       maxLines: 1,
@@ -336,152 +307,231 @@ class _LiveReceptionQueueTabState extends ConsumerState<LiveReceptionQueueTab> {
                   ],
                 ),
               ),
-              // Gene - Nov 07, 2026: Quick '+ Walk-In' action button alongside Scan Check-In
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    final resolvedBusiness =
-                        widget.business ??
-                        SupabaseService.mockBusinesses
-                            .where((b) => b.id == widget.businessId)
-                            .firstOrNull ??
-                        Business.fallback(id: widget.businessId);
-                    AdminWalkInBookingDialog.show(
-                      context,
-                      business: resolvedBusiness,
-                      initialWalkInMode: true,
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Ink(
+              // + Walk-In, Scan Check-In, and Waitlist ($wlCount) buttons in single Row clipped on mobile
+            ],
+          ),
+          */
+          // Gene - Dec, 30, 2026: stack queue action buttons below the title on narrow screens so mobile doesn't clip Waitlist
+          LayoutBuilder(
+            builder: (context, headerConstraints) {
+              final wlCount = ref
+                  .watch(businessWaitlistProvider(widget.businessId))
+                  .length;
+              final titleBlock = Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.people_alt_outlined,
                       color: accent,
-                      borderRadius: BorderRadius.circular(10),
+                      size: 20,
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.person_add_alt_1_rounded,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                        SizedBox(width: 6),
                         Text(
-                          '+ Walk-In',
+                          'Live Reception Queue',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: isDark
+                                ? NeumorphicColors.darkTextPrimary
+                                : NeumorphicColors.lightTextPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Real-time ${(widget.business?.clientLabel ?? 'client').toLowerCase()} check-in queue & SLA tracking',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? NeumorphicColors.darkTextSecondary
+                                : NeumorphicColors.lightTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+
+              final actionButtons = <Widget>[
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      final resolvedBusiness =
+                          widget.business ??
+                          SupabaseService.mockBusinesses
+                              .where((b) => b.id == widget.businessId)
+                              .firstOrNull ??
+                          Business.fallback(id: widget.businessId);
+                      AdminWalkInBookingDialog.show(
+                        context,
+                        business: resolvedBusiness,
+                        initialWalkInMode: true,
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.person_add_alt_1_rounded,
+                            size: 15,
                             color: Colors.white,
                           ),
-                        ),
-                      ],
+                          SizedBox(width: 6),
+                          Text(
+                            '+ Walk-In',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  // onTap: () => ReceptionQrScannerModal.show(context),
-                  // Gene - December, 2, 2026: Scope queue scanner check-in to active businessId (#29)
-                  onTap: () => ReceptionQrScannerModal.show(
-                    context,
-                    businessId: widget.businessId,
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Ink(
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: accent.withValues(alpha: 0.4)),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => ReceptionQrScannerModal.show(
+                      context,
+                      businessId: widget.businessId,
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.qr_code_scanner_rounded,
-                          size: 16,
-                          color: accent,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.4),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Scan Check-In',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 16,
                             color: accent,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Text(
+                            'Scan Check-In',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              // Gene - Dec, 25, 2026: add Waitlist queue launcher button with live count
-              const SizedBox(width: 8),
-              Builder(
-                builder: (context) {
-                  final wlCount = ref
-                      .watch(businessWaitlistProvider(widget.businessId))
-                      .length;
-                  return Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => AdminWaitlistPanel.showSheet(
-                        context,
-                        widget.businessId,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Ink(
-                        decoration: BoxDecoration(
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => AdminWaitlistPanel.showSheet(
+                      context,
+                      widget.businessId,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        color: NeumorphicColors.warningFor(isDark)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
                           color: NeumorphicColors.warningFor(isDark)
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: NeumorphicColors.warningFor(isDark)
-                                .withValues(alpha: 0.45),
+                              .withValues(alpha: 0.45),
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 15,
+                            color: NeumorphicColors.warningFor(isDark),
                           ),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.hourglass_top_rounded,
-                              size: 15,
+                          const SizedBox(width: 6),
+                          Text(
+                            'Waitlist ($wlCount)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                               color: NeumorphicColors.warningFor(isDark),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Waitlist ($wlCount)',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: NeumorphicColors.warningFor(isDark),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
+                  ),
+                ),
+              ];
+
+              // if (headerConstraints.maxWidth < 720) {
+              // Gene - Dec, 30, 2026: wrap action buttons below 620px so phone viewports stack and 800px+ stays on one row
+              if (headerConstraints.maxWidth < 620) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, children: actionButtons),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: titleBlock),
+                  const SizedBox(width: 12),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      actionButtons[0],
+                      const SizedBox(width: 8),
+                      actionButtons[1],
+                      const SizedBox(width: 8),
+                      actionButtons[2],
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           Wrap(

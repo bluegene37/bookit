@@ -2,6 +2,8 @@
 import 'package:intl/intl.dart';
 
 import '../../models/business.dart';
+// Gene - Dec, 30, 2026: resolve active PHP/USD currency override when deriving clinic timezone
+import '../../models/platform_config.dart';
 
 class ClinicTimezoneInfo {
   final String ianaName;
@@ -67,6 +69,7 @@ class TimezoneDisplayHelper {
     if (configured != null && _knownZones.containsKey(configured)) {
       return _knownZones[configured]!;
     }
+    /*
     final currency = business.currency.toUpperCase();
     final city = (business.city ?? '').toLowerCase();
     if (currency == 'PHP' ||
@@ -74,6 +77,26 @@ class TimezoneDisplayHelper {
         city.contains('makati') ||
         city.contains('bgc') ||
         city.contains('taguig') ||
+        city.contains('cebu')) {
+      return _knownZones['Asia/Manila']!;
+    }
+    */
+    // Gene - Dec, 30, 2026: use resolved currency and broader PH city matching so PH defaults show PHT (UTC+8)
+    final currency = PlatformConfig.resolveCurrencyCode(business.currency);
+    final city = (business.city ?? '').toLowerCase();
+    if (currency == 'PHP' ||
+        city.contains('manila') ||
+        city.contains('makati') ||
+        city.contains('bgc') ||
+        city.contains('taguig') ||
+        city.contains('quezon') ||
+        city.contains('pasig') ||
+        city.contains('ortigas') ||
+        city.contains('mandaluyong') ||
+        city.contains('alabang') ||
+        city.contains('paranaque') ||
+        city.contains('tagaytay') ||
+        city.contains('davao') ||
         city.contains('cebu')) {
       return _knownZones['Asia/Manila']!;
     }

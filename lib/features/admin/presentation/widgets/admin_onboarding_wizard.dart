@@ -50,7 +50,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
   String? _selectedCategoryId;
   BusinessTemplate? _selectedTemplate;
   // Gene - Nov, 22, 2026: Added DB-driven _selectedCurrency state & dynamic branding coordinates
-  String _selectedCurrency = 'USD';
+  // String _selectedCurrency = 'USD';
+  // Gene - Dec, 30, 2026: default new business onboarding currency to PHP
+  String _selectedCurrency = 'PHP';
 
   // Step 1: Business Details
   final _nameController = TextEditingController();
@@ -1358,7 +1360,9 @@ class _AdminOnboardingWizardState extends ConsumerState<AdminOnboardingWizard> {
             const SizedBox(height: 6),
             NeumorphicTextField(
               controller: _phoneController,
-              hintText: '+1 (555) 000-0000',
+              // hintText: '+1 (555) 000-0000',
+              // Gene - Dec, 30, 2026: use PH mobile hint in business onboarding
+              hintText: '+63 917 555 0100',
             ),
           ],
         );

@@ -30,6 +30,9 @@ import '../../../services/auth_service.dart';
 // Gene - Nov, 22, 2026: Added PlatformConfig and SupabaseConfig for multi-currency display and unauthenticated empty states
 import '../../../core/constants/supabase_config.dart';
 import '../../../models/platform_config.dart';
+// Gene - Dec, 30, 2026: watch PHP/USD display currency and EN/FIL locale so client bookings update live
+import '../../../core/currency/currency_provider.dart';
+import '../../../core/l10n/locale_provider.dart';
 // Gene - Dec, 25, 2026: import waitlist offer banner, recurring cancel dialog, and waitlist provider
 import '../../../services/waitlist_service.dart';
 import 'widgets/recurring_cancel_dialog.dart';
@@ -393,6 +396,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Gene - Dec, 30, 2026: rebuild appointment cards when PHP/USD currency or EN/FIL locale switches
+    ref.watch(displayCurrencyProvider);
+    ref.watch(localeProvider);
+    final l10n = context.l10nOrNull;
     final bookings = ref.watch(clientBookingsProvider);
     // Gene - Dec, 25, 2026: watch client waitlist entries and active 30-min priority offers
     final clientWaitlist = ref.watch(clientWaitlistProvider);
@@ -466,9 +473,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'My Appointments',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          // 'My Appointments',
+          l10n?.myAppointments ?? 'My Appointments',
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         /*
         // Gene - Nov, 03, 2026: Back IconButton missing tooltip
@@ -549,12 +557,16 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                   final textScale = MediaQuery.textScalerOf(context).scale(1.0);
                   final isStacked = constraints.maxWidth < 300 * textScale;
                   final upcomingChip = NeumorphicChip(
-                    label: 'Upcoming (${upcoming.length})',
+                    // label: 'Upcoming (${upcoming.length})',
+                    label:
+                        '${l10n?.upcomingLabel ?? 'Upcoming'} (${upcoming.length})',
                     isSelected: _showUpcoming,
                     onTap: () => setState(() => _showUpcoming = true),
                   );
                   final pastChip = NeumorphicChip(
-                    label: 'Past & Cancelled (${past.length})',
+                    // label: 'Past & Cancelled (${past.length})',
+                    label:
+                        '${l10n?.pastAndCancelledLabel ?? 'Past & Cancelled'} (${past.length})',
                     isSelected: !_showUpcoming,
                     onTap: () => setState(() => _showUpcoming = false),
                   );
@@ -1438,8 +1450,11 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                           ),
                                         ],
                                         // Gene - Dec, 25, 2026: 1-tap Book Again button on completed or cancelled past bookings
+                                        // Gene - Dec, 30, 2026: extend single Book Again button to all past statuses and localize label
                                         if (booking.status == 'completed' ||
-                                            booking.status == 'cancelled')
+                                            booking.status == 'cancelled' ||
+                                            booking.status == 'rejected' ||
+                                            booking.status == 'no_show')
                                           ElevatedButton.icon(
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor:
@@ -1460,9 +1475,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               Icons.replay_rounded,
                                               size: 15,
                                             ),
-                                            label: const Text(
-                                              'Book Again',
-                                              style: TextStyle(
+                                            label: Text(
+                                              // 'Book Again',
+                                              l10n?.bookAgain ?? 'Book Again',
+                                              style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -1599,6 +1615,7 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                             },
                                           ),
                                         ],
+                                        /*
                                         // Gene - Nov, 7, 2026: Added 1-Tap Book Again action on past/completed/cancelled appointments
                                         // if (booking.status == 'completed' || booking.status == 'cancelled' || booking.status == 'rejected')
                                         // Gene - December, 2, 2026: Include 'no_show' in Book Again CTA (#28)
@@ -1640,6 +1657,8 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                                               '/book/${booking.businessId}',
                                             ),
                                           ),
+                                        */
+                                        // Gene - Dec, 30, 2026: comment out legacy second Book Again button to avoid duplicate CTAs on past cards
                                       ],
                                     ),
                                   ),

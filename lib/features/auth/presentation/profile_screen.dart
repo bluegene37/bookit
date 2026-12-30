@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/neumorphic_colors.dart';
 import '../../../core/theme/theme_mode_provider.dart';
+// Gene - Dec, 30, 2026: import persisted PHP/USD display currency switcher
+import '../../../core/currency/currency_provider.dart';
 import '../../../core/widgets/neumorphic_container.dart';
 import '../../../core/widgets/neumorphic_button.dart';
 import '../../../services/auth_service.dart';
@@ -360,6 +362,102 @@ class ProfileScreen extends ConsumerWidget {
                               .read(themeModeProvider.notifier)
                               .toggleTheme(),
                         ),
+                      ),
+                      // Gene - Dec, 30, 2026: add persisted PHP/USD display currency switch in Profile settings
+                      Divider(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.08),
+                        height: 1,
+                      ),
+                      Builder(
+                        builder: (context) {
+                          final activeCurrency = ref.watch(
+                            displayCurrencyProvider,
+                          );
+                          final currencyControl = Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final code
+                                  in DisplayCurrencyNotifier.supported)
+                                ChoiceChip(
+                                  label: Text(
+                                    code == 'PHP' ? '₱ PHP' : '\$ USD',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: activeCurrency == code
+                                          ? Colors.white
+                                          : (isDark
+                                                ? NeumorphicColors
+                                                      .darkTextPrimary
+                                                : NeumorphicColors
+                                                      .lightTextPrimary),
+                                    ),
+                                  ),
+                                  selected: activeCurrency == code,
+                                  selectedColor: NeumorphicColors.tealPrimary,
+                                  checkmarkColor: Colors.white,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  onSelected: (_) {
+                                    ref
+                                        .read(displayCurrencyProvider.notifier)
+                                        .setCurrency(code);
+                                  },
+                                ),
+                            ],
+                          );
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.currency_exchange_rounded,
+                                      color: accent,
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Display Currency',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            activeCurrency == 'PHP'
+                                                ? 'Philippine Peso (₱ PHP)'
+                                                : 'US Dollar (\$ USD)',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              color: isDark
+                                                  ? NeumorphicColors
+                                                        .darkTextSecondary
+                                                  : NeumorphicColors
+                                                        .lightTextSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                currencyControl,
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

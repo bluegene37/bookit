@@ -9,9 +9,14 @@ import 'supabase_service.dart';
 class FavoritesNotifier extends StateNotifier<Set<String>> {
   final Ref? _ref;
 
+  /*
   FavoritesNotifier({Ref? ref, bool autoLoad = true})
     : _ref = ref,
       super(
+  */
+  // Gene - Dec, 30, 2026: use initializing formal for optional _ref field
+  FavoritesNotifier({this._ref, bool autoLoad = true})
+    : super(
         (SupabaseService.client == null && SupabaseConfig.isDemoModeEnabled)
             ? Set<String>.from(SupabaseService.mockFavoriteBusinessIds)
             : const <String>{},

@@ -672,7 +672,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                               NeumorphicTextField(
                                 controller: _phoneController,
                                 labelText: 'Phone Number (Optional)',
-                                hintText: 'e.g. +1 (555) 000-0000',
+                                // hintText: 'e.g. +1 (555) 000-0000',
+                                // Gene - Dec, 30, 2026: use Philippine mobile number format in signup hint
+                                hintText: 'e.g. +63 917 555 0123',
                                 keyboardType: TextInputType.phone,
                                 prefixIcon: Icon(
                                   Icons.phone_outlined,

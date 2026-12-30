@@ -30,8 +30,17 @@ class _ShimmerBoxState extends State<ShimmerBox>
     if (disableAnimations) {
       _controller?.dispose();
       _controller = null;
+      /*
     } else if (_controller == null) {
       _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1350),
+      )..repeat();
+    }
+    */
+      // Gene - Dec, 30, 2026: use ??= assignment when creating shimmer controller
+    } else {
+      _controller ??= AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 1350),
       )..repeat();

@@ -19,6 +19,8 @@ import 'widgets/storefront_directions_card.dart';
 import '../../booking_engine/providers/booking_wizard_provider.dart';
 // Gene - Dec, 25, 2026: import StorefrontDetailSkeleton and FavoriteHeartButton
 import '../../../core/widgets/shimmer_skeleton.dart';
+// Gene - Dec, 30, 2026: watch PHP/USD display currency so storefront prices update live
+import '../../../core/currency/currency_provider.dart';
 import 'widgets/favorite_heart_button.dart';
 
 class BusinessDetailScreen extends ConsumerWidget {
@@ -28,6 +30,8 @@ class BusinessDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Gene - Dec, 30, 2026: rebuild storefront catalog when PHP/USD currency switches
+    ref.watch(displayCurrencyProvider);
     final businessAsync = ref.watch(businessDetailProvider(businessId));
     final servicesAsync = ref.watch(businessServicesProvider(businessId));
     final staffAsync = ref.watch(businessStaffProvider(businessId));

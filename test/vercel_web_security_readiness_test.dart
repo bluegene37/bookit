@@ -75,6 +75,17 @@ void main() {
         );
         expect(headerMap['Permissions-Policy'], contains('camera=(self)'));
         expect(headerMap['Permissions-Policy'], contains('geolocation=(self)'));
+
+        // Gene - Dec, 30, 2026: make sure unhashed Flutter /assets/* fonts revalidate instead of caching for a year
+        final assetsHeadersEntry = headersList.firstWhere(
+          (h) => h['source'] == '/assets/(.*)',
+        );
+        final assetsHeaderMap = <String, String>{
+          for (final h in (assetsHeadersEntry['headers'] as List<dynamic>))
+            h['key'] as String: h['value'] as String,
+        };
+        expect(assetsHeaderMap['Cache-Control'], contains('must-revalidate'));
+        expect(assetsHeaderMap['Cache-Control'], isNot(contains('immutable')));
       },
     );
 

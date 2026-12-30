@@ -11,6 +11,8 @@ import '../../../core/theme/neumorphic_colors.dart';
 // Gene - Nov, 22, 2026: Added AppErrorFormatter import for user-friendly admin business load error display
 import '../../../core/utils/app_error_formatter.dart';
 import '../../../core/theme/theme_mode_provider.dart';
+// Gene - Dec, 30, 2026: import persisted PHP/USD display currency switcher
+import '../../../core/currency/currency_provider.dart';
 // import '../../../core/widgets/neumorphic_container.dart';
 // Gene - Dec, 25, 2026: neumorphic_container moved to extracted admin_portal_gates.dart
 import '../../../core/widgets/neumorphic_button.dart';
@@ -307,6 +309,8 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    // Gene - Dec, 30, 2026: rebuild admin tabs when display currency switches between PHP and USD
+    final activeCurrency = ref.watch(displayCurrencyProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark
         ? NeumorphicColors.tealLight
@@ -842,6 +846,23 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         ref.read(themeModeProvider.notifier).toggleTheme();
                       },
                     ),
+                    // Gene - Dec, 30, 2026: quick PHP/USD display currency switch in admin app bar
+                    IconButton(
+                      tooltip: 'Switch Currency (PHP / USD)',
+                      icon: Text(
+                        activeCurrency == 'USD' ? '\$ USD' : '₱ PHP',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: accent,
+                        ),
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(displayCurrencyProvider.notifier)
+                            .toggleCurrency();
+                      },
+                    ),
                   ],
                   Stack(
                     clipBehavior: Clip.none,
@@ -899,6 +920,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                           DemoPersonaSwitcherDialog.show(context);
                         } else if (value == 'theme') {
                           ref.read(themeModeProvider.notifier).toggleTheme();
+                        } else if (value == 'currency') {
+                          // Gene - Dec, 30, 2026: toggle PHP/USD from narrow admin overflow menu
+                          ref
+                              .read(displayCurrencyProvider.notifier)
+                              .toggleCurrency();
                         }
                       },
                       itemBuilder: (_) => [
@@ -941,6 +967,21 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                               isDark
                                   ? 'Switch to Light Mode'
                                   : 'Switch to Dark Mode',
+                            ),
+                          ),
+                        ),
+                        // Gene - Dec, 30, 2026: add PHP/USD currency toggle in narrow admin menu
+                        PopupMenuItem(
+                          value: 'currency',
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.currency_exchange_rounded,
+                            ),
+                            title: Text(
+                              activeCurrency == 'PHP'
+                                  ? 'Switch Currency to USD (\$)'
+                                  : 'Switch Currency to PHP (₱)',
                             ),
                           ),
                         ),
@@ -1397,9 +1438,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
     */
     // Gene - Dec, 25, 2026: use minHeight instead of fixed height so larger text scales don't clip the web top bar
+    // Gene - Dec, 30, 2026: tighten horizontal padding to keep all desktop actions visible inside 1440px
     return Container(
       constraints: const BoxConstraints(minHeight: 68),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      // padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
             ? NeumorphicColors.darkSurface
@@ -1487,13 +1530,16 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(width: 24),
+                      // const SizedBox(width: 24),
+                      // Gene - Dec, 30, 2026: tighten desktop top bar gaps so currency switch, theme, and account menu fit inside 1440px
+                      const SizedBox(width: 14),
                       Container(
                         width: 1,
                         height: 32,
                         color: isDark ? Colors.white12 : Colors.black12,
                       ),
-                      const SizedBox(width: 20),
+                      // const SizedBox(width: 20),
+                      const SizedBox(width: 14),
 
                       // Clinic Selector Dropdown
                       Container(
@@ -1548,8 +1594,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                     return DropdownMenuItem(
                                       value: b.id,
                                       child: ConstrainedBox(
+                                        // constraints: const BoxConstraints(maxWidth: 220),
+                                        // Gene - Dec, 30, 2026: keep clinic selector compact so right-side controls fit at 1440px
                                         constraints: const BoxConstraints(
-                                          maxWidth: 220,
+                                          maxWidth: 155,
                                         ),
                                         child: Text(
                                           '${b.name} (${b.category})',
@@ -1612,10 +1660,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       ],
                       */
                       // Gene - Dec, 25, 2026: quick Cmd+K Command Palette trigger in desktop top bar
-                      const SizedBox(width: 12),
+                      // Gene - Dec, 30, 2026: use compact padding and Cmd+K label below 1520px so right controls stay on-screen
+                      const SizedBox(width: 8),
                       NeumorphicButton(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: 10,
                           vertical: 8,
                         ),
                         onPressed: () => _openCommandPalette(
@@ -1629,7 +1678,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                             Icon(Icons.search_rounded, size: 16, color: accent),
                             const SizedBox(width: 6),
                             Text(
-                              'Search · Cmd+K',
+                              // 'Search · Cmd+K',
+                              constraints.maxWidth >= 1520
+                                  ? 'Search · Cmd+K'
+                                  : 'Cmd+K',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -1642,10 +1694,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         ),
                       ),
                       // Gene - Nov, 05, 2026: Added reception QR scanner modal, check-in action sheet, and booking state transitions
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       NeumorphicButton(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                          horizontal: 10,
                           vertical: 8,
                         ),
                         // onPressed: () => ReceptionQrScannerModal.show(context),
@@ -1657,21 +1709,24 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.qr_code_scanner_rounded, size: 18),
-                            SizedBox(width: 8),
+                            Icon(Icons.qr_code_scanner_rounded, size: 16),
+                            SizedBox(width: 6),
                             Text(
                               'Scan Check-In',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       // Gene - Nov, 14, 2026: Restrict business creation action to owners/admins (hide from staff)
                       if (!isStaffRole) ...[
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         NeumorphicButton(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 10,
                             vertical: 8,
                           ),
                           onPressed: () {
@@ -1710,48 +1765,73 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     ],
                   ),
 
-                  const SizedBox(width: 24),
+                  // const SizedBox(width: 24),
+                  // Gene - Dec, 30, 2026: tighten top bar group gap and only show template badge on ultra-wide viewports (>= 1580px)
+                  const SizedBox(width: 12),
 
-                  // Right Group: Template Badge, Theme Toggle, Notifications, Account Menu
+                  // Right Group: Template Badge, Currency Switch, Theme Toggle, Notifications, Account Menu
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.3),
+                      if (constraints.maxWidth >= 1580) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              currentBusiness.bookingModel ==
-                                      BookingModelType.slotBased
-                                  ? Icons.access_time_rounded
-                                  : Icons.date_range_rounded,
-                              size: 14,
-                              color: accent,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.3),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Template: ${currentBusiness.bookingModel.displayName.split('(').first.trim()}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                currentBusiness.bookingModel ==
+                                        BookingModelType.slotBased
+                                    ? Icons.access_time_rounded
+                                    : Icons.date_range_rounded,
+                                size: 14,
                                 color: accent,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                'Template: ${currentBusiness.bookingModel.displayName.split('(').first.trim()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: accent,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 12),
+                      ],
+
+                      // Gene - Dec, 30, 2026: compact PHP/USD switch in desktop admin top bar
+                      IconButton(
+                        tooltip: 'Switch Currency (PHP / USD)',
+                        icon: Text(
+                          ref.watch(displayCurrencyProvider) == 'USD'
+                              ? '\$ USD'
+                              : '₱ PHP',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                        onPressed: () {
+                          ref
+                              .read(displayCurrencyProvider.notifier)
+                              .toggleCurrency();
+                        },
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 4),
 
                       IconButton(
                         tooltip: isDark
@@ -1924,34 +2004,39 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                     color: accent,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      currentUser?.fullName ??
-                                          'Workspace Admin',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                                // Gene - Dec, 30, 2026: show full name/role beside avatar only when top bar has room (>= 1500px)
+                                if (constraints.maxWidth >= 1500) ...[
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        currentUser?.fullName ??
+                                            'Workspace Admin',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      // Gene - Nov, 22, 2026: Universal role subtitle
-                                      currentUser?.role == 'staff'
-                                          ? 'Staff Member ▾'
-                                          : 'Administrator ▾',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: isDark
-                                            ? NeumorphicColors.darkTextSecondary
-                                            : NeumorphicColors
-                                                  .lightTextSecondary,
+                                      Text(
+                                        // Gene - Nov, 22, 2026: Universal role subtitle
+                                        currentUser?.role == 'staff'
+                                            ? 'Staff Member ▾'
+                                            : 'Administrator ▾',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: isDark
+                                              ? NeumorphicColors
+                                                    .darkTextSecondary
+                                              : NeumorphicColors
+                                                    .lightTextSecondary,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -2017,7 +2102,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       child: Column(
         children: [
           Expanded(
+            // child: SingleChildScrollView(
+            // Gene - Dec, 30, 2026: keep bottom padding under Sign Out so it clears the system status card
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2309,7 +2397,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
 
           // Bottom System Status Card
           Container(
-            margin: const EdgeInsets.all(16),
+            // margin: const EdgeInsets.all(16),
+            // Gene - Dec, 30, 2026: tighten top margin on status card so Sign Out stays visible on 900px displays
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: isDark

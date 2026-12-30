@@ -57,7 +57,9 @@ class UserProfile {
       email: email,
       fullName: fullName,
       role: role,
-      phone: '+1 (555) 234-5678',
+      // phone: '+1 (555) 234-5678',
+      // Gene - Dec, 30, 2026: use PH fallback phone format
+      phone: '+63 917 555 0101',
       createdAt: DateTime.now(),
     );
   }

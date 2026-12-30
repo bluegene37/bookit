@@ -12,6 +12,7 @@ import '../../../../models/booking.dart';
 import '../../../../services/booking_service.dart';
 // Gene - Nov 07, 2026: Added SlotCalculator, Business, and SupabaseService imports for conflict-safe rescheduling
 import '../../../../models/business.dart';
+import '../../../../services/blockout_service.dart';
 import '../../../../services/business_service.dart';
 import '../../../../services/supabase_service.dart';
 import '../../../booking_engine/domain/slot_calculator.dart';
@@ -98,6 +99,7 @@ class _RescheduleBookingDialogState
           SupabaseService.mockBusinesses
               .where((b) => b.id == widget.booking.businessId)
               .firstOrNull;
+      /*
       _selectedDate = biz != null
           ? BookingWizardNotifier.findNextOpenDate(
               biz,
@@ -108,6 +110,9 @@ class _RescheduleBookingDialogState
               ).subtract(const Duration(days: 1)),
             )
           : DateTime(base.year, base.month, base.day);
+      */
+      // Gene - Dec, 30, 2026: pick the first upcoming date where the assigned practitioner has open slots
+      _selectedDate = _resolveInitialSlotDate(biz, base);
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadLiveSlots());
     } else if (_isDaily) {
       final base =
@@ -126,6 +131,63 @@ class _RescheduleBookingDialogState
       _selectedDateRange = DateTimeRange(start: from, end: to);
       _selectedDate = from;
     }
+  }
+
+  // Gene - Dec, 30, 2026: advance past off-shift or blocked days when choosing initial reschedule date
+  DateTime _resolveInitialSlotDate(Business? biz, DateTime base) {
+    final startDay = DateTime(base.year, base.month, base.day);
+    if (biz == null) return startDay;
+
+    final fallbackOpenDate = BookingWizardNotifier.findNextOpenDate(
+      biz,
+      from: startDay.subtract(const Duration(days: 1)),
+    );
+    final staffList =
+        ref
+            .read(businessStaffProvider(widget.booking.businessId))
+            .valueOrNull ??
+        SupabaseService.mockStaff;
+    final staffMember = widget.booking.staffId != null
+        ? staffList.where((s) => s.id == widget.booking.staffId).firstOrNull
+        : null;
+    final otherBookings = ref
+        .read(bookingsProvider)
+        .where(
+          (b) =>
+              b.businessId == widget.booking.businessId &&
+              b.id != widget.booking.id,
+        )
+        .toList();
+    final blockouts = ref.read(
+      businessBlockoutsProvider(widget.booking.businessId),
+    );
+    final activeStaffCount = staffList
+        .where((s) => s.businessId == widget.booking.businessId && s.isActive)
+        .length;
+    final durationMinutes =
+        (widget.booking.endTime != null && widget.booking.startTime != null)
+        ? widget.booking.endTime!
+              .difference(widget.booking.startTime!)
+              .inMinutes
+        : biz.slotIntervalMinutes;
+
+    for (var offset = 0; offset < 14; offset++) {
+      final candidate = startDay.add(Duration(days: offset));
+      final candidateSlots = SlotCalculator.calculateAvailableSlots(
+        business: biz,
+        date: candidate,
+        existingBookings: otherBookings,
+        customDurationMinutes: durationMinutes > 0 ? durationMinutes : null,
+        filterStaffId: widget.booking.staffId,
+        staffMember: staffMember,
+        blockouts: blockouts,
+        activeStaffCount: activeStaffCount > 0 ? activeStaffCount : 1,
+      );
+      if (candidateSlots.any((s) => s.isAvailable)) {
+        return candidate;
+      }
+    }
+    return fallbackOpenDate;
   }
 
   Future<void> _loadLiveSlots() async {
@@ -355,6 +417,14 @@ class _RescheduleBookingDialogState
               .inMinutes
         : business.slotIntervalMinutes;
 
+    // Gene - Dec, 30, 2026: pass blockouts and active staff count into reschedule slot lookup
+    final blockouts = ref.watch(
+      businessBlockoutsProvider(widget.booking.businessId),
+    );
+    final activeStaffCount = staffList
+        .where((s) => s.businessId == widget.booking.businessId && s.isActive)
+        .length;
+
     final slots = widget.booking.isSlotBased
         ? (_liveSlots ??
               SlotCalculator.calculateAvailableSlots(
@@ -366,6 +436,8 @@ class _RescheduleBookingDialogState
                     : null,
                 filterStaffId: widget.booking.staffId,
                 staffMember: staffMember,
+                blockouts: blockouts,
+                activeStaffCount: activeStaffCount > 0 ? activeStaffCount : 1,
               ))
         : <TimeSlot>[];
 

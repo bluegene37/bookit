@@ -335,8 +335,12 @@ class BookingConfirmationStep extends StatelessWidget {
                     ),
                     */
                     // Gene - Nov, 04, 2026: Formatted booking reference code as #BK-XXXX with prominent font
+                    // Gene - Dec, 30, 2026: use booking.formattedId without duplicating BK- prefix
                     Text(
-                      '#BK-${booking.id.length >= 8 ? booking.id.substring(0, 8).toUpperCase() : booking.id.toUpperCase()}',
+                      // '#BK-${booking.id.length >= 8 ? booking.id.substring(0, 8).toUpperCase() : booking.id.toUpperCase()}',
+                      booking.formattedId.startsWith('BK-')
+                          ? '#${booking.formattedId}'
+                          : '#BK-${booking.formattedId}',
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 12,
@@ -358,7 +362,9 @@ class BookingConfirmationStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  booking.serviceName ?? 'Selected Service',
+                  // booking.serviceName ?? 'Selected Service',
+                  // Gene - Dec, 30, 2026: display bundled multi-service summary on confirmation pass
+                  booking.displayServiceSummary,
                   style: TextStyle(
                     fontSize: 14,
                     color: isDark
@@ -784,7 +790,8 @@ class BookingConfirmationStep extends StatelessWidget {
     final summary = [
       'BookIt Booking Receipt ($invoiceId)',
       'Business: ${booking.businessName ?? 'BookIt Business'}',
-      'Service: ${booking.serviceName ?? 'Selected Service'}',
+      // 'Service: ${booking.serviceName ?? 'Selected Service'}',
+      'Service: ${booking.displayServiceSummary}',
       if (booking.staffName != null) 'Provider: ${booking.staffName}',
       'Schedule: ${booking.formattedSchedule}',
       'Status: ${booking.status.toUpperCase()}',

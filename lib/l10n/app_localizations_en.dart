@@ -16,7 +16,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreTitle => 'Available Businesses & Services';
 
   @override
+  String get discoverySubtitle => 'Discover businesses, specialists & services';
+
+  @override
+  String get searchPlaceholder =>
+      'Search businesses, services, or specialists...';
+
+  @override
   String get bookAgain => 'Book Again';
+
+  @override
+  String get bookNow => 'Book Now';
 
   @override
   String get availableToday => 'Available Today';
@@ -25,10 +35,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeService => 'Home Service';
 
   @override
+  String get rated45Plus => '4.5+ Rated';
+
+  @override
   String get savedLabel => 'Saved';
 
   @override
+  String get listLabel => 'List';
+
+  @override
+  String get mapLabel => 'Map';
+
+  @override
+  String get navExplore => 'Explore';
+
+  @override
+  String get navAppointments => 'Appointments';
+
+  @override
+  String get navAlerts => 'Alerts';
+
+  @override
+  String get navProfile => 'Profile';
+
+  @override
   String get myAppointments => 'My Appointments';
+
+  @override
+  String get upcomingLabel => 'Upcoming';
+
+  @override
+  String get pastAndCancelledLabel => 'Past & Cancelled';
 
   @override
   String offlineSyncQueued(int count) {

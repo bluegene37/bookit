@@ -105,8 +105,11 @@ class _DiscoveryMapViewState extends ConsumerState<DiscoveryMapView> {
       final lng = b.longitude ?? defLng;
       _RegionCluster? target;
       for (final c in clusters) {
-        if ((lat - c.anchorLat).abs() <= 15.0 &&
-            (lng - c.anchorLng).abs() <= 15.0) {
+        // if ((lat - c.anchorLat).abs() <= 15.0 &&
+        //     (lng - c.anchorLng).abs() <= 15.0) {
+        // Gene - Dec, 30, 2026: use 2.5-degree (~275 km) cluster radius so Metro Manila and Cebu separate cleanly
+        if ((lat - c.anchorLat).abs() <= 2.5 &&
+            (lng - c.anchorLng).abs() <= 2.5) {
           target = c;
           break;
         }

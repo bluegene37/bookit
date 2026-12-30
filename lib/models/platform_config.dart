@@ -332,12 +332,22 @@ class BrandingConfig {
   final double defaultLatitude;
   final double defaultLongitude;
 
+  /*
   const BrandingConfig({
     this.appName = 'BookIt',
     this.discoverySubtitle = 'Discover businesses, specialists & services',
     this.searchPlaceholder = 'Search businesses, services, or specialists...',
     this.defaultLatitude = 37.7749,
     this.defaultLongitude = -122.4194,
+  });
+  */
+  // Gene - Dec, 30, 2026: default map coordinates to Metro Manila (Makati / BGC) for PH clients
+  const BrandingConfig({
+    this.appName = 'BookIt',
+    this.discoverySubtitle = 'Discover businesses, specialists & services',
+    this.searchPlaceholder = 'Search businesses, services, or specialists...',
+    this.defaultLatitude = 14.5547,
+    this.defaultLongitude = 121.0244,
   });
 
   factory BrandingConfig.fromJson(Map<String, dynamic> json) {
@@ -349,10 +359,17 @@ class BrandingConfig {
       searchPlaceholder:
           json['search_placeholder'] as String? ??
           'Search businesses, services, or specialists...',
+      /*
       defaultLatitude:
           (json['default_latitude'] as num?)?.toDouble() ?? 37.7749,
       defaultLongitude:
           (json['default_longitude'] as num?)?.toDouble() ?? -122.4194,
+      */
+      // Gene - Dec, 30, 2026: fall back to Metro Manila coordinates when unset in DB settings
+      defaultLatitude:
+          (json['default_latitude'] as num?)?.toDouble() ?? 14.5547,
+      defaultLongitude:
+          (json['default_longitude'] as num?)?.toDouble() ?? 121.0244,
     );
   }
 }
@@ -387,11 +404,40 @@ class PlatformConfig {
     'JPY': '¥',
   };
 
+  /*
   static String symbolFor(
     String? currencyCode, {
     List<CurrencyOption>? currencies,
   }) {
     final normalized = (currencyCode ?? 'USD').trim().toUpperCase();
+    if (currencies != null) {
+      for (final c in currencies) {
+        if (c.code.toUpperCase() == normalized) return c.symbol;
+      }
+    }
+    return _knownCurrencySymbols[normalized] ?? '\$';
+  }
+  */
+  // Gene - Dec, 30, 2026: support app-wide PHP/USD display switch without breaking explicit non-USD/PHP currencies
+  static String? activeDisplayCurrency;
+
+  static String resolveCurrencyCode(String? currencyCode) {
+    final override = activeDisplayCurrency?.trim().toUpperCase();
+    final raw = (currencyCode ?? '').trim().toUpperCase();
+    if (override != null && override.isNotEmpty) {
+      if (raw.isEmpty || raw == 'USD' || raw == 'PHP') {
+        return override;
+      }
+      return raw;
+    }
+    return raw.isNotEmpty ? raw : 'USD';
+  }
+
+  static String symbolFor(
+    String? currencyCode, {
+    List<CurrencyOption>? currencies,
+  }) {
+    final normalized = resolveCurrencyCode(currencyCode);
     if (currencies != null) {
       for (final c in currencies) {
         if (c.code.toUpperCase() == normalized) return c.symbol;
@@ -429,9 +475,22 @@ class PlatformConfig {
 
   factory PlatformConfig.defaults() {
     return const PlatformConfig(
+      /*
       supportedCurrencies: [
         CurrencyOption(code: 'USD', symbol: '\$', name: 'US Dollar'),
         CurrencyOption(code: 'PHP', symbol: '₱', name: 'Philippine Peso'),
+        CurrencyOption(code: 'EUR', symbol: '€', name: 'Euro'),
+        CurrencyOption(code: 'GBP', symbol: '£', name: 'British Pound'),
+        CurrencyOption(code: 'SGD', symbol: 'S\$', name: 'Singapore Dollar'),
+        CurrencyOption(code: 'AUD', symbol: 'A\$', name: 'Australian Dollar'),
+        CurrencyOption(code: 'CAD', symbol: 'C\$', name: 'Canadian Dollar'),
+        CurrencyOption(code: 'JPY', symbol: '¥', name: 'Japanese Yen'),
+      ],
+      */
+      // Gene - Dec, 30, 2026: list PHP first in default supported currencies
+      supportedCurrencies: [
+        CurrencyOption(code: 'PHP', symbol: '₱', name: 'Philippine Peso'),
+        CurrencyOption(code: 'USD', symbol: '\$', name: 'US Dollar'),
         CurrencyOption(code: 'EUR', symbol: '€', name: 'Euro'),
         CurrencyOption(code: 'GBP', symbol: '£', name: 'British Pound'),
         CurrencyOption(code: 'SGD', symbol: 'S\$', name: 'Singapore Dollar'),

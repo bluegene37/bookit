@@ -1,5 +1,7 @@
 // Gene - Nov 06, 2026: Implemented ClientCrmProfile data model for Patient/Client CRM and clinical history dossier
 import '../../../models/booking.dart';
+// Gene - Dec, 30, 2026: format totalSpend via PlatformConfig so PHP/USD switch applies everywhere
+import 'platform_config.dart';
 
 class ClientCrmProfile {
   final String id;
@@ -34,7 +36,9 @@ class ClientCrmProfile {
     this.appointmentHistory = const [],
   });
 
-  String get formattedSpend => '\$${totalSpend.toStringAsFixed(2)}';
+  // String get formattedSpend => '\$${totalSpend.toStringAsFixed(2)}';
+  // Gene - Dec, 30, 2026: use PlatformConfig currency symbol instead of hardcoded dollar sign
+  String get formattedSpend => PlatformConfig.formatCurrency(totalSpend);
   // Gene - Nov, 22, 2026: Currency-aware spend formatting while preserving formattedSpend compatibility
   String formatSpend(String symbolOrFormatted) => symbolOrFormatted;
   double get noShowRate =>

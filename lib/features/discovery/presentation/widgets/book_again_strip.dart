@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/neumorphic_colors.dart';
+// Gene - Dec, 30, 2026: use EN/FIL localized Book Again label
+import '../../../../core/l10n/locale_provider.dart';
 import '../../../../models/booking.dart';
 import '../../../../models/business.dart';
 
@@ -69,7 +71,8 @@ class BookAgainStrip extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Book Again',
+                  // 'Book Again',
+                  context.l10nOrNull?.bookAgain ?? 'Book Again',
                   style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
@@ -188,9 +191,13 @@ class _BookAgainCard extends StatelessWidget {
               ),
               onPressed: onTap,
               icon: const Icon(Icons.bolt_rounded, size: 16),
-              label: const Text(
-                'Book Again',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              label: Text(
+                // 'Book Again',
+                context.l10nOrNull?.bookAgain ?? 'Book Again',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

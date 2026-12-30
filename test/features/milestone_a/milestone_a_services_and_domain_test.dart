@@ -139,6 +139,7 @@ void main() {
         final bizId = DemoData.freshBusinesses.first.id;
         final promoNotifier = container.read(promoCodesProvider.notifier);
 
+        /*
         final validPct = await promoNotifier.validatePromoCode(
           businessId: bizId,
           code: 'welcome15',
@@ -149,6 +150,17 @@ void main() {
         // 15% of 400 = 60, capped at maxDiscount 40
         expect(validPct.discountAmount, 40.0);
         expect(validPct.finalTotal, 360.0);
+        */
+        // Gene - Dec, 30, 2026: match PH Peso WELCOME15 cap (15% of 4000 = 600, capped at 500)
+        final validPct = await promoNotifier.validatePromoCode(
+          businessId: bizId,
+          code: 'welcome15',
+          subtotal: 4000.0,
+          clientId: DemoData.clientUserId,
+        );
+        expect(validPct.valid, isTrue);
+        expect(validPct.discountAmount, 500.0);
+        expect(validPct.finalTotal, 3500.0);
 
         final minSpendFail = await promoNotifier.validatePromoCode(
           businessId: bizId,

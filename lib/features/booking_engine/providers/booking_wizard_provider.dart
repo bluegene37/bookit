@@ -8,6 +8,8 @@ import '../../../models/business.dart';
 import '../../../models/business_staff.dart';
 import '../../../models/service_item.dart';
 import '../../../models/booking.dart';
+// Gene - Dec, 30, 2026: resolve active PHP/USD currency when creating bookings
+import '../../../models/platform_config.dart';
 // Gene - Dec, 01, 2026: Added ServiceAddress and HomeServiceGeoHelper for home-service coverage & mobilization fee computation
 import '../../../models/service_address.dart';
 import '../domain/slot_calculator.dart';
@@ -592,6 +594,12 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
 
   static String _initialPaymentMethod(Business business) {
     final cfg = business.paymentMethodsConfig;
+    // Gene - Dec, 30, 2026: pre-select GCash first when running in PHP mode with GCash enabled
+    final preferPhWallets =
+        PlatformConfig.activeDisplayCurrency == 'PHP' ||
+        business.currency.toUpperCase() == 'PHP';
+    if (preferPhWallets && cfg['gcash_enabled'] == true) return 'gcash';
+    if (preferPhWallets && cfg['maya_enabled'] == true) return 'maya';
     if (cfg['stripe_enabled'] != false) return 'stripe_card';
     if (cfg['gcash_enabled'] == true) return 'gcash';
     if (cfg['maya_enabled'] == true) return 'maya';
@@ -1070,7 +1078,9 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         staffName: state.selectedStaff?.name,
         clientName: clientName,
         intakeResponses: state.intakeResponses,
-        currency: business.currency,
+        // currency: business.currency,
+        // Gene - Dec, 30, 2026: record active PHP/USD display currency on new booking
+        currency: PlatformConfig.resolveCurrencyCode(business.currency),
         // Gene - Dec, 01, 2026: Attach home-service fulfillment, structured PH address, travel fee, and doorstep Arrival PIN
         fulfillmentType: state.fulfillmentType,
         serviceAddress: state.fulfillmentType == 'home_service'
@@ -1237,7 +1247,9 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
         amountPaid: 0.0,
         amountDue: isFreeViaPromo ? 0.0 : total,
         intakeResponses: state.intakeResponses,
-        currency: business.currency,
+        // currency: business.currency,
+        // Gene - Dec, 30, 2026: record active PHP/USD display currency on new booking
+        currency: PlatformConfig.resolveCurrencyCode(business.currency),
         // Gene - Dec, 01, 2026: Attach home-service fulfillment, structured PH address, travel fee, and doorstep Arrival PIN
         fulfillmentType: state.fulfillmentType,
         serviceAddress: state.fulfillmentType == 'home_service'
@@ -1318,7 +1330,11 @@ class BookingWizardNotifier extends StateNotifier<BookingWizardState> {
                   serviceName: state.selectedService?.name,
                   staffName: state.selectedStaff?.name,
                   clientName: clientName,
-                  currency: business.currency,
+                  // currency: business.currency,
+                  // Gene - Dec, 30, 2026: record active PHP/USD display currency on recurring child booking
+                  currency: PlatformConfig.resolveCurrencyCode(
+                    business.currency,
+                  ),
                   fulfillmentType: state.fulfillmentType,
                   serviceAddress: state.fulfillmentType == 'home_service'
                       ? state.serviceAddress.toJson()

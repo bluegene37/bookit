@@ -38,6 +38,7 @@ void main() {
           bookingWizardProvider(business).notifier,
         );
 
+        /*
         // Select Exam ($120, 45m, $30 fixed deposit) + Whitening ($350, 60m, $50 fixed deposit)
         notifier.toggleService(services[0]);
         notifier.toggleService(services[1]);
@@ -58,6 +59,26 @@ void main() {
         expect(state.discountAmount, 40.0);
         expect(state.appliedPromo?.code, 'WELCOME15');
         expect(state.calculateTotalPrice(), 430.0);
+        */
+        // Gene - Dec, 30, 2026: match PH Peso Apex Dental demo rates (1500 + 8500 = 10000, deposits 500 + 1500 = 2000, WELCOME15 cap 500)
+        notifier.toggleService(services[0]);
+        notifier.toggleService(services[1]);
+
+        var state = container.read(bookingWizardProvider(business));
+        expect(state.selectedServices.length, 2);
+        expect(state.selectedService?.id, services[0].id);
+        expect(state.totalDurationMinutes, 105);
+        expect(state.subtotalAmount, 10000.0);
+        expect(state.calculateTotalPrice(), 10000.0);
+        expect(state.dueTodayAmount, 2000.0);
+
+        final res = await notifier.applyPromoCode('WELCOME15');
+        expect(res.valid, isTrue);
+
+        state = container.read(bookingWizardProvider(business));
+        expect(state.discountAmount, 500.0);
+        expect(state.appliedPromo?.code, 'WELCOME15');
+        expect(state.calculateTotalPrice(), 9500.0);
 
         // Remove add-on -> clears stale promo or recalculates cleanly
         notifier.toggleService(services[1]);

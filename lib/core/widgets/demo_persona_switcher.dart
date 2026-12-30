@@ -23,6 +23,10 @@ import '../../services/chat_service.dart';
 import '../../services/dispatch_tracking_service.dart';
 // Gene - Dec, 25, 2026: import favorites service so demo reset refreshes saved businesses
 import '../../services/favorites_service.dart';
+// Gene - Dec, 30, 2026: import notifications, payments, and offline queue for full demo reset
+import '../../services/notification_service.dart';
+import '../../services/offline_sync_queue_service.dart';
+import '../../services/payment_service.dart';
 
 class DemoPersonaSwitcherDialog extends ConsumerWidget {
   const DemoPersonaSwitcherDialog({super.key});
@@ -323,11 +327,18 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
     switch (role) {
       case 'business_owner':
       case 'admin':
-        badgeColor = NeumorphicColors.tealPrimary;
+        // badgeColor = NeumorphicColors.tealPrimary;
+        // Gene - Dec, 30, 2026: brighten role badges in dark mode and darken cyan in light mode for readable text
+        badgeColor = isDark
+            ? NeumorphicColors.tealLight
+            : NeumorphicColors.tealPrimary;
         label = 'Admin / Owner';
         break;
       case 'staff':
-        badgeColor = NeumorphicColors.cyanAccent;
+        // badgeColor = NeumorphicColors.cyanAccent;
+        badgeColor = isDark
+            ? NeumorphicColors.cyanAccent
+            : const Color(0xFF0E7490);
         label = 'Practitioner';
         break;
       case 'client':
@@ -358,7 +369,9 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
   static String _getPersonaSubtitle(UserProfile persona) {
     switch (persona.email) {
       case 'admin@bookit.dev':
-        return 'Apex Dental, Lumina Dermatology & Vanguard';
+        // return 'Apex Dental, Lumina Dermatology & Vanguard';
+        // Gene - Dec, 30, 2026: include KintabGo PH and AlagaHome PH in owner persona summary
+        return 'Apex Dental, Lumina, KintabGo PH & AlagaHome PH';
       case 'retreat@bookit.dev':
         return 'Serenity Wellness Suites & Mindful Horizon';
       case 'staff@bookit.dev':
@@ -407,6 +420,10 @@ class DemoPersonaSwitcherDialog extends ConsumerWidget {
               ref.read(dispatchTrackingProvider.notifier).syncFromDemoStore();
               ref.read(auditLogsProvider.notifier).syncFromDemoStore();
               ref.read(favoritesProvider.notifier).syncFromDemoStore();
+              // Gene - Dec, 30, 2026: reset notifications, payment streams, and queued offline mutations too
+              ref.invalidate(notificationsProvider);
+              ref.invalidate(businessPaymentsProvider);
+              ref.read(offlineSyncQueueProvider.notifier).clearAll();
               ref.read(authProvider.notifier).resetDemoData();
 
               ScaffoldMessenger.of(context).showSnackBar(

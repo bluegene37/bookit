@@ -18,6 +18,9 @@ import 'services/supabase_service.dart';
 // Gene - Dec, 25, 2026: import generated EN/FIL localizations and persisted localeProvider
 import 'core/l10n/locale_provider.dart';
 import 'l10n/app_localizations.dart';
+// Gene - Dec, 30, 2026: import persisted PHP/USD display currency provider
+import 'core/currency/currency_provider.dart';
+import 'models/platform_config.dart';
 
 /*
 // Gene - Nov, 03, 2026: Original main() without path URL strategy
@@ -93,6 +96,9 @@ class BookItApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    // Gene - Dec, 30, 2026: sync app-wide PHP/USD display currency (defaults to PHP)
+    final displayCurrency = ref.watch(displayCurrencyProvider);
+    PlatformConfig.activeDisplayCurrency = displayCurrency;
 
     /*
     return MaterialApp.router(

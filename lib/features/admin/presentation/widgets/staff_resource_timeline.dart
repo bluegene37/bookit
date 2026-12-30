@@ -57,12 +57,51 @@ class StaffResourceTimeline extends StatelessWidget {
     return blockout.overlapsRange(slotStart, slotEnd);
   }
 
+  /*
   String _initials(String name) {
     final parts = name
         .trim()
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
         .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+  */
+  // Gene - Dec, 30, 2026: strip titles and clinical suffixes so doctors show real initials (AV/SM) instead of DD
+  String _initials(String name) {
+    const ignored = {
+      'dr',
+      'ate',
+      'kuya',
+      'coach',
+      'team',
+      'dds',
+      'dmd',
+      'md',
+      'rn',
+      'bsn',
+      'dpt',
+      'rpsy',
+      'rgc',
+      'lmt',
+      'nc',
+      'ii',
+      'cscs',
+      'esq',
+      'rdh',
+    };
+    final cleaned = name
+        .replaceAll(',', ' ')
+        .replaceAll('.', ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty && !ignored.contains(p.toLowerCase()))
+        .toList();
+    final parts = cleaned.isNotEmpty
+        ? cleaned
+        : name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();

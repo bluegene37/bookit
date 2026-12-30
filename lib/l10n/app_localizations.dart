@@ -110,11 +110,29 @@ abstract class AppLocalizations {
   /// **'Available Businesses & Services'**
   String get exploreTitle;
 
+  /// Discovery header subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Discover businesses, specialists & services'**
+  String get discoverySubtitle;
+
+  /// Discovery search input hint
+  ///
+  /// In en, this message translates to:
+  /// **'Search businesses, services, or specialists...'**
+  String get searchPlaceholder;
+
   /// Quick repeat booking label
   ///
   /// In en, this message translates to:
   /// **'Book Again'**
   String get bookAgain;
+
+  /// Primary booking CTA on business cards
+  ///
+  /// In en, this message translates to:
+  /// **'Book Now'**
+  String get bookNow;
 
   /// Filter chip for businesses with open slots today
   ///
@@ -128,17 +146,71 @@ abstract class AppLocalizations {
   /// **'Home Service'**
   String get homeService;
 
+  /// Filter chip for top-rated businesses
+  ///
+  /// In en, this message translates to:
+  /// **'4.5+ Rated'**
+  String get rated45Plus;
+
   /// Filter chip for saved favorites
   ///
   /// In en, this message translates to:
   /// **'Saved'**
   String get savedLabel;
 
+  /// List view toggle label
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get listLabel;
+
+  /// Map view toggle label
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get mapLabel;
+
+  /// Bottom navigation Explore tab
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get navExplore;
+
+  /// Bottom navigation Appointments tab
+  ///
+  /// In en, this message translates to:
+  /// **'Appointments'**
+  String get navAppointments;
+
+  /// Bottom navigation Alerts tab
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get navAlerts;
+
+  /// Bottom navigation Profile tab
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get navProfile;
+
   /// Client bookings screen title
   ///
   /// In en, this message translates to:
   /// **'My Appointments'**
   String get myAppointments;
+
+  /// Upcoming appointments tab label
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get upcomingLabel;
+
+  /// Past and cancelled appointments tab label
+  ///
+  /// In en, this message translates to:
+  /// **'Past & Cancelled'**
+  String get pastAndCancelledLabel;
 
   /// Banner text showing queued offline reception actions
   ///

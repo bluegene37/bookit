@@ -430,7 +430,11 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
                     Icon(Icons.schedule, size: 16, color: accent),
                     const SizedBox(width: 6),
                     Text(
-                      service?.formattedDuration ?? '30 min',
+                      // service?.formattedDuration ?? '30 min',
+                      // Gene - Dec, 30, 2026: sum bundled cart duration on Step 4 instead of showing first service only
+                      widget.selectedServices.length > 1
+                          ? '${widget.selectedServices.fold<int>(0, (sum, s) => sum + s.durationMinutes)} min'
+                          : (service?.formattedDuration ?? '30 min'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -701,62 +705,71 @@ class _PaymentCheckoutStepState extends State<PaymentCheckoutStep> {
             const SizedBox(height: 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  // Gene - Nov, 22, 2026: Only render wallet/bank channels when explicitly enabled in business paymentConfig (avoid showing unconfigured null channels in live mode)
-                  if (paymentConfig['stripe_enabled'] != false)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: _buildMethodChip(
-                        id: 'stripe_card',
-                        label: 'Card (Stripe)',
-                        icon: Icons.credit_card_rounded,
-                        accent: accent,
-                        isDark: isDark,
-                      ),
-                    ),
-                  if (paymentConfig['gcash_enabled'] == true)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: _buildMethodChip(
-                        id: 'gcash',
-                        label: 'GCash',
-                        icon: Icons.account_balance_wallet_rounded,
-                        /*
-                        accent: const Color(0xFF007DFE),
-                        */
-                        // Gene - Dec, 25, 2026: darken GCash/Maya brand accents for >= 4.5:1 AA contrast
-                        accent: isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF0056B3),
-                        isDark: isDark,
-                      ),
-                    ),
-                  if (paymentConfig['maya_enabled'] == true)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: _buildMethodChip(
-                        id: 'maya',
-                        label: 'Maya',
-                        icon: Icons.qr_code_scanner_rounded,
-                        /*
-                        accent: const Color(0xFF00B14F),
-                        */
-                        accent: isDark
-                            ? const Color(0xFF34D399)
-                            : const Color(0xFF006837),
-                        isDark: isDark,
-                      ),
-                    ),
-                  if (paymentConfig['bank_enabled'] == true)
-                    _buildMethodChip(
-                      id: 'bank_transfer',
-                      label: 'Bank Transfer',
-                      icon: Icons.account_balance_rounded,
-                      accent: accent,
-                      isDark: isDark,
-                    ),
-                ],
+              child: Builder(
+                builder: (context) {
+                  // Gene - Dec, 30, 2026: list GCash, Maya, and Bank Transfer before Card when PHP is active
+                  final isPhpDisplay =
+                      PlatformConfig.resolveCurrencyCode(currencyCode) == 'PHP';
+                  final cardChip = paymentConfig['stripe_enabled'] != false
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: _buildMethodChip(
+                            id: 'stripe_card',
+                            label: 'Card (Stripe)',
+                            icon: Icons.credit_card_rounded,
+                            accent: accent,
+                            isDark: isDark,
+                          ),
+                        )
+                      : null;
+                  final gcashChip = paymentConfig['gcash_enabled'] == true
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: _buildMethodChip(
+                            id: 'gcash',
+                            label: 'GCash',
+                            icon: Icons.account_balance_wallet_rounded,
+                            // Gene - Dec, 25, 2026: darken GCash/Maya brand accents for >= 4.5:1 AA contrast
+                            accent: isDark
+                                ? const Color(0xFF60A5FA)
+                                : const Color(0xFF0056B3),
+                            isDark: isDark,
+                          ),
+                        )
+                      : null;
+                  final mayaChip = paymentConfig['maya_enabled'] == true
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: _buildMethodChip(
+                            id: 'maya',
+                            label: 'Maya',
+                            icon: Icons.qr_code_scanner_rounded,
+                            accent: isDark
+                                ? const Color(0xFF34D399)
+                                : const Color(0xFF006837),
+                            isDark: isDark,
+                          ),
+                        )
+                      : null;
+                  final bankChip = paymentConfig['bank_enabled'] == true
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: _buildMethodChip(
+                            id: 'bank_transfer',
+                            label: isPhpDisplay
+                                ? 'Bank / InstaPay'
+                                : 'Bank Transfer',
+                            icon: Icons.account_balance_rounded,
+                            accent: accent,
+                            isDark: isDark,
+                          ),
+                        )
+                      : null;
+                  final ordered = isPhpDisplay
+                      ? [gcashChip, mayaChip, bankChip, cardChip]
+                      : [cardChip, gcashChip, mayaChip, bankChip];
+                  return Row(children: ordered.whereType<Widget>().toList());
+                },
               ),
             ),
             const SizedBox(height: 14),

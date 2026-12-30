@@ -9,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bookit/core/constants/demo_data.dart';
 import 'package:bookit/core/theme/neumorphic_theme.dart';
+import 'package:bookit/features/admin/presentation/tabs/live_reception_queue_tab.dart';
 import 'package:bookit/features/admin/presentation/widgets/charts/peak_hours_bar_chart.dart';
 import 'package:bookit/features/booking_engine/providers/booking_wizard_provider.dart';
 import 'package:bookit/features/client_bookings/presentation/checkin_landing_screen.dart';
 import 'package:bookit/features/discovery/presentation/home_discovery_screen.dart';
 import 'package:bookit/features/discovery/presentation/widgets/discovery_map_view.dart';
+import 'package:bookit/l10n/app_localizations.dart';
 import 'package:bookit/services/supabase_service.dart';
 
 final _transparentPng = base64Decode(
@@ -205,7 +207,9 @@ void main() {
 
   group('DiscoveryMapView region clustering', () {
     testWidgets(
-      'shows San Francisco and Metro Manila pills and Fit All runs cleanly',
+      // 'shows San Francisco and Metro Manila pills and Fit All runs cleanly',
+      // Gene - Dec, 30, 2026: verify Metro Manila and Cebu City cluster pills for PH demo data
+      'shows Metro Manila and Cebu City pills and Fit All runs cleanly',
       (tester) async {
         await _setViewport(tester, const Size(1280, 720));
         final container = ProviderContainer();
@@ -225,7 +229,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.textContaining('San Francisco ('), findsOneWidget);
+        // expect(find.textContaining('San Francisco ('), findsOneWidget);
+        expect(find.textContaining('Cebu City ('), findsOneWidget);
         expect(find.textContaining('Metro Manila ('), findsOneWidget);
 
         await tester.tap(find.byTooltip('Fit All Locations'));
@@ -319,6 +324,106 @@ void main() {
         expect(finder, findsOneWidget);
         final box = tester.renderObject<RenderBox>(finder);
         expect(box.size.width, greaterThan(220));
+      },
+    );
+  });
+
+  // Gene - Dec, 30, 2026: cover PH demo seed integrity, FIL localization, formattedId, and mobile queue header
+  group('Philippines demo readiness & QA regression checks', () {
+    test('Mindful Horizon has services and staff, en-route home booking exists, and short booking IDs avoid trailing hyphen', () {
+      const mindfulId = '44444444-1111-1111-1111-111111111111';
+      final mindfulServices = DemoData.freshServices
+          .where((s) => s.businessId == mindfulId)
+          .toList();
+      final mindfulStaff = DemoData.freshStaff
+          .where((s) => s.businessId == mindfulId && s.isActive)
+          .toList();
+      expect(mindfulServices.length, greaterThanOrEqualTo(2));
+      expect(mindfulStaff.length, greaterThanOrEqualTo(2));
+
+      final bookings = DemoData.freshBookings;
+      final enrouteBooking = bookings
+          .where((b) => b.id == 'bk-home-enroute-demo')
+          .firstOrNull;
+      expect(enrouteBooking, isNotNull);
+      expect(enrouteBooking!.status, 'en_route');
+      expect(enrouteBooking.arrivalPin, '4829');
+      expect(
+        DemoData.freshDispatchLocations.containsKey('bk-home-enroute-demo'),
+        isTrue,
+      );
+
+      final demoOne = bookings.firstWhere((b) => b.id == 'bk-demo-1');
+      expect(demoOne.formattedId, 'BK-DEMO-1');
+      expect(demoOne.formattedId.endsWith('-'), isFalse);
+    });
+
+    testWidgets(
+      'HomeDiscoveryScreen translates heading into Filipino when locale is fil',
+      (tester) async {
+        await _setViewport(tester, const Size(375, 812));
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: NeumorphicTheme.lightTheme,
+              locale: const Locale('fil'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: const HomeDiscoveryScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(
+          find.text('Mga Available na Negosyo at Serbisyo'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'LiveReceptionQueueTab renders title and Waitlist button at 375x812 without overflow',
+      (tester) async {
+        await _setViewport(tester, const Size(375, 812));
+        final errors = <FlutterErrorDetails>[];
+        final prev = FlutterError.onError;
+        FlutterError.onError = (details) => errors.add(details);
+        addTearDown(() => FlutterError.onError = prev);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final apex = DemoData.freshBusinesses.first;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: NeumorphicTheme.lightTheme,
+              home: Scaffold(
+                body: LiveReceptionQueueTab(
+                  businessId: apex.id,
+                  business: apex,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          errors,
+          isEmpty,
+          reason: errors.map((e) => e.exceptionAsString()).join('\n'),
+        );
+        expect(find.text('Live Reception Queue'), findsOneWidget);
+        expect(find.textContaining('Waitlist ('), findsOneWidget);
       },
     );
   });

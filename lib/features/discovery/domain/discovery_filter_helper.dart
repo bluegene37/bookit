@@ -34,6 +34,7 @@ enum DiscoveryPriceTier {
   mid,
   premium;
 
+  /*
   String get displayLabel {
     switch (this) {
       case DiscoveryPriceTier.all:
@@ -44,6 +45,22 @@ enum DiscoveryPriceTier {
         return '\$\$ Mid';
       case DiscoveryPriceTier.premium:
         return '\$\$\$ Premium';
+    }
+  }
+  */
+  // Gene - Dec, 30, 2026: format price tier labels with the active currency symbol
+  String get displayLabel => displayLabelFor('\$');
+
+  String displayLabelFor(String currencySymbol) {
+    switch (this) {
+      case DiscoveryPriceTier.all:
+        return 'Any Price';
+      case DiscoveryPriceTier.budget:
+        return '$currencySymbol Budget';
+      case DiscoveryPriceTier.mid:
+        return '$currencySymbol$currencySymbol Mid';
+      case DiscoveryPriceTier.premium:
+        return '$currencySymbol$currencySymbol$currencySymbol Premium';
     }
   }
 }

@@ -16,7 +16,18 @@ class AppLocalizationsFil extends AppLocalizations {
   String get exploreTitle => 'Mga Available na Negosyo at Serbisyo';
 
   @override
+  String get discoverySubtitle =>
+      'Maghanap ng mga klinika, espesyalista at serbisyo';
+
+  @override
+  String get searchPlaceholder =>
+      'Maghanap ng negosyo, serbisyo, o espesyalista...';
+
+  @override
   String get bookAgain => 'Mag-book Muli';
+
+  @override
+  String get bookNow => 'Mag-book Na';
 
   @override
   String get availableToday => 'Available Ngayon';
@@ -25,10 +36,37 @@ class AppLocalizationsFil extends AppLocalizations {
   String get homeService => 'Home Service';
 
   @override
+  String get rated45Plus => '4.5+ ang Rating';
+
+  @override
   String get savedLabel => 'Naka-save';
 
   @override
+  String get listLabel => 'Listahan';
+
+  @override
+  String get mapLabel => 'Mapa';
+
+  @override
+  String get navExplore => 'Tuklasin';
+
+  @override
+  String get navAppointments => 'Appointment';
+
+  @override
+  String get navAlerts => 'Abiso';
+
+  @override
+  String get navProfile => 'Profile';
+
+  @override
   String get myAppointments => 'Mga Appointment Ko';
+
+  @override
+  String get upcomingLabel => 'Susunod';
+
+  @override
+  String get pastAndCancelledLabel => 'Tapos at Kanselado';
 
   @override
   String offlineSyncQueued(int count) {

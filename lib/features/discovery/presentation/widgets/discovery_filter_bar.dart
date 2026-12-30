@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/neumorphic_colors.dart';
+// Gene - Dec, 30, 2026: reflect active PHP/USD currency symbol and EN/FIL labels in filter chips
+import '../../../../core/currency/currency_provider.dart';
+import '../../../../core/l10n/locale_provider.dart';
+import '../../../../models/platform_config.dart';
 import '../../domain/discovery_filter_helper.dart';
 
 class DiscoveryFilterBar extends ConsumerWidget {
@@ -16,6 +20,11 @@ class DiscoveryFilterBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(discoveryFilterProvider);
+    // Gene - Dec, 30, 2026: resolve active currency symbol and EN/FIL localizations for filter labels
+    ref.watch(localeProvider);
+    final l10n = context.l10nOrNull;
+    final displayCurrency = ref.watch(displayCurrencyProvider);
+    final priceSymbol = PlatformConfig.symbolFor(displayCurrency);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = isDark
         ? NeumorphicColors.darkTextPrimary
@@ -133,7 +142,8 @@ class DiscoveryFilterBar extends ConsumerWidget {
 
             // Facet Chips
             _FacetChip(
-              label: 'Available Today',
+              // label: 'Available Today',
+              label: l10n?.availableToday ?? 'Available Today',
               selected: filter.availableTodayOnly,
               surface: surface,
               borderColor: borderColor,
@@ -142,7 +152,8 @@ class DiscoveryFilterBar extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             _FacetChip(
-              label: 'Home Service',
+              // label: 'Home Service',
+              label: l10n?.homeService ?? 'Home Service',
               selected: filter.homeServiceOnly,
               surface: surface,
               borderColor: borderColor,
@@ -151,7 +162,8 @@ class DiscoveryFilterBar extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             _FacetChip(
-              label: '4.5+ Rated',
+              // label: '4.5+ Rated',
+              label: l10n?.rated45Plus ?? '4.5+ Rated',
               selected: filter.minRating45,
               surface: surface,
               borderColor: borderColor,
@@ -160,7 +172,8 @@ class DiscoveryFilterBar extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             _FacetChip(
-              label: 'Saved',
+              // label: 'Saved',
+              label: l10n?.savedLabel ?? 'Saved',
               selected: filter.favoritesOnly,
               surface: surface,
               borderColor: borderColor,
@@ -178,7 +191,9 @@ class DiscoveryFilterBar extends ConsumerWidget {
                 for (final tier in DiscoveryPriceTier.values)
                   PopupMenuItem<DiscoveryPriceTier>(
                     value: tier,
-                    child: Text(tier.displayLabel),
+                    // child: Text(tier.displayLabel),
+                    // Gene - Dec, 30, 2026: show ₱ or $ price tier labels
+                    child: Text(tier.displayLabelFor(priceSymbol)),
                   ),
               ],
               child: Container(
@@ -195,7 +210,9 @@ class DiscoveryFilterBar extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      filter.priceTier.displayLabel,
+                      // filter.priceTier.displayLabel,
+                      // Gene - Dec, 30, 2026: show active currency symbol on selected price tier
+                      filter.priceTier.displayLabelFor(priceSymbol),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,

@@ -29,6 +29,8 @@ import '../../../core/widgets/bookit_logo.dart';
 import '../../../core/widgets/shimmer_skeleton.dart';
 // Gene - Dec, 25, 2026: import persisted EN/FIL locale switcher
 import '../../../core/l10n/locale_provider.dart';
+// Gene - Dec, 30, 2026: import persisted PHP/USD display currency switcher
+import '../../../core/currency/currency_provider.dart';
 import '../../../services/blockout_service.dart';
 import '../../../services/booking_service.dart';
 import '../../../services/favorites_service.dart';
@@ -79,6 +81,11 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
   Widget build(BuildContext context) {
     // Gene - Nov, 03, 2026: Watch authProvider for profile icon and state reactivity
     final authState = ref.watch(authProvider);
+    // Gene - Dec, 30, 2026: rebuild discovery cards when PHP/USD display currency or EN/FIL locale changes
+    ref.watch(displayCurrencyProvider);
+    final activeLocale = ref.watch(localeProvider);
+    final l10n = context.l10nOrNull;
+    final isFil = activeLocale.languageCode == 'fil';
     final businessesAsync = ref.watch(businessListProvider);
     final selectedCategory = ref.watch(selectedCategoryProvider);
     // Gene - Nov, 7, 2026: Watch searchQueryProvider to render an interactive clear search button and filter reset state
@@ -154,7 +161,11 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             ),
                           ),
                           Text(
-                            branding.discoverySubtitle,
+                            // branding.discoverySubtitle,
+                            isFil
+                                ? (l10n?.discoverySubtitle ??
+                                      branding.discoverySubtitle)
+                                : branding.discoverySubtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -248,6 +259,32 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                           ref.read(localeProvider.notifier).toggleLocale();
                         },
                       ),
+
+                      // Gene - Dec, 30, 2026: compact PHP/USD currency toggle in desktop/tablet header
+                      Builder(
+                        builder: (context) {
+                          final activeCurrency = ref.watch(
+                            displayCurrencyProvider,
+                          );
+                          final sym = activeCurrency == 'USD' ? '\$' : '₱';
+                          return IconButton(
+                            tooltip: 'Switch Currency (PHP / USD)',
+                            icon: Text(
+                              '$sym $activeCurrency',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: accent,
+                              ),
+                            ),
+                            onPressed: () {
+                              ref
+                                  .read(displayCurrencyProvider.notifier)
+                                  .toggleCurrency();
+                            },
+                          );
+                        },
+                      ),
                     ],
 
                     // Notifications Button with Unread Badge
@@ -326,6 +363,11 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                             ref.read(themeModeProvider.notifier).toggleTheme();
                           } else if (value == 'language') {
                             ref.read(localeProvider.notifier).toggleLocale();
+                          } else if (value == 'currency') {
+                            // Gene - Dec, 30, 2026: toggle PHP/USD from compact mobile menu
+                            ref
+                                .read(displayCurrencyProvider.notifier)
+                                .toggleCurrency();
                           }
                         },
                         itemBuilder: (_) => [
@@ -380,6 +422,21 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                               ),
                             ),
                           ),
+                          // Gene - Dec, 30, 2026: add PHP/USD switch inside compact mobile menu
+                          PopupMenuItem(
+                            value: 'currency',
+                            child: ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.currency_exchange_rounded,
+                              ),
+                              title: Text(
+                                ref.watch(displayCurrencyProvider) == 'PHP'
+                                    ? 'Switch Currency to USD (\$)'
+                                    : 'Switch Currency to PHP (₱)',
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                   ],
@@ -416,7 +473,10 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 // Gene - Nov, 22, 2026: Bind _searchController + DB branding searchPlaceholder so Clear/Reset Filters wipes visible text field cleanly
                 child: NeumorphicTextField(
                   controller: _searchController,
-                  hintText: branding.searchPlaceholder,
+                  // hintText: branding.searchPlaceholder,
+                  hintText: isFil
+                      ? (l10n?.searchPlaceholder ?? branding.searchPlaceholder)
+                      : branding.searchPlaceholder,
                   prefixIcon: Icon(
                     Icons.search,
                     color: isDark ? Colors.white54 : Colors.black45,
@@ -592,7 +652,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final sectionTitle = Text(
-                      'Available Businesses & Services',
+                      // 'Available Businesses & Services',
+                      l10n?.exploreTitle ?? 'Available Businesses & Services',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -659,7 +720,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'List',
+                                      // 'List',
+                                      l10n?.listLabel ?? 'List',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: !isMapView
@@ -724,7 +786,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'Map',
+                                      // 'Map',
+                                      l10n?.mapLabel ?? 'Map',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: isMapView
@@ -1245,7 +1308,8 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'Book Now',
+                                        // 'Book Now',
+                                        l10n?.bookNow ?? 'Book Now',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -1294,12 +1358,14 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
             NavigationDestination(
               icon: const Icon(Icons.explore_outlined),
               selectedIcon: Icon(Icons.explore, color: accent),
-              label: 'Explore',
+              // label: 'Explore',
+              label: l10n?.navExplore ?? 'Explore',
             ),
             NavigationDestination(
               icon: const Icon(Icons.calendar_month_outlined),
               selectedIcon: Icon(Icons.calendar_month, color: accent),
-              label: 'Appointments',
+              // label: 'Appointments',
+              label: l10n?.navAppointments ?? 'Appointments',
             ),
             NavigationDestination(
               icon: Stack(
@@ -1324,12 +1390,14 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen> {
                 ],
               ),
               selectedIcon: Icon(Icons.notifications, color: accent),
-              label: 'Alerts',
+              // label: 'Alerts',
+              label: l10n?.navAlerts ?? 'Alerts',
             ),
             NavigationDestination(
               icon: const Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person, color: accent),
-              label: 'Profile',
+              // label: 'Profile',
+              label: l10n?.navProfile ?? 'Profile',
             ),
           ],
         ),

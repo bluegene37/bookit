@@ -184,9 +184,16 @@ class _HomeServiceLocationSectionState
           ),
         ),
         const SizedBox(height: 6),
+        // Gene - Dec, 30, 2026: set explicit dropdownColor and menu text style so options 2-5 stay visible on CanvasKit
         DropdownButtonFormField<String>(
           initialValue: _propertyType,
           isExpanded: true,
+          dropdownColor: isDark ? NeumorphicColors.darkSurface : Colors.white,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
           decoration: InputDecoration(
             filled: true,
             fillColor: isDark
@@ -209,8 +216,13 @@ class _HomeServiceLocationSectionState
                   value: type,
                   child: Text(
                     type,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13.5, color: textPrimary),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary,
+                    ),
                   ),
                 ),
               )

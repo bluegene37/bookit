@@ -700,8 +700,18 @@ class Booking {
   }
 
   // Gene - Nov, 05, 2026: Convenient 8-character uppercase booking reference ID getter
-  String get formattedId =>
-      id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
+  // String get formattedId =>
+  //     id.length >= 8 ? id.substring(0, 8).toUpperCase() : id.toUpperCase();
+  // Gene - Dec, 30, 2026: keep short readable IDs (like BK-DEMO-1) intact without trailing-hyphen truncation
+  String get formattedId {
+    final trimmed = id.trim();
+    if (trimmed.length <= 14 &&
+        !RegExp(r'^[0-9a-fA-F]{8}-').hasMatch(trimmed)) {
+      return trimmed.toUpperCase();
+    }
+    final slice = trimmed.length >= 8 ? trimmed.substring(0, 8) : trimmed;
+    return slice.toUpperCase().replaceAll(RegExp(r'-+$'), '');
+  }
 
   String get formattedSchedule {
     if (isSlotBased && startTime != null) {

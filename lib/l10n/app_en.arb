@@ -8,9 +8,21 @@
   "@exploreTitle": {
     "description": "Discovery directory section title"
   },
+  "discoverySubtitle": "Discover businesses, specialists & services",
+  "@discoverySubtitle": {
+    "description": "Discovery header subtitle"
+  },
+  "searchPlaceholder": "Search businesses, services, or specialists...",
+  "@searchPlaceholder": {
+    "description": "Discovery search input hint"
+  },
   "bookAgain": "Book Again",
   "@bookAgain": {
     "description": "Quick repeat booking label"
+  },
+  "bookNow": "Book Now",
+  "@bookNow": {
+    "description": "Primary booking CTA on business cards"
   },
   "availableToday": "Available Today",
   "@availableToday": {
@@ -20,13 +32,49 @@
   "@homeService": {
     "description": "Filter chip for home-service providers"
   },
+  "rated45Plus": "4.5+ Rated",
+  "@rated45Plus": {
+    "description": "Filter chip for top-rated businesses"
+  },
   "savedLabel": "Saved",
   "@savedLabel": {
     "description": "Filter chip for saved favorites"
   },
+  "listLabel": "List",
+  "@listLabel": {
+    "description": "List view toggle label"
+  },
+  "mapLabel": "Map",
+  "@mapLabel": {
+    "description": "Map view toggle label"
+  },
+  "navExplore": "Explore",
+  "@navExplore": {
+    "description": "Bottom navigation Explore tab"
+  },
+  "navAppointments": "Appointments",
+  "@navAppointments": {
+    "description": "Bottom navigation Appointments tab"
+  },
+  "navAlerts": "Alerts",
+  "@navAlerts": {
+    "description": "Bottom navigation Alerts tab"
+  },
+  "navProfile": "Profile",
+  "@navProfile": {
+    "description": "Bottom navigation Profile tab"
+  },
   "myAppointments": "My Appointments",
   "@myAppointments": {
     "description": "Client bookings screen title"
+  },
+  "upcomingLabel": "Upcoming",
+  "@upcomingLabel": {
+    "description": "Upcoming appointments tab label"
+  },
+  "pastAndCancelledLabel": "Past & Cancelled",
+  "@pastAndCancelledLabel": {
+    "description": "Past and cancelled appointments tab label"
   },
   "offlineSyncQueued": "{count, plural, =1{1 offline update queued} other{{count} offline updates queued}}",
   "@offlineSyncQueued": {
